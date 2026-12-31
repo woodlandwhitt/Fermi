@@ -1,0 +1,63 @@
+extends Node3D
+## Everybody. They only move when nobody is looking.
+const KIND := ["hunter", "farmer", "meter", "boy", "hunter", "farmer", "meter", "boy", "hunter", "farmer", "boy", "walt", "dale"]
+var people: Array = []
+var mode := "off"        # still, near, turned, ring, off
+var min_d := 4.5
+var speed := 0.5
+var on := false
+var seen := 0
+var whisper_t := 6.0
+signal caught
+func _ready() -> void: visible = false
+static func make(k: String) -> Node3D:
+	var m: Node3D = load("res://assets/creatures/p_%s.glb" % k).instantiate()
+	for o in m.find_children("*", "MeshInstance3D", true, false):
+		o.extra_cull_margin = 1.0
+		for i in o.mesh.get_surface_count():
+			var n: String = o.mesh.surface_get_material(i).resource_name; var mt: Material
+			if n == "void": mt = Mats.plain(Color(0.004, 0.003, 0.003), 0.25)
+			elif n.begins_with("hair"): var h := ShaderMaterial.new(); h.shader = Mats.hair(); h.set_shader_parameter("tex", load("res://assets/creatures/tex/%s_d.png" % n)); mt = h
+			elif n.begins_with("skin"): mt = Mats.creature(n + "_d.jpg", "none", Color(0.46, 0.47, 0.46), 0.6, 0.35, 0.72, 5.0)
+			else: mt = Mats.creature(n + "_d.jpg", n + "_n.jpg", Color(0.62, 0.6, 0.55), 0.9, 0.25, 0.62, 7.0)
+			o.set_surface_override_material(i, mt)
+	return m
+func setup() -> void:
+	if not people.is_empty(): return
+	for i in KIND.size(): var m := make(KIND[i]); add_child(m); var a: AnimationPlayer = m.find_children("*", "AnimationPlayer", true, false)[0]; a.play(["stand", "stand_b", "stand_c"][i % 3]); m.scale = Vector3.ONE * randf_range(0.96, 1.04); people.append({"n": m, "a": a, "p": Vector3.ZERO, "y": 0.0, "k": KIND[i], "act": true, "t": randf() * 3.0, "s": randf_range(0.8, 1.25)})
+func place(i: int, x: float, z: float, y: float, act := true) -> void: var q: Dictionary = people[i]; q.p = Game.world.on(x, z); q.y = y; q.act = act; q.n.position = q.p; q.n.rotation.y = y; q.n.visible = act; q.n.reset_physics_interpolation()
+func pose(i: int, a: String) -> void: people[i].a.play(a, 0.0)
+func lit(p: Vector3) -> bool:   # is this one being looked at?
+	var c: Camera3D = get_viewport().get_camera_3d(); var d := c.global_position.distance_to(p); if d > 46.0: return true
+	if not (c.is_position_in_frustum(p + Vector3(0, 1.5, 0)) or c.is_position_in_frustum(p + Vector3(0, 0.4, 0))): return false
+	var pl: Node = Game.player; if Game.world.cur.day > 0.3: return true
+	return pl.light_on and pl.flick <= 0.02 and d < 24.0 or d < 2.2
+func count(within: float) -> int:
+	var k := 0; var c: Vector3 = Game.player.global_position; for q in people: if q.act and q.p.distance_to(c) < within: k += 1
+	return k
+func _physics_process(dt: float) -> void:
+	if mode == "off": return
+	var pp: Vector3 = Game.player.global_position; var near := 99.0; seen = 0; whisper_t -= dt
+	for i in people.size():
+		var q: Dictionary = people[i]; if not q.act: continue
+		var d: float = Vector2(pp.x - q.p.x, pp.z - q.p.z).length(); near = minf(near, d)
+		if lit(q.p): seen += 1; continue
+		if d > 60.0: continue
+		q.t -= dt
+		if mode in ["near", "turned", "ring"]:
+			if d > min_d: var v := Vector3(pp.x - q.p.x, 0, pp.z - q.p.z) / d * minf(speed * q.s * dt * (2.0 if d > 16.0 else 1.0), d - min_d); var np: Vector3 = q.p + v; if not Game.world.inside(np + Vector3(0, 0.8, 0)) and not Game.world.space_at(np + Vector3(0, 0.8, 0)) in ["stable", "shed", "barn"]: q.p = Game.world.on(np.x, np.z)
+			for j in people.size(): if j != i and people[j].act: var o: Vector3 = q.p - people[j].p; o.y = 0; var l := o.length(); if l < 0.95 and l > 0.01: q.p += o / l * (0.95 - l) * 0.5
+		if mode in ["turned", "ring"] or (mode == "near" and d < 7.0 and q.t < 0.0 and randf() < 0.4): q.y = atan2(pp.x - q.p.x, pp.z - q.p.z) + (0.0 if mode != "near" else PI)
+		if q.t < 0.0:
+			q.t = randf_range(0.7, 2.4); var a: String = ["stand", "stand_b", "stand_c"].pick_random()
+			if mode == "near" and d < 9.0 and randf() < 0.35: a = "twist"
+			elif mode in ["turned", "ring"]: a = ["stare", "stare", "stand_c", "lean", "reach"].pick_random() if d < 9.0 else ["stand_b", "stare", "stand"].pick_random()
+			if d < 2.6 and mode != "ring": a = "reach"
+			q.a.play(a, 0.0); if d < 14.0: Snd.at("corn_%d" % (randi() % 7) if Game.world.mask(q.p.x, q.p.z).g > 0.5 else "step_leaves_%d" % (randi() % 7), q.p, -8.0, 16.0, 0.8)
+		q.n.position = q.p; q.n.rotation.y = q.y; q.n.reset_physics_interpolation()
+		if d < 1.05 and mode != "ring" and min_d < 1.0: mode = "off"; Game.set_flag("crowd_got"); caught.emit(); return
+	Snd.bed("murmur", lerpf(-52.0, -13.0, smoothstep(16.0, 2.5, near))); if Snd.hush_goal < 0.05: Snd.fear = smoothstep(7.0, 1.5, near)
+func off() -> void: mode = "off"; visible = false; Snd.bed("murmur", -80.0); for q in people: q.act = false; q.n.visible = false
+func grab(cam: Camera3D) -> void:   # hands and faces out of the dark
+	var f := -cam.global_basis.z; f.y = 0; f = f.normalized(); var r := f.cross(Vector3.UP)
+	for i in 5: var q: Dictionary = people[[12, 11, 2, 0, 1][i]]; q.n.visible = true; var o: Vector3 = [f * 0.82, f * 0.95 + r * 0.55, f * 0.95 - r * 0.55, f * 1.4 + r * 0.25, f * 1.45 - r * 0.3][i]; q.n.position = Game.player.global_position + o; q.n.rotation.y = atan2(-o.x, -o.z); q.a.play("stare" if i in [0, 3] else "reach", 0.0); q.n.reset_physics_interpolation()

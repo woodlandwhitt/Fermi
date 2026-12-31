@@ -1,0 +1,9 @@
+.godot/
+__pycache__/
+*.pyc
+build/
+*.apk
+*.idsig
+*.pck
+*.exe
+.DS_Store

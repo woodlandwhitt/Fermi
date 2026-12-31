@@ -1,0 +1,82 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT: 4.9-dev1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Get Godot and its export templates
+        run: |
+          B=https://github.com/godotengine/godot-builds/releases/download/$GODOT
+          curl -fsSL -o g.zip $B/Godot_v${GODOT}_linux.x86_64.zip && unzip -q g.zip && sudo mv Godot_v${GODOT}_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL -o t.tpz $B/Godot_v${GODOT}_export_templates.tpz
+          D=~/.local/share/godot/export_templates/${GODOT/-/.}
+          mkdir -p $D && unzip -q -j t.tpz 'templates/android_release.apk' 'templates/android_debug.apk' 'templates/windows_*_x86_64*' 'templates/linux_*.x86_64' 'templates/version.txt' -d $D
+          rm g.zip t.tpz
+
+      - name: Point Godot at the Android tools
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;36.1.0" "platforms;android-36" "platform-tools" > /dev/null
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.9.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+
+      - name: Import
+        run: godot --headless --path game --import
+
+      - name: Walk every route
+        run: |
+          timeout 900 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/walk.tscn 2>&1 | grep -E "^(OK|STUCK|WALKED)|SCRIPT ERROR" | tee walk.txt
+          grep -q WALKED walk.txt && ! grep -qE "STUCK|SCRIPT ERROR" walk.txt
+
+      - name: Export
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/ci/debug.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
+        run: |
+          mkdir -p build/windows build/linux
+          godot --headless --path game --export-release Android $PWD/build/Fermi-android.apk
+          godot --headless --path game --export-release Windows $PWD/build/windows/Fermi.exe
+          godot --headless --path game --export-release Linux $PWD/build/linux/Fermi.x86_64
+          test -s build/Fermi-android.apk && test -s build/windows/Fermi.pck && test -s build/linux/Fermi.pck
+          cp README.md CREDITS.md build/windows/ && cp README.md CREDITS.md build/linux/
+
+      - uses: actions/upload-artifact@v4
+        with: { name: Fermi-android, path: build/Fermi-android.apk, compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        with: { name: Fermi-windows, path: build/windows }
+      - uses: actions/upload-artifact@v4
+        with: { name: Fermi-linux, path: build/linux }
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd build/windows && zip -qr ../Fermi-windows.zip .) && (cd build/linux && zip -qr ../Fermi-linux.zip .)
+          gh release create "$GITHUB_REF_NAME" build/Fermi-android.apk build/Fermi-windows.zip build/Fermi-linux.zip --title "Fermi $GITHUB_REF_NAME" --generate-notes

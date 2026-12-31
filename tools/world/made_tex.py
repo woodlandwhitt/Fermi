@@ -1,0 +1,64 @@
+"""Surfaces that had to be made for this farm: peeling clapboard, basket-weave and running-bond brick, flagstone, the medallion rug."""
+import numpy as np
+from PIL import Image,ImageDraw,ImageFilter
+O='/home/claude/fermi/game/assets/tex/';g=np.random.default_rng(31)
+def noise(h,w,fy,fx,oct=5,p=.55):
+    out=np.zeros((h,w));a=1;t=0
+    for o in range(oct):
+        cy,cx=max(1,int(fy*2**o)),max(1,int(fx*2**o))
+        if cy>h or cx>w: break
+        n=g.random((cy,cx));n=np.pad(n,((3,3),(3,3)),'wrap');im=np.asarray(Image.fromarray((n*65535).astype('uint16')).convert('I;16').resize((int(w*(cx+6)/cx),int(h*(cy+6)/cy)),Image.BICUBIC) if 0 else Image.fromarray(n.astype('float32'),'F').resize((int(round(w*(cx+6)/cx)),int(round(h*(cy+6)/cy))),Image.BICUBIC))
+        oy,ox=int(round(3*h/cy)),int(round(3*w/cx));out+=a*im[oy:oy+h,ox:ox+w];t+=a;a*=p
+    out/=t;return (out-out.mean())/(out.std()+1e-6)
+def nrm(H,k): dx=(np.roll(H,-1,1)-np.roll(H,1,1))*k;dy=(np.roll(H,-1,0)-np.roll(H,1,0))*k;n=np.stack([-dx,dy,np.ones_like(H)],-1);n/=np.linalg.norm(n,axis=-1)[...,None];return ((n*.5+.5)*255).astype('uint8')
+def save(n,d,H,k,rough,ao=None):
+    Image.fromarray(np.clip(d,0,255).astype('uint8')).save(O+n+'_d.jpg',quality=92);Image.fromarray(nrm(H,k)).save(O+n+'_n.jpg',quality=93);ao=np.ones_like(H) if ao is None else ao;Image.fromarray((np.stack([ao,rough,np.zeros_like(H)],-1)*255).clip(0,255).astype('uint8')).resize((1024,1024)).save(O+n+'_arm.jpg',quality=88);print(n,d.shape)
+sm=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
+def clap():
+    S=2048;N=28;y=np.arange(S)[:,None]/S*N;row=np.floor(y).astype(int)%N;f=y%1   # f=1 at the bottom edge of each board
+    fib=noise(S,S,170,5,4,.7);grain=noise(S,S,400,12,3,.6);tone=np.repeat(g.normal(size=N)[np.arange(N)],1)[row]
+    wood=np.stack([118+15*fib+9*grain+9*tone,113+14*fib+9*grain+8*tone,105+13*fib+8*grain+7*tone],-1);dark=noise(S,S,60,6,4);wood*=(1-.28*sm(.6,2,dark))[...,None]
+    shift=np.zeros((S,S));base=noise(S,S,9,4,3);m=noise(S,S,38,7,5,.7);fine=noise(S,S,240,60,3,.6);big=noise(S,S,2,2,2)
+    b=np.zeros((S,S))
+    for r in range(N): sl=slice(int(r*S/N),int((r+1)*S/N));b[sl]=np.roll(m[sl],int(g.integers(0,S)),1)+g.normal()*.32   # every board fails in its own places
+    loss=b*.75+base*.5+fine*.3+big*.4+.55*(f**5)-.55*sm(.0,.15,f)*0+.0
+    bare=sm(.58,.78,loss);thin=sm(.05,.58,loss)*(1-bare)
+    paint=np.stack([233+4*fib,231+4*fib,223+4*fib],-1);dirt=noise(S,S,5,26,4);paint-=(9*sm(.3,2,dirt)+7*sm(0,2,noise(S,S,20,8,4)))[...,None]*np.array([1,1.05,1.2]);crack=(noise(S,S,300,20,3)>1.55)|(noise(S,S,30,330,2)>2.35);paint[crack]*=.8
+    col=paint*(1-.24*thin)[...,None]*(1-bare)[...,None]+wood*bare[...,None];edge=np.abs(np.gradient(bare,axis=0))*30;col*=(1-.35*np.clip(edge,0,1))[...,None];col*=(1-.38*sm(.93,1,f))[...,None]*(1-.10*sm(.12,0,f))[...,None]
+    H=(1-bare)*1.+.12*fib*bare+.05*grain;save('clap_peel',col,H,1.6,.62+.3*bare+.05*thin)
+def brick(name,weave):
+    S=2048;W=1.6;bl,bw=.2,.1;d=np.zeros((S,S,3));H=np.zeros((S,S));px=S/W;mort=np.stack([176+12*noise(S,S,120,120,3)]*3,-1)*np.array([1,.97,.9]);d[:]=mort;H+=.1*noise(S,S,150,150,3);rough=np.full((S,S),.95)
+    spk=noise(S,S,190,190,4,.7);cloud=noise(S,S,16,16,4);moss=noise(S,S,7,7,5);R=[]
+    if weave:
+        n=int(W/bl)
+        for i in range(n):
+            for j in range(n):
+                for k in(0,1): R.append((i*bl,j*bl+k*bw,bl,bw) if(i+j)%2 else (i*bl+k*bw,j*bl,bw,bl))
+    else:
+        for j in range(int(W/bw)):
+            for i in range(int(W/bl)): R.append((i*bl+(j%2)*bl/2,j*bw,bl,bw))
+    for x,y,w,h in R:
+        q=.0052;x0,x1,y0,y1=[int(v*px) for v in(x+q,x+w-q,y+q,y+h-q)];xx=np.arange(x0,x1)%S;yy=np.arange(y0,y1)%S;I=np.ix_(yy,xx);c=np.array([[116,58,48],[104,50,43],[128,68,55],[92,46,42],[121,62,56]][g.integers(5)],float)*g.uniform(.86,1.1);hh,ww=len(yy),len(xx)
+        u=np.minimum(np.arange(ww),np.arange(ww)[::-1])/9.;v=np.minimum(np.arange(hh),np.arange(hh)[::-1])/9.;e=np.minimum(u[None],v[:,None])+.35*spk[I];mk=sm(.1,.7,e);tx=c[None,None]*(1+.10*spk[I]+.07*cloud[I])[...,None];d[I]=d[I]*(1-mk[...,None])+tx*mk[...,None];H[I]=H[I]*(1-mk)+mk*(1+.10*spk[I]+g.normal()*.12);rough[I]=.95-.17*mk
+    ms=sm(1.0,1.9,moss+.4*spk)*(.35+.65*sm(.8,.2,H));d=d*(1-ms[...,None]*.6)+np.array([62,66,38])*ms[...,None]*.6;save(name,d,H,2.2,rough,.75+.25*sm(0,.8,H))
+def flag():
+    S=1024;a=noise(S,S,5,5,6);b=noise(S,S,120,120,4,.7);c=noise(S,S,14,14,4);d=np.stack([139+9*a+8*b+4*c,131+9*a+8*b+4*c,117+8*a+8*b+3*c],-1);li=sm(1.1,1.8,c+.5*b);d=d*(1-.4*li[...,None])+np.array([150,152,132])*.4*li[...,None];cr=np.abs(noise(S,S,4,4,5))<.022;d[cr]*=.45;save('flagstone',d,.35*b+.6*a-1.2*cr,1.3,.86+.05*b)
+def rug():
+    """Cream wool with rust medallions and brown line flowers, after the one in the back room."""
+    W,HH=1536,1024;im=Image.new('RGB',(W*2,HH*2),(206,194,170));d=ImageDraw.Draw(im);rust,orange,brown,sage=(158,74,42),(194,118,62),(88,60,44),(126,122,92)
+    def flower(cx,cy,r,rot):
+        for k in range(8): a=rot+k*np.pi/4;x,y=cx+np.cos(a)*r*.62,cy+np.sin(a)*r*.62;d.ellipse((x-r*.3,y-r*.3,x+r*.3,y+r*.3),fill=rust if k%2 else orange,outline=brown,width=5)
+        d.ellipse((cx-r*.36,cy-r*.36,cx+r*.36,cy+r*.36),fill=orange,outline=brown,width=6);d.ellipse((cx-r*.16,cy-r*.16,cx+r*.16,cy+r*.16),fill=brown)
+        d.ellipse((cx-r*1.12,cy-r*1.12,cx+r*1.12,cy+r*1.12),outline=brown,width=5)
+    def vine(x,y,a,n,s):
+        P=[(x,y)]
+        for i in range(n):
+            a+=.35*np.sin(i*.55+x);x+=np.cos(a)*s;y+=np.sin(a)*s;P.append((x,y))
+            if i%4==2:
+                for sg in(1,-1): b=a+sg*1.0;q=(x+np.cos(b)*s*2.2,y+np.sin(b)*s*2.2);d.line([(x,y),q],fill=brown,width=5);d.ellipse((q[0]-17,q[1]-17,q[0]+17,q[1]+17),outline=brown,width=5,fill=sage if i%8==2 else None)
+        d.line(P,fill=brown,width=6,joint='curve')
+    for i in range(5):
+        for j in range(3): cx,cy=300+i*618,330+j*690;(flower(cx,cy,150+20*((i+j)%2),i*.3) if (i+j)%2==0 else flower(cx,cy,78,i));vine(cx+190,cy-60,.4+j,16,24);vine(cx-190,cy+70,3.4+i,14,22)
+    for q,c in((36,brown),(58,rust),(96,brown)): d.rectangle((q,q,W*2-q,HH*2-q),outline=c,width=12 if c==brown else 26)
+    im=im.resize((W,HH),Image.LANCZOS);a=np.asarray(im).astype(float);n=noise(HH,W,200,300,3,.8);w=noise(HH,W,5,7,4);yy,xx=np.mgrid[:HH,:W];pile=(np.sin(xx*1.6)*np.sin(yy*1.6))*.5;a=a*(1+.07*n+.05*w+.05*pile)[...,None];st=sm(1.2,2.2,noise(HH,W,3,4,4));a=a*(1-.25*st[...,None]);Image.fromarray(a.clip(0,255).astype('uint8')).save(O+'medallion_rug_d.jpg',quality=92);Image.fromarray(nrm(.4*n+.6*pile,1.2)).save(O+'medallion_rug_n.jpg',quality=92);print('rug')
+if __name__=='__main__': clap();brick('brick_weave',True);brick('brick_bond',False);flag();rug()

@@ -1,0 +1,95 @@
+"""Masters every sound in the game: voices through tape, telephone or air, field recordings into loops and one-shots, and synthesised effects."""
+import numpy as np,soundfile as sf,librosa,os,sys,json
+from scipy.signal import butter,sosfilt,sosfiltfilt,fftconvolve,resample_poly
+sys.path.insert(0,'../voice');from lines import L
+SR=44100;A='/home/claude/art/';O='/home/claude/fermi/game/assets/audio/';R=np.random.default_rng(11)
+for d in('voice','sfx','loop'): os.makedirs(O+d,exist_ok=True)
+def bp(x,lo,hi,o=3): return sosfiltfilt(butter(o,[lo,hi],'band',fs=SR,output='sos'),x,axis=0)
+def lp(x,f,o=3): return sosfiltfilt(butter(o,f,'low',fs=SR,output='sos'),x,axis=0)
+def hp(x,f,o=3): return sosfiltfilt(butter(o,f,'high',fs=SR,output='sos'),x,axis=0)
+def rms(x): return np.sqrt((x**2).mean()+1e-12)
+def nrm(x,db=-20,pk=.94): x=x*10**(db/20)/rms(x);m=np.abs(x).max();return x*min(1,pk/m)
+def soft(x,k=1.): return np.tanh(x*k)/np.tanh(k)
+def save(p,x,q=.5):
+    x=np.clip(np.nan_to_num(x),-1,1).astype(np.float32)
+    with sf.SoundFile(O+p+'.ogg','w',SR,1 if x.ndim==1 else x.shape[1],format='OGG',subtype='VORBIS',compression_level=1-q) as f:
+        for i in range(0,len(x),SR): f.write(x[i:i+SR])
+def load(n,mono=True,dur=None):
+    x,_=librosa.load(A+f'fs/{n}.ogg',sr=SR,mono=mono,duration=dur);return x if mono else (x.T if x.ndim>1 else np.stack([x,x],1))
+def fade(x,a=.005,b=.03):
+    n=len(x);i,j=int(a*SR),int(b*SR);w=np.ones(n);w[:i]=np.linspace(0,1,i);w[n-j:]=np.linspace(1,0,j);return x*(w if x.ndim==1 else w[:,None])
+def loop(x,cf=2.):
+    c=int(cf*SR);c=min(c,len(x)//3);t=np.linspace(0,1,c);t=t[:,None] if x.ndim>1 else t;h=x[:c]*np.sqrt(t)+x[-c:]*np.sqrt(1-t);return np.concatenate([h,x[c:-c]])
+def ir(sec,lpf,seed=1): r=np.random.default_rng(seed);n=int(sec*SR);h=r.normal(size=n)*np.exp(-np.arange(n)/SR*6.9/sec);h=lp(h,lpf);return h/np.sqrt((h**2).sum())
+def verb(x,sec,mix,lpf=3500): return np.pad(x,(0,int(sec*SR)))+mix*np.pad(fftconvolve(x,ir(sec,lpf)),(0,1))
+noise=lambda s:R.normal(size=int(s*SR));T=lambda s:np.arange(int(s*SR))/SR
+def voices():
+    for i,(who,_,_) in L.items():
+        x,_=librosa.load(A+f'voice/raw/{i}.wav',sr=SR);x=fade(hp(x,70),.004,.05)
+        if who=='walt':
+            x=nrm(x,-18);n=len(x)+int(.35*SR);x=np.pad(x,(int(.12*SR),n-len(x)-int(.12*SR)));t=np.arange(n)/SR
+            w=t+.0011*np.sin(2*np.pi*.7*t)+.00012*np.sin(2*np.pi*9.3*t+1);x=np.interp(w*SR,np.arange(n),x);x=bp(soft(x,2.1),130,5200)*(1-.12*np.clip(np.interp(t,np.arange(0,t[-1]+1,.13),R.normal(size=len(np.arange(0,t[-1]+1,.13)))),0,2))
+            x=nrm(x,-19)+bp(noise(n/SR+.01)[:n],700,7000)*.0055
+        elif who in('dale','carol','mach'): x=nrm(bp(soft(nrm(x,-16),2.6),320,3300),-20);x=x+bp(noise(len(x)/SR+.01)[:len(x)],400,3000)*.004
+        elif who=='nell': x=nrm(x,-20)
+        elif who=='whis': x=nrm(hp(x,140),-24)
+        elif who=='ruth':
+            y=librosa.effects.pitch_shift(x,sr=SR,n_steps=-3);x=nrm(verb(lp(x+.55*np.pad(y,(300,0))[:len(x)],5200),2.4,.5,2400),-22)
+        save('voice/'+i,x,.45)
+def slices(src,name,k,db=-23,mind=.24,ln=.42):
+    x=hp(load(src),45);e=librosa.onset.onset_detect(y=x,sr=SR,units='samples',backtrack=True,delta=.06,wait=int(mind*SR/512));c=[]
+    for a in e:
+        s=x[max(0,a-300):a+int(ln*SR)]
+        if len(s)>.2*SR: c.append((rms(s),s))
+    c.sort(key=lambda z:-z[0]);c=c[len(c)//8:len(c)//8+k*2]
+    for i,(_,s) in enumerate(c[:k]): save(f'sfx/{name}_{i}',fade(nrm(s,db,.8),.002,.12))
+    print(name,len(c[:k]),end=' ')
+def one(src,name,db=-20,a=0,b=None,f=None):
+    x=load(src);x=x[int(a*SR):int(b*SR) if b else None];x,_=librosa.effects.trim(x,top_db=45);x=f(x) if f else x;save('sfx/'+name,fade(nrm(x,db),.003,.08))
+def bed(src,name,db=-24,dur=48,skip=1,f=None):
+    x=load(src,False,dur+skip);x=x[int(skip*SR):];x=f(x) if f else x;save('loop/'+name,loop(nrm(x,db,.8)),.45)
+def field():
+    bed('wind_field_0','wind_low',f=lambda x:hp(x,40));bed('wind_howl_0','wind_high',f=lambda x:hp(x,60));bed('wind_trees_1','wind_trees',dur=50);bed('wind_field_1','wind_grass',f=lambda x:hp(x,90));bed('corn_0','corn_bed',-28,30);bed('crickets_0','crickets',-26);bed('crickets_1','crickets_far',-30);bed('day_amb_0','day',-26)
+    for s,n,d in(('tape_hiss_0','tape',-34),('tv_static_0','static',-24),('fridge_0','fridge',-32),('drip_0','drip',-30),('clock_tick_0','clock',-28),('radio_0','radio',-24),('flies_0','flies',-28),('heart_0','heart',-20),('drone_0','drone_a',-24),('drone_1','drone_b',-22),('buzz_0','hum',-34),('breath_scared_1','breath',-26),('car_idle_0','car',-24)): bed(s,n,d,30,0 if s!='car_idle_0' else 15)
+    slices('step_leaves_1','step_leaves',7);slices('step_grass_0','step_grass',6,-27);slices('step_wood_0','step_wood',7);slices('step_stone_0','step_stone',7);slices('step_leaves_0','step_gravel',7);slices('step_hay_0','step_hay',6,-25);slices('corn_1','corn',7,-24,.3,.7);slices('floor_creak_2','creak',6,-25,.8,1.3);slices('strings_1','scrape',4,-24,1.2,2.6);slices('bones_0','bone',6,-20,.2,.35)
+    for a in(('floor_creak_0','creak_big',-22),('floor_creak_1','creak_long',-23),('barn_creak_0','barn_creak',-22),('door_creak_1','door_open',-26),('door_creak_2','door_open2',-26),('door_close_1','door_close',-20),('door_slam_0','door_slam',-14),('unlock_0','unlock',-22),('drawer_0','drawer',-24),('switch_0','switch',-24),('beep_0','beep',-24),('tape_click_0','tape_click',-22),('clock_chime_0','chime',-19),('alarm_0','alarm',-17),('gasp_0','gasp_a',-20),('gasp_1','gasp_b',-20),('scream_0','scream_a',-15),('scream_1','scream_b',-14),('exhale_0','hiss',-18),('stinger_0','hit_a',-15),('stinger_1','hit_b',-16),('stinger_2','boom',-16),('strings_0','strings',-20),('crank_0','crank',-18),('crank_1','crank_b',-18),('car_door_0','car_door',-20),('knock_0','knock',-20),('click_0','click',-26),('keys_0','keys',-24),('chain_0','chain',-24),('rope_0','rope',-26),('cloth_0','cloth',-28),('glass_0','glass',-18),('chair_0','chair',-22),('paper_0','paper',-26),('owl_0','owl',-24),('fox_1','fox',-20),('turkey_0','turkey',-22),('turkey_1','turkey_putt',-22),('breath_scared_0','breath_out',-24),('tap_0','tap',-26)): one(*a)
+    one('door_lock_0','locked',-22,0,1.6);one('phone_0','phone',-16,0,3.4);one('ringing_0','tinnitus',-34,0,10)
+def synth():
+    e=lambda t,d:np.exp(-t/d)
+    t=T(.16);save('sfx/shutter',nrm(bp(noise(.16)[:len(t)],900,8000)*(e(t,.008)+.8*(t>.07)*e(np.abs(t-.07),.01)),-16))
+    t=T(.5);save('sfx/thud',nrm(np.sin(2*np.pi*(52+40*e(t,.03))*t)*e(t,.12)+.35*lp(noise(.5)[:len(t)],500)*e(t,.05),-15))
+    for i,(f,d) in enumerate(((210,.05),(310,.04),(170,.07))): t=T(.4);x=sum(np.sin(2*np.pi*f*m*t+m)*e(t,d/m**.5) for m in(1,1.62,2.41,3.9))+.7*bp(noise(.4)[:len(t)],300,4000)*e(t,.012);x=x+.4*np.pad(x,(int(.11*SR),0))[:len(t)]+.2*np.pad(x,(int(.18*SR),0))[:len(t)];save(f'sfx/drop_wood_{i}',nrm(x,-18))
+    for i,f in enumerate((640,910)): t=T(1.1);x=sum(np.sin(2*np.pi*f*m*t)*e(t,.22/m**.6) for m in(1,1.51,2.27,3.16,4.4))+.5*bp(noise(1.1)[:len(t)],1500,9000)*e(t,.01);x=x+.5*np.pad(x,(int(.16*SR),0))[:len(t)]+.3*np.pad(x,(int(.25*SR),0))[:len(t)];save(f'sfx/drop_metal_{i}',nrm(x,-19))
+    t=T(.7);save('sfx/breaker',nrm(np.sin(2*np.pi*75*t)*e(t,.06)+bp(noise(.7)[:len(t)],200,3500)*e(t,.02)+.12*np.sign(np.sin(2*np.pi*120*t))*e(np.abs(t-.12),.1),-15))
+    t=T(.12);save('sfx/pickup',nrm(bp(noise(.12)[:len(t)],400,5000)*e(np.abs(t-.03),.018),-26))
+    t=T(.25);save('sfx/receiver',nrm(bp(noise(.25)[:len(t)],500,4000)*(e(t,.01)+.6*(t>.1)*e(np.abs(t-.1),.012)),-20))
+    t=T(16);k=np.clip(1-np.abs(t-8)/8,0,1)**1.6;f=86*(1+.05*np.tanh((8-t)));ph=2*np.pi*np.cumsum(f)/SR;x=sum(np.sin(ph*m+m)/m**.9 for m in range(1,14))*(1+.3*np.sin(2*np.pi*11*t));x=lp(x,1500)*k;save('sfx/plane',nrm(np.stack([x*np.sqrt(np.clip(1-t/16,0,1)),x*np.sqrt(np.clip(t/16,0,1))],1),-20,.8))
+    t=T(9);n=noise(9)[:len(t)];x=lp(n,140)*3*np.clip(t/1.5,0,1)*e(np.clip(t-4,0,9),1.8)
+    for _ in range(90): a=R.uniform(.3,6.2);d=R.uniform(.05,.3);x+=R.uniform(.05,.3)*bp(n,R.uniform(90,400),R.uniform(700,2600))*np.where(t>a,e(t-a,d),0)
+    save('sfx/collapse',nrm(x,-14))
+    # the Quiet arriving: pressure you feel instead of hear
+    t=T(20);x=np.sin(2*np.pi*31*t)*(.7+.3*np.sin(2*np.pi*.17*t))+.6*np.sin(2*np.pi*46.5*t+1)*(.5+.5*np.sin(2*np.pi*.11*t));z=.012*np.sin(2*np.pi*7900*t);save('loop/pressure',loop(nrm(np.stack([x+z,np.roll(x,900)+.7*z],1),-15,.85)),.6)
+    b=load('breath_scared_0')[:int(6*SR)];b=librosa.effects.pitch_shift(b,sr=SR,n_steps=-9);b=np.stack([b,np.roll(b,500)],1);save('loop/hush_breath',loop(nrm(lp(b,1900),-24),.8))
+    f=load('fox_0')[:int(9*SR)];for_=librosa.effects.pitch_shift(f,sr=SR,n_steps=-7);save('sfx/shriek_far',nrm(verb(lp(for_,2600),3.5,.8),-20))
+    s1=load('scream_2')[:int(3.2*SR)];s2=load('fox_1')[:int(3.2*SR)];n=min(len(s1),len(s2));x=soft(nrm(librosa.effects.pitch_shift(s1[:n],sr=SR,n_steps=-5),-14)+nrm(librosa.effects.pitch_shift(s2[:n],sr=SR,n_steps=-11),-16),2);save('sfx/kill_hush',nrm(fade(verb(x,1.4,.35,5000),.001,.5),-11,.98))
+    s1=load('scream_1')[:int(2.6*SR)];x=soft(nrm(librosa.effects.pitch_shift(s1,sr=SR,n_steps=4),-13)+np.pad(nrm(load('bones_0')[:int(1.5*SR)],-14),(0,len(s1)-int(1.5*SR))),1.6);save('sfx/kill_rafter',nrm(fade(verb(x,1.,.3,5000),.001,.4),-11,.98))
+    w=[librosa.load(A+f'voice/raw/{i}.wav',sr=SR)[0] for i in('n203','r2','n202','r1','n116','n309')];n=int(5*SR);x=np.zeros((n,2))
+    for k in range(34): y=w[k%6][::-1 if k%3==0 else 1];y=librosa.effects.pitch_shift(y,sr=SR,n_steps=float(R.uniform(-6,1)));a=R.integers(0,n-100);y=y[:n-a];p=R.uniform();x[a:a+len(y),0]+=y*p*R.uniform(.3,1);x[a:a+len(y),1]+=y*(1-p)*R.uniform(.3,1)
+    save('loop/murmur',loop(nrm(hp(x,160),-27),1.))
+    # Ruth, humming. An original lullaby, in 3/4, closed-mouth voice model
+    Q=[(57,1),(60,1),(64,1),(62,2),(60,1),(59,1),(60,1),(62,1),(57,3),(57,1),(60,1),(64,1),(67,2),(64,1),(62,1),(60,1),(59,1),(57,3)];be=.74;t=T(sum(d for _,d in Q)*be+1);f0=np.zeros(len(t));am=np.zeros(len(t));a=0
+    for m,d in Q: i,j=int(a*SR),int((a+d*be)*SR);f0[i:j]=440*2**((m-69+12)/12)*.5*2**.0;u=np.linspace(0,1,j-i);am[i:j]=np.minimum(1,u*9)*np.minimum(1,(1-u)*7)*(.8+.2*np.sin(np.pi*u));a+=d*be
+    f0[f0==0]=f0[f0>0][-1];g=np.ones(int(.07*SR));f0=np.convolve(np.pad(f0,len(g),mode='edge'),g/len(g),'same')[len(g):-len(g)];vib=1+.009*np.sin(2*np.pi*5.1*t+np.sin(t))*np.clip(np.sin(t*.7)+.7,0,1);jit=1+.0025*lp(noise(len(t)/SR+.01)[:len(t)],12)*20;ph=2*np.pi*np.cumsum(f0*2*vib*jit)/SR
+    x=sum(np.sin(ph*k+k*.3)*np.exp(-((k*440-280)/520)**2*.5)/k**1.1 for k in range(1,9))+.05*bp(noise(len(t)/SR+.01)[:len(t)],300,1800);x=x*lp(am,14);x=x+.25*bp(x,900,1500);h=nrm(x,-20);save('sfx/hum',h)
+    y=verb(lp(h,2300),3.2,.9,2000);save('loop/hum_far',np.stack([y,np.roll(y,1300)],1)*.8,.5);z=bp(soft(nrm(h,-15),2.4),260,2600);save('loop/hum_radio',nrm(z+.10*bp(noise(len(z)/SR+.01)[:len(z)],300,5000)*rms(z)*4,-20))
+    t=T(4.2);x=np.sum([np.sin(2*np.pi*f*t*(1+.0008*k))*e(np.abs(t-3.9),.9) for k,f in enumerate((92,97.5,138,146,277,293,415,440,622))],0);save('sfx/swell',nrm(np.stack([x,np.roll(x,700)],1)*np.clip(t/4,0,1)[:,None]**2,-16,.95))
+if __name__=='__main__':
+    for f in (sys.argv[1:] or['voices','field','synth']): globals()[f]();print(f,'done',flush=True)
+def purr():
+    """25 Hz pulses through band-passed noise, breathing in and out every two seconds."""
+    import numpy as np,soundfile as sf
+    from scipy.signal import butter,sosfilt
+    sr=32000;T=8.0;n=int(sr*T);t=np.arange(n)/sr;g=np.random.default_rng(3);f=25+1.6*np.sin(2*np.pi*t/T*3)+(np.sin(np.pi*t)>0)*2.2;ph=np.cumsum(f)/sr;pul=np.exp(-((ph%1)/.16)**1.2)*(1+.25*g.normal(size=n//400+1).repeat(400)[:n])
+    x=g.normal(size=n);x=sosfilt(butter(2,[70,900],'band',fs=sr,output='sos'),x)*pul+.5*sosfilt(butter(2,[45,160],'band',fs=sr,output='sos'),pul-pul.mean())*3
+    x*=.55+.45*np.clip(np.abs(np.sin(np.pi*t/2.0))*1.6,0,1);k=int(.25*sr);w=np.linspace(0,1,k);x[:k]=x[:k]*w+x[-k:]*(1-w);x=x[:-k];x/=np.abs(x).max()/.7;sf.write('/home/claude/fermi/game/assets/audio/loop/purr.ogg',x.astype(np.float32),sr,format='OGG',subtype='VORBIS')
+if __name__=='__main__' and len(__import__('sys').argv)>1 and __import__('sys').argv[1]=='purr': purr()
