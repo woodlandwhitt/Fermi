@@ -1,4 +1,5 @@
 from kit import *
+from barns_star import star
 OUT='/home/claude/fermi/game/assets/world/'
 def boards(k,ax,at,a0,a1,y0,yt,side,ops=(),w=.25,mo='barn_white',mi='barn_wood',gap=.014,slit=True):
     """Vertical barn boards with daylight between them. yt(a) gives the top edge."""
@@ -23,7 +24,7 @@ def gable(k,x0,x1,ey,ry,hz,ov,xo,m='roof',rib=.62,under='barn_wood'):
 def barn():
     clear();k=Kit();X=11;Z=6.4;F=2.75;E=7.2;R=11.6;fz=4.4;st='stone_wall'
     # stable
-    k.quad('dirt_floor',(-X,.04,-Z),(X,.04,-Z),(X,.04,Z),(-X,.04,Z),n=(0,1,0),cut=1);k.wall('x',-Z+.25,.5,-X,X,-.6,F-.25,[],st,st);k.wall('z',-X+.25,.5,-Z,fz,-.6,F-.25,[(-1.0,0,1.0,1.7)],st,st);k.wall('z',X-.25,.5,-Z,fz,-.6,F-.25,[],st,st);k.wall('x',fz-.15,.3,-X,2.6,-.6,F-.25,[(-6.6,-5.4,0,2.1),(-9.4,-8.6,1.0,1.8),(-3.2,-2.4,1.0,1.8),(-.6,.6,0,2.1)],'barn_white',st,reveal='beam')
+    k.quad('dirt_floor',(-X,.04,-Z),(X,.04,-Z),(X,.04,Z),(-X,.04,Z),n=(0,1,0),cut=1);k.wall('x',-Z+.25,.5,-X,X,-.6,F-.25,[],st,st);k.wall('z',-X+.25,.5,-Z,fz,-.6,F-.25,[(-1.0,0,1.0,1.7)],st,'lime_stone');k.wall('z',X-.25,.5,-Z,fz,-.6,F-.25,[],'lime_stone',st);k.wall('x',fz-.15,.3,-X,2.6,-.6,F-.25,[(-6.6,-5.4,0,2.1),(-9.4,-8.6,1.0,1.8),(-3.2,-2.4,1.0,1.8),(-.6,.6,0,2.1)],'barn_white',st,reveal='beam')
     k.wall('z',2.6,.2,-Z+.5,fz,0,F-.25,[(-1.2,-.1,0,2.05)],'barn_wood','barn_wood',reveal='beam')
     for z in(-2.2,1.2):
         k.box('beam',-X+.5,F-.55,z-.12,X-.5,F-.25,z+.12,col=False)
@@ -67,7 +68,7 @@ def barn():
     r_=np.random.default_rng(4)
     for i in range(9): x0=-X-.6+i*2.7;k.box('concrete',x0+.015,-.5,Z-.4,x0+2.685,.06+r_.uniform(-.02,.02),Z+2.9+r_.uniform(-.12,.12),cut=1.2)
     boards(k,'x',-Z-99,0,0.01,0,lambda a:0.01,1) if 0 else None
-    boards(k,'x',-Z,-X,X,F-.15,lambda a:E,-1,[(-2.25,2.25,F-.2,6.1)]);boards(k,'z',X,-Z,Z,F-.3,yt,1,[(-.22,.22,9.0,10.1),(-3.2,-2.6,5.0,5.8),(2.6,3.2,4.6,5.4)]);boards(k,'z',-X,-Z,Z,F-.3,yt,-1,[(-.22,.22,9.0,10.1),(2.6,3.2,5.0,5.8),(-2.4,-1.9,4.4,5.3)])
+    boards(k,'x',-Z,-X,X,F-.15,lambda a:E,-1,[(-2.25,2.25,F-.2,6.1)]);boards(k,'z',X,-Z,Z,F-.3,yt,1,[(-.22,.22,9.0,10.1),(-2.9,-2.3,4.7,5.6),(2.3,2.9,4.7,5.6)]);boards(k,'z',-X,-Z,Z,F-.3,yt,-1,[(-.22,.22,9.0,10.1),(2.6,3.2,5.0,5.8),(-2.4,-1.9,4.4,5.3)])
     k.quad('soffit',(-X,F-.3,fz),(X,F-.3,fz),(X,F-.3,Z),(-X,F-.3,Z),n=(0,-1,0),col=False)
     # frame
     for x in(-10.8,-6.4,-2.5,2.5,6.4,10.8):
@@ -90,16 +91,22 @@ def barn():
     export(OUT+'barn.glb',k.bake('Barn',OUT,rays=18,dist=3.2,floor=.12,cells=([-4.,4.],[2.6],[0.])))
 def shed():
     clear();k=Kit();b='brick_wall';k.box('concrete',-3.7,-.3,-2.4,3.7,.08,2.4,cut=1);E,R=2.35,4.35
-    k.wall('x',2.28,.24,-.5,3.7,.08,E,[],b,b);k.wall('x',-2.28,.24,-.5,3.7,.08,E,[(1.4,2.1,1.1,1.8)],b,b);k.wall('z',3.58,.24,-2.4,2.4,.08,E,[],b,b);k.wall('z',-.38,.24,-2.4,2.4,.08,E,[(-.2,.72,.08,2.06)],b,b);k.casing('z',-.38,.24,.26,.92,.08,1.98,'old_wood');k.window('x',-2.28,.24,1.75,.7,1.1,1.8,out=-1,bars=(2,1))
+    k.wall('x',2.28,.24,-.5,3.7,.08,E,[],b,b);k.wall('x',-2.28,.24,-.5,3.7,.08,E,[(1.4,2.1,1.1,1.8)],b,b);k.wall('z',3.58,.24,-2.4,2.4,.08,E,[(-1.45,-.95,1.12,1.68)],b,b);k.window('z',3.58,.24,-1.2,.5,1.12,1.68,bars=(2,1),sill='old_wood')
+    for q in((-1.54,1.03,-1.45,1.77),(-.95,1.03,-.86,1.77),(-1.54,1.68,-.86,1.77),(-1.54,1.03,-.86,1.12)): k.box('old_wood',3.69,q[1],q[0],3.725,q[3],q[2],col=False)
+    k.quad(b,(3.70,E-.02,-2.4),(3.70,E-.02,2.4),(3.70,R-.02,.001),(3.70,R-.02,-.001),n=(1,0,0),col=False);k.quad(b,(3.46,E-.02,-2.4),(3.46,E-.02,2.4),(3.46,R-.02,.001),(3.46,R-.02,-.001),n=(-1,0,0),col=False);k.wall('z',-.38,.24,-2.4,2.4,.08,E,[(-.2,.72,.08,2.06)],b,b);k.casing('z',-.38,.24,.26,.92,.08,1.98,'old_wood');k.window('x',-2.28,.24,1.75,.7,1.1,1.8,out=-1,bars=(2,1))
     yt=lambda z:E+(R-E)*(1-abs(z)/2.4)
-    for x,s in((3.7,1),(-3.7,-1)): boards(k,'z',x,-2.4,2.4,E-.05 if s>0 else E-.2,yt,s,mo='grey_wood',mi='grey_wood',w=.16)
+    for x,s in((-3.7,-1),): boards(k,'z',x,-2.4,2.4,E-.2,yt,s,mo='grey_wood',mi='grey_wood',w=.16)
     boards(k,'z',-.4,-2.4,2.4,E,yt,-1,mo='grey_wood',mi='grey_wood',w=.16,slit=False)
     for z in(-2.25,2.25): k.box('trim',-3.62,.08,z-.07,-3.48,E,z+.07);k.box('beam',-3.7,E-.14,z-.06,-.4,E,z+.06,col=False)
-    for z,s in((2.25,1),(-2.25,-1)):   # lattice brackets
-        for x0,d in((-3.55,1),(-.52,-1)):
-            for i in range(5): t=i/5*.8;k.beam('trim',(x0+d*t,E-.14,z),(x0,E-.94+t,z),.014,.035);k.beam('trim',(x0+d*t,E-.14-(.8-t),z) if 0 else (x0,E-.14-t,z),(x0+d*(.8-t),E-.14,z),.014,.035)
+    for z,s in((2.25,1),(-2.25,-1)):   # white lattice filling the upper corners of the bay
+        for x0,d in((-3.48,1),(-.52,-1)):
+            L=1.02;k.beam('trim',(x0,E-.14-L,z),(x0+d*L*.92,E-.14,z),.03,.06)
+            for i in range(1,11):
+                t=i/11*L;k.beam('trim',(x0+d*t*.92,E-.14,z+.008),(x0+d*.0,E-.14-t,z+.008),.008,.028)
+                q=t/L;k.beam('trim',(x0,E-.14-t,z-.006),(x0+d*(L-t)*.46,E-.14-t+(L-t)*.5,z-.006),.008,.028);k.beam('trim',(x0+d*t*.92,E-.14,z-.006),(x0+d*(t+(L-t)*.0+0)*.92-d*t*.46,E-.14-t*.5,z-.006),.008,.028) if i%2 else None
+    k.box('brick_wall',-3.4,-.35,-3.05,3.7,.20,-2.78);k.box('grey_wood',.1,.38,-2.74,1.35,.43,-2.44,col=False);[k.box('grey_wood',x,.0,-2.70,x+.05,.38,-2.48,col=False) for x in(.2,1.2)]
     for i in range(7): x=-3.5+i*1.15;[k.beam('grey_wood',(x,E,s*2.4),(x,R-.05,0),.05,.1) for s in(1,-1)]
-    gable(k,-3.7,3.7,E,R,2.4,.3,.25,rib=.6,under='grey_wood');export(OUT+'shed.glb',k.bake('Shed',OUT,rays=20))
+    gable(k,-3.7,3.7,E,R,2.4,.3,.25,m='roof_tin',rib=.6,under='grey_wood');export(OUT+'shed.glb',k.bake('Shed',OUT,rays=20))
 BX=3.2/28
 def gablehouse(n,X,Z,E,R,porch,chimney,ell):
     """The little white house from the lane: three tall sash windows in a peeling clapboard gable, a two-pane attic light, red tin roof. Front faces +x."""
@@ -183,6 +190,100 @@ def gablehouse(n,X,Z,E,R,porch,chimney,ell):
             xe=xm+s_*1.62
             for n_,d_,m in((1,.04,'roof_tin'),(-1,0,'grey_wood')): k.quad(m,(xe,2.1+d_,zb-.2),(xe,2.1+d_,-Z+.3),(xm,3.65+d_,-Z+.3),(xm,3.65+d_,zb-.2),n=(s_*.5*n_,n_,0),uv=[(0,0),(2.8,0),(2.8,2.2),(0,2.2)],col=n_>0)
     q=k.bake(n,OUT,rays=14,dist=1.8);q[-1].name=n+'Body-colonly';return q
+def lap(k,ax,at,a0,a1,y0,top,side,ops=(),m='siding',ex=.114,low=None):
+    """White lap siding, board by board, on a wall along x or z. top(a) gives the upper edge."""
+    P=(lambda a,y,o:(a,y,at+side*o)) if ax=='x' else (lambda a,y,o:(at+side*o,y,a));N=(0,.1,side) if ax=='x' else (side,.1,0);r=np.random.default_rng(int(abs(at)*31+a1*7)+3);y=y0;ym=max(top(a) for a in np.linspace(a0,a1,41))
+    while y<ym-.02:
+        b=y+ex;A=np.linspace(a0,a1,161);ok=[a for a in A if top(a)>=y+ex*.4]
+        if ok:
+            l,h=min(ok),max(ok);seg=[(l,h)]
+            for o in ops:
+                if o[2]-.02<y+ex*.5<o[3]+.02:
+                    n=[]
+                    for u,v in seg:
+                        if o[1]<=u or o[0]>=v: n.append((u,v));continue
+                        if o[0]>u: n.append((u,o[0]))
+                        if o[1]<v: n.append((o[1],v))
+                    seg=n
+            j=r.uniform(-.0015,.002)
+            for u,v in seg: k.quad(m,P(u,y,.017+j),P(v,y,.017+j),P(v,b,.003),P(u,b,.003),n=N,uv=[(u,y),(v,y),(v,b),(u,b)],col=False,cut=1.1);k.quad('soot',P(u,y,.017+j),P(v,y,.017+j),P(v,y,0),P(u,y,0),n=(0,-1,0),col=False,cut=4)
+        y=b
+    k.col.append([np.array(v_,float) for v_ in(P(a0,y0,0),P(a1,y0,0),P(a1,min(top(a1)+.3,ym),0),P(a0,min(top(a0)+.3,ym),0))])
+def cottage():
+    """The house at the end of the lane: long, low and white, one porch across the front, a lower wing on the right. The porch faces +z."""
+    k=Kit();r=np.random.default_rng(17);X0,X1,XW=-4.5,4.93,8.74;Zf,Zb=2.2,-2.2;E,R=2.75,5.45;zp=4.15;ye=2.14;w3=lambda c,w,a,b:(c-w/2,c+w/2,a,b)
+    WN=[(-2.52,.88,.98,2.10),(.93,.88,.98,2.10),(3.66,.88,.98,2.10)];DR=[-.28,2.5];op=[w3(c,w+.2,a-.08,b+.12) for c,w,a,b in WN]+[(c-.55,c+.55,-.1,2.17) for c in DR]
+    gt=lambda z:E+(R-E)*(1-abs(z)/2.2)
+    lap(k,'x',Zf,X0,X1,-.02,lambda a:2.62,1,op);lap(k,'x',Zb,X0,X1,-.35,lambda a:E,-1,[w3(-2.4,.8,.9,2.0),w3(2.6,.8,.9,2.0)])
+    lap(k,'z',X0,Zb,Zf,-.35,gt,-1,[(.62,1.10,3.35,4.15)]);lap(k,'z',X1,Zb,Zf,2.2,gt,1)
+    # wing
+    wt=lambda z:2.52+.55*(1-abs(z-.45)/1.75);lap(k,'x',Zf,X1,XW,-.35,lambda a:2.5,1,[(6.42,7.26,.98,2.06)]);lap(k,'x',-1.3,X1,XW,-.35,lambda a:2.5,-1);lap(k,'z',XW,-1.3,Zf,-.35,wt,1)
+    k.box('soot',X0+.03,-.3,Zb+.03,X1-.03,2.6,Zf-.55,col=False,cut=3);k.box('soot',X1,-.3,-1.25,XW-.03,2.4,Zf-.5,col=False,cut=3)
+    k.box('concrete',X0-.02,-.8,Zb-.02,X1,-.3,Zf-.02,cut=1.5);k.box('concrete',X1,-.8,-1.32,XW+.02,-.3,Zf+.0,cut=1.5)
+    def tr(a0,y0,a1,y1,d0,d1,m='trim',z=Zf): k.box(m,a0,y0,z+d0,a1,y1,z+d1,col=False)
+    for c,w,a,b in WN:   # nine panes in a deep white frame, a blind behind
+        for q in((c-w/2-.1,a-.08,c-w/2,b+.12),(c+w/2,a-.08,c+w/2+.1,b+.12),(c-w/2-.1,b,c+w/2+.1,b+.12),(c-w/2-.13,a-.10,c+w/2+.13,a)): tr(q[0],q[1],q[2],q[3],-.04,.045)
+        for q in((c-w/2,a,c-w/2+.045,b),(c+w/2-.045,a,c+w/2,b),(c-w/2,a,c+w/2,a+.05),(c-w/2,b-.045,c+w/2,b)): tr(*q,-.03,.012)
+        for i in(1,2): x=c-w/2+w*i/3;tr(x-.011,a,x+.011,b,-.024,.004);y=a+(b-a)*i/3;tr(c-w/2,y-.011,c+w/2,y+.011,-.024,.004)
+        k.quad('pane',(c-w/2,a,Zf-.012),(c+w/2,a,Zf-.012),(c+w/2,b,Zf-.012),(c-w/2,b,Zf-.012),n=(0,0,1),col=False,cut=9);k.quad('blind',(c-w/2,a,Zf-.10),(c+w/2,a,Zf-.10),(c+w/2,b,Zf-.10),(c-w/2,b,Zf-.10),n=(0,0,1),col=False)
+    for i,c in enumerate(DR):
+        for q in((c-.55,0,c-.43,2.15),(c+.43,0,c+.55,2.15),(c-.55,2.05,c+.55,2.17)): tr(*q,-.04,.045)
+        k.box('cot_door',c-.43,.02,Zf-.06,c+.43,2.05,Zf-.015);a,b,w=1.16,1.94,.62   # half glass, half panel
+        for q in((c-w/2-.03,a-.03,c-w/2,b+.03),(c+w/2,a-.03,c+w/2+.03,b+.03),(c-w/2,b,c+w/2,b+.03),(c-w/2,a-.03,c+w/2,a)): tr(*q,-.02,.004,'cot_door')
+        k.quad('blind',(c-w/2,a,Zf-.0135),(c+w/2,a,Zf-.0135),(c+w/2,b,Zf-.0135),(c-w/2,b,Zf-.0135),n=(0,0,1),col=False);k.quad('pane',(c-w/2,a,Zf-.008),(c+w/2,a,Zf-.008),(c+w/2,b,Zf-.008),(c-w/2,b,Zf-.008),n=(0,0,1),col=False,cut=9)
+        for q in(1,2): x=c-w/2+w*q/3;tr(x-.010,a,x+.010,b,-.012,.002,'cot_door')
+        for q in(1,2): y=a+(b-a)*q/3;tr(c-w/2,y-.010,c+w/2,y+.010,-.012,.002,'cot_door')
+        for q in((c-.31,.24,c+.31,.27),(c-.31,.99,c+.31,1.02),(c-.31,.24,c-.28,1.02),(c+.28,.24,c+.31,1.02)): tr(*q,-.018,-.004,'cot_door')
+        k.box('brass',c+.34 if i else c-.38,1.00,Zf-.015,c+.38 if i else c-.34,1.07,Zf+.045,col=False)
+    # the storm door standing open beside the first, and a louvred shutter leaned by it
+    k.box('trim',-.80,.03,Zf+.01,-.745,2.05,Zf+.10,col=False);k.box('trim',-.835,.03,Zf+.01,-.81,2.05,Zf+.14,col=False)
+    k.box('siding',-1.60,.02,Zf+.03,-.88,1.52,Zf+.065,col=False)
+    for i in range(16): y=.12+i*.088;k.beam('trim',(-1.55,y,Zf+.07),(-.93,y,Zf+.07),.012,.05)
+    for q in((-1.62,.0,-1.55,1.54),(-.93,.0,-.86,1.54),(-1.62,1.47,-.86,1.54),(-1.62,.74,-.86,.80)): tr(*q,.05,.085)
+    # the red board with the yellow star
+    k.box('sign_red',-1.88,1.70,Zf+.02,-.84,2.06,Zf+.045,col=False);star(k,'sign_star',(-1.36,1.88,Zf),.155,.047,'z',1,.018)
+    # wing window: one over one, dark, with a sill deep enough for a cat
+    c,w,a,b=6.84,.72,1.03,2.0
+    for q in((c-w/2-.09,a-.09,c-w/2,b+.09),(c+w/2,a-.09,c+w/2+.09,b+.09),(c-w/2-.09,b,c+w/2+.09,b+.09),(c-w/2-.12,a-.09,c+w/2+.12,a)): tr(*q,-.05,.045)
+    for q in((c-w/2,1.50,c+w/2,1.54),(c-w/2,a,c-w/2+.035,b),(c+w/2-.035,a,c+w/2,b),(c-w/2,b-.035,c+w/2,b)): tr(*q,-.03,.0)
+    k.quad('pane',(c-w/2,1.52,Zf-.015),(c+w/2,1.52,Zf-.015),(c+w/2,b,Zf-.015),(c-w/2,b,Zf-.015),n=(0,0,1),col=False,cut=9);k.box('trim',c-w/2-.05,a-.04,Zf-.42,c+w/2+.05,a,Zf-.02)
+    for z,x0,x1 in((Zf,X0,X1),): tr(X1-.07,-.35,X1+.07,2.6,.0,.05);tr(XW-.11,-.35,XW+.02,2.5,.0,.05);tr(X0-.02,-.3,X0+.10,2.6,.0,.05)
+    for x,s_ in((X0,-1),(XW,1)): k.box('trim',x-(.0 if s_>0 else .04),-.35,Zf-.12,x+(.04 if s_>0 else .0),2.55,Zf+.03,col=False)
+    # attic light beside the chimney, and the chimney
+    for q in((.62,3.35,.68,4.15),(1.04,3.35,1.10,4.15),(.62,4.09,1.10,4.15),(.62,3.35,1.10,3.41),(.62,3.73,1.10,3.77),(.85,3.35,.87,4.15)): k.box('trim',X0-.04,q[1],q[0],X0+.02,q[3],q[2],col=False)
+    k.quad('pane',(X0-.005,3.4,.66),(X0-.005,3.4,1.06),(X0-.005,4.1,1.06),(X0-.005,4.1,.66),n=(-1,0,0),col=False,cut=9);k.quad('soot',(X0+.03,3.4,.62),(X0+.03,3.4,1.1),(X0+.03,4.15,1.1),(X0+.03,4.15,.62),n=(-1,0,0),col=False)
+    k.box('brick_wall',X0-.60,-.8,-.72,X0-.02,1.9,-.02);k.box('brick_wall',X0-.50,1.9,-.62,X0-.02,R+.75,-.12,col=False);k.box('brick_wall',X0-.56,R+.55,-.68,X0+.04,R+.68,-.06,col=False)
+    # porch
+    k.box('concrete',X0-.05,-.75,Zf,4.45,.0,zp-.12,cut=.9);k.box('grey_wood',-3.5,.0,zp-.40,-1.15,.045,zp-.14,col=False)
+    for x in(-1.59,1.36,4.17): k.box('post_dark',x-.055,-.1,zp-.32,x+.055,ye+.10,zp-.21)
+    k.box('trim',X0-.06,-.1,zp-.36,X0+.10,ye+.10,zp-.20);k.box('gutter',X0-.12,.1,zp-.18,X0-.05,ye,zp-.10,col=False)
+    k.box('trim',X0-.05,ye-.02,zp-.33,4.5,ye+.13,zp-.2,col=False);k.box('iron',X0-.32,ye-.03,zp-.02,4.62,ye+.09,zp+.10,col=False)
+    k.quad('beadboard',(X0,2.50,Zf),(4.5,2.50,Zf),(4.5,ye+.1,zp-.2),(X0,ye+.1,zp-.2),n=(0,-1,0),uv=[(X0,0),(4.5,0),(4.5,1.8),(X0,1.8)],col=False)
+    for q in((X0,Zf,X0,zp-.3),): k.quad('siding',(q[0],ye+.1,q[1]),(q[2],ye+.1,q[3]),(q[2],ye+.12,q[3]),(q[0],2.62,q[1]),n=(-1,0,0),col=False)
+    k.box('brass',2.98,1.86,Zf+.03,3.08,1.90,Zf+.10,col=False);k.box('trim',2.96,1.72,Zf+.02,3.10,2.02,Zf+.04,col=False)   # the lamp
+    # roofs
+    def slope(x0,x1,z0,y0,z1,y1,m='roof_tin'):
+        W=x1-x0;l=math.hypot(z1-z0,y1-y0);n=(0,abs(z1-z0),math.copysign(abs(y1-y0),z0-z1));k.quad(m,(x0,y0+.05,z0),(x1,y0+.05,z0),(x1,y1+.05,z1),(x0,y1+.05,z1),n=n,uv=[(0,0),(W,0),(W,l),(0,l)],cut=1.3);k.quad('grey_wood',(x0,y0,z0),(x1,y0,z0),(x1,y1,z1),(x0,y1,z1),n=tuple(-v for v in n),col=False,cut=1.8)
+        for i in range(int(W/.36)+1): x=x0+min(i*.36,W);k.beam(m,(x,y0+.056,z0),(x,y1+.056,z1),.02,.018)
+    a0,a1=X0-.28,X1+.2;slope(a0,a1,Zf+.05,E-.06,0,R);slope(a0,4.62,zp+.06,ye+.09,Zf-.05,E-.01);slope(a0,a1,Zb-.3,E-.37,0,R);k.beam('roof_tin',(a0,R+.07,0),(a1,R+.07,0),.24,.045)
+    for x in(a0,a1):
+        for z,y in((Zf+.05,E-.06),(Zb-.3,E-.37)): k.beam('trim',(x,y-.05,z),(x,R-.05,0),.03,.16)
+    k.beam('trim',(a0,ye+.02,zp+.04),(a0,E-.08,Zf-.02),.03,.14);b0,b1=X1-.02,XW+.18;slope(b0,b1,Zf+.12,2.50,.45,3.08);slope(b0,b1,-1.45,2.42,.45,3.08)
+    for z,y in((Zf+.12,2.50),(-1.45,2.42)): k.beam('trim',(b1,y-.04,z),(b1,3.04,.45),.03,.12)
+    # what has collected along the front of it: an old sash leaned up, a tyre bed
+    for q in((4.74,-.32,5.56,-.27),(4.74,.62,5.56,.67),(4.74,-.32,4.80,.67),(5.50,-.32,5.56,.67),(4.74,.18,5.56,.22)): k.box('trim',q[0],q[1],Zf+.16-(q[1]+.32)*.12,q[2],q[3],Zf+.20-(q[1]+.32)*.12,col=False)
+    q=k.bake('Cottage',OUT,rays=14,dist=1.8);q[-1].name='CottageBody-colonly';return q
+def treehouse():
+    """A little dark cabin on posts, back among the trees."""
+    k=Kit();H=1.95
+    for x in(-1.15,1.15):
+        for z in(-.95,.95): k.box('beam',x-.07,-.6,z-.07,x+.07,H,z+.07)
+    k.box('beam',-1.35,H-.16,-1.15,1.35,H,1.15);W=lambda z:H+1.85;boards(k,'x',1.1,-1.3,1.3,H,W,1,[(-.95,-.25,H,H+1.6),(.35,.85,H+.8,H+1.35)],mo='cabin',mi='cabin',w=.2,slit=False);boards(k,'x',-1.1,-1.3,1.3,H,W,-1,mo='cabin',mi='cabin',w=.2,slit=False)
+    gy=lambda z:H+1.85+.75*(1-abs(z)/1.1);boards(k,'z',1.3,-1.1,1.1,H,gy,1,[(-.3,.3,H+.8,H+1.35)],mo='cabin',mi='cabin',w=.2,slit=False);boards(k,'z',-1.3,-1.1,1.1,H,gy,-1,mo='cabin',mi='cabin',w=.2,slit=False)
+    k.quad('soot',(-1.25,H+.01,-1.05),(1.25,H+.01,-1.05),(1.25,H+.01,1.05),(-1.25,H+.01,1.05),n=(0,1,0));gable(k,-1.3,1.3,H+1.85,H+2.6,1.1,.28,.25,m='roof_tin',rib=.4,under='cabin')
+    for i in range(7): y=.15+i*.28;k.beam('beam',(-.95,y,1.95-i*.115),(-.25,y,1.95-i*.115),.05,.05)
+    for x in(-.97,-.23): k.beam('beam',(x,-.2,2.08),(x,H,1.2),.05,.09)
+    q=k.bake('Treehouse',OUT,rays=12);q[-1].name='TreehouseBody-colonly';return q
 def outb():
-    clear();o=gablehouse('Wagon',3.6,2.85,3.02,5.62,False,False,False)+gablehouse('Cottage',3.9,2.85,3.02,5.62,True,True,True);export(OUT+'outbuildings.glb',o)
+    clear();o=gablehouse('Wagon',3.6,2.85,3.02,5.62,False,False,False)+cottage()+treehouse();export(OUT+'outbuildings.glb',o)
 for f in(sys.argv[1:] or['barn','shed','outb']): globals()[f]()

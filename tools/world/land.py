@@ -33,7 +33,7 @@ def heightm(x,z):
     y=y+n;r=np.hypot(x-2,z-4);y=y*sm(15,34,r)
     X,Z=bl(x,z);dx=np.maximum(np.abs(X)-11.5,0);dz=np.maximum(np.abs(Z)-8,0);d=np.hypot(dx,dz);y=y*sm(1,15,d)+BY*(1-sm(1,15,d))
     b=sm(13.5,.2,-6.3-Z)*(Z<-6.2)*sm(7.5,3.6,np.abs(X));y=y+(BY+2.72-y)*b   # the bank up to the loft doors
-    for S in(WAGON,COT): d=np.hypot(x-S['x'],z-S['z']);y=y*sm(6,16,d)+S['y']*(1-sm(6,16,d))
+    for S,a_,b_ in((WAGON,6,16),(COT,9.5,20)): d=np.hypot(x-S['x'],z-S['z']);y=y*sm(a_,b_,d)+S['y']*(1-sm(a_,b_,d))
     d=np.hypot(x-TREE[0],z-TREE[1]);y=y+.42*np.exp(-(d/3.2)**2);l=segd(x,z,LANE);y=y-.07*sm(2.4,1.2,l)+.05*np.exp(-(l/.5)**2)
     return y
 def height(x,z):   # game frame: the lawn is well below the ground floor, and drops again in front of the open porch
@@ -87,11 +87,13 @@ def layout():
     for _ in range(9000):
         x,z=rng.uniform(-105,16),rng.uniform(-130,140);w=float(wood(x,z))
         if w<1.5 or w>46 or not far(x,z,3.6+w*.07): continue
-        if np.hypot(x-COT['x'],z-COT['z'])<9: continue
+        if np.hypot(x-COT['x'],z-COT['z'])<12.5: continue
+        X_,Z_=fwd(x,z)
+        if -29<X_<-20 and -21<Z_<4 or np.hypot(X_+33,Z_+10)<4: continue
         put(x,z,('cedar' if rng.random()<.16 else 'oak_a' if rng.random()<.4 else 'oak_b' if rng.random()<.6 else 'oak_c'),1.05)
     n=len(T)
     # the trees you can count from the air: evergreens west of the house, the cedar row on the field side, the yard oaks to the north
-    for x,z,k,s in((*inv(3.6,24.9),'oak_c',.5),(-14,-.4,'cedar',1.15),(-11.8,-2.6,'cedar',.95),(-17.7,-8.6,'oak_c',.7),(-13.4,7.4,'cedar',.55),(-28.5,-13,'cedar',1.),(-26,-8,'cedar',1.05),(-24.5,-3.5,'cedar',1.),(-22.6,-1.2,'cedar',.8),(-25,19.4,'oak_b',.55),(-27.6,41.6,'cedar',.55),(-32,36,'oak_c',.5),(-36,33,'oak_a',.5),
+    for x,z,k,s in((-11.8,-2.6,'cedar',.95),(-17.7,-8.6,'oak_c',.7),(-13.4,7.4,'cedar',.55),(-28.5,-13,'cedar',1.),(-26,-8,'cedar',1.05),(-24.5,-3.5,'cedar',1.),(-22.6,-1.2,'cedar',.8),(-25,19.4,'oak_b',.55),(-27.6,41.6,'cedar',.55),(-32,36,'oak_c',.5),(-36,33,'oak_a',.5),
         (21.6,15.2,'cedar',.5),(23.2,13.4,'cedar',.62),(24.6,11.9,'cedar',.7),(26.2,10.2,'cedar',.66),(27.8,8.4,'cedar',.74),(29.4,6.6,'cedar',.6),(31.2,4.6,'cedar',.7),(18.8,18.6,'cedar',.55),(34.,-13.8,'cedar',.8),(28,-16.5,'oak_b',.95),
         (6,-17,'oak_a',1.1),(13,-22,'oak_b',1.),(-3,-22,'oak_c',1.05),(20,-25,'oak_a',1.15),(30,-29,'oak_c',1.),(9,-33,'oak_b',1.1),(40,-24,'oak_a',.9),(47,-38,'oak_b',1.),(-14,-30,'oak_a',1.),(64,8,'oak_b',.85),(80,46,'oak_c',.9),(95,20,'oak_a',.9),(-52,72,'oak_b',.9),(12,82,'oak_c',.8),(58,-52,'oak_a',1),(74,-20,'oak_c',.95),(100,66,'oak_b',.9),(-25,99,'oak_a',.9),(4,98,'oak_c',.9)): put(x,z,k,s)
     C=[]
@@ -104,9 +106,9 @@ def layout():
                 if path<1.25+.35*math.sin(x*.8): continue
                 q=g2(x,z);C.append([q[0],round(gy(x,z),2),q[1],round(rng.uniform(.8,1.12),2),round(rng.uniform(0,6.28),2)])
     pl=lambda L:[g2(*p) for p in L];pb=lambda S:dict(x=g2(S['x'],S['z'])[0],z=g2(S['x'],S['z'])[1],y=round(S['y']+Y0,3),yaw=S['yaw']-48.)
-    F=dict(rail=[[(-7.4,34.2),(-4.6,34.6),(1.4,31.6),(6.6,32.4)],[(12,33.4),(15.2,35.2)],[(21.6,39.6),(33,48.8),(58,66),(101,96)]],wire=[[(15.8,26.8),(19.4,22.6)],[(15.8,26.8),(25.5,34.2),(36,41.2),(61,58),(105,87.5)],[(-60,56),(-28,95),(22,51)],[(39.6,-3.6),(36,1.6),(24.5,14.6),(19.4,22.6)],[(39.6,-3.6),(56,-22),(76,-46)],[(-41.5,14.5),(-30,16.5),(-29.4,9.2)]])
+    F=dict(rail=[[inv(-24.9,20.3),inv(-20.8,22.2)],[inv(-19.6,23.4),inv(-18.0,26.6)],[(12,33.4),(15.2,35.2)],[(21.6,39.6),(33,48.8),(58,66),(101,96)]],wire=[[(15.8,26.8),(19.4,22.6)],[(15.8,26.8),(25.5,34.2),(36,41.2),(61,58),(105,87.5)],[(-60,56),(-28,95),(22,51)],[(39.6,-3.6),(36,1.6),(24.5,14.6),(19.4,22.6)],[(39.6,-3.6),(56,-22),(76,-46)]])
     json.dump(dict(trees=T,corn=C,lane=pl(LANE),path=pl(PATH),corn_poly=pl(CORN),barn=pb(BARN),shed=pb(SHED),wagon=pb(WAGON),cottage=pb(COT),cottonwood=[*[g2(*TREE)[0]],gy(*TREE)-.4,g2(*TREE)[1]],dishes=[[g2(x,z)[0],gy(x,z),g2(x,z)[1]] for x,z in DISH],
-      rail=[pl(f) for f in F['rail']],wire=[pl(f) for f in F['wire']],hedges=[[*g2(a,b),*g2(c,d),h] for a,b,c,d,h in((16.8,13.8,23.6,9.4,1.4),(25.8,7.4,31.6,3.0,1.4))]),open(OUT+'layout.json','w'));print('trees',len(T),'woods',n,'corn',len(C))
+      rail=[pl(f) for f in F['rail']],wire=[pl(f) for f in F['wire']],spruce=[-11.5,round(float(height(-11.5,-6.8)),2),-6.8],snag=[-33.,round(float(height(-33.,-10.)),2),-10.],leaner=[-2.8,round(float(height(-2.8,21.6)),2),21.6],hedges=[[*g2(a,b),*g2(c,d),h] for a,b,c,d,h in((*inv(.7,21.2),23.6,9.4,1.4),(25.8,7.4,31.6,3.0,1.4))]),open(OUT+'layout.json','w'));print('trees',len(T),'woods',n,'corn',len(C))
 PATH=[(18.5,37),(13,45),(4,49),(-2,57),(-12,60),(-17,68),(-26,66),(-27,56),(-22,50),(-15,46)]
 # ---- plants
 class Mesh:
@@ -155,6 +157,36 @@ def cotton():
         for k in range(4): d=d+g.normal(size=3)*np.array([.3,0,.3]);d/=np.linalg.norm(d);q=q+d*.75;p.append(q+np.array([0,.42-.13*k,0]))
         r.tube(p,[.42,.38,.3,.22,.16,.1,.04],8,0,2.2)
     return [o,r.obj('cotton_roots',['bark_big'])]
+def spruce():
+    """The tall blue spruce by the drive: it leans, it is bare low down, and only the top is still thick."""
+    g=np.random.default_rng(14);m=Mesh();H_=15.5;ax=lambda t:np.array([5.4*t+.25*math.sin(t*3.1),H_*t,.22*math.sin(t*3)]);ts=np.linspace(0,1,14);m.tube([ax(t) if t else np.array([0,-.3,0]) for t in ts],[.30*(1-t)**.8+.02 for t in ts],10,0,1.1,(0,.45))
+    for i in range(150):
+        t=.13+.86*(i/150)**.9;p=ax(t);a=i*2.399+g.normal()*.2;L=(3.3*(1-t)**.5+.55)*g.uniform(.75,1.1);dn=(-.42 if t<.45 else -.18 if t<.7 else .15)+g.normal()*.08;pts=[p];d=np.array([math.cos(a),dn*.4,math.sin(a)]);q=p.copy()
+        for k in range(5): d=d+np.array([0,(dn*.35 if k<3 else .16),0])+g.normal(size=3)*.06;d/=np.linalg.norm(d);q=q+d*L/5;pts.append(q.copy())
+        m.tube(pts,[.045*(1-t*.6)*(1-j/6) for j in range(6)],4,0,.8,(.2+.3*t,.75))
+        dens=np.clip((t-.36)/.30,0,1)
+        for j in range(1,6):
+            for s in(1,-1):
+                sd=np.cross(d,[0,1,0]);sd/=np.linalg.norm(sd)+1e-9
+                if g.random()<dens*1.0+.10:
+                    for q_ in(0,.5): up=d*g.uniform(.5,.9)+sd*s*g.uniform(.45,.8)+np.array([0,g.uniform(-.38,-.02),0]);up/=np.linalg.norm(up);w_=np.cross(up,[.1,1,.1]);w_=w_/np.linalg.norm(w_)+np.array([0,g.uniform(-.6,.6),0]);m.card(pts[j]*(1-q_)+pts[j-1]*q_,up,w_/np.linalg.norm(w_),.34,.62+.25*(1-t),1,.7)
+                elif g.random()<.75: up=d*.4+sd*s*.8+np.array([0,-.55,0]);up/=np.linalg.norm(up);m.card(pts[j],up,np.cross(up,g.normal(size=3))/np.linalg.norm(np.cross(up,g.normal(size=3)))*1.,.7,.7,2,.7)
+    return m.obj('spruce',['bark','needles_blue','twigs'])
+PERCH=[]
+def snag():
+    """The dead tree the vultures use."""
+    g=np.random.default_rng(23);m=Mesh();P=[np.array(p,float) for p in((0,-.4,0),(.05,2.5,.1),(.3,5.2,.0),(.35,7.6,-.15),(.9,9.6,-.1),(1.15,11.4,.1),(1.9,12.9,.2))];m.tube(P,[.36,.29,.25,.21,.17,.13,.09],10,0,1.3,(0,.12))
+    def limb(p,d,L,r,lv):
+        q=np.array(p,float);v=np.array(d,float);pts=[q.copy()];n=6
+        for i in range(n): v=v+g.normal(size=3)*.30+np.array([0,.10,0]);v/=np.linalg.norm(v);q=q+v*L/n;pts.append(q.copy())
+        m.tube(pts,[r*(1-i/(n+.6)) for i in range(n+1)],5 if lv else 7,0,1.,(.15,.35))
+        if lv==0: PERCH.append([round(float(c),2) for c in pts[4]+np.array([0,r*.35,0])])
+        if lv<2:
+            for i in range(4 if lv==0 else 2): j=g.integers(2,n+1);w=v*.5+g.normal(size=3)*.8;limb(pts[j],w/np.linalg.norm(w),L*.5,r*.45,lv+1)
+        else:
+            for i in range(2): up=v+g.normal(size=3)*.4;up/=np.linalg.norm(up);sd=np.cross(up,g.normal(size=3));m.card(pts[-1-i],up,sd/np.linalg.norm(sd),.9,.9,1,.6)
+    for j,d,L,r in((3,(-.9,.5,.3),2.6,.10),(4,(.9,.25,-.4),3.1,.12),(4,(-.5,.6,-.8),2.3,.09),(5,(-.9,.35,.2),2.4,.09),(6,(.8,.5,.1),2.0,.07),(6,(-.3,.9,.4),1.7,.06)): limb(P[j],d,L,r,0)
+    m.tube([P[2],P[2]+[-.5,.5,.1],P[2]+[-.7,1.1,.1]],[.13,.10,.05],6,0,1.,(0,.1));return m.obj('snag',['bark','twigs'])
 def cornm():
     o=[]
     for s in range(3):
@@ -225,6 +257,6 @@ def plants():
     textures();clear();o=[]
     for n,s,h,r,k in(('oak_a',3,13,.27,{}),('oak_b',12,15,.3,dict(spread=.55)),('oak_c',33,11,.22,dict(spread=.75,curve=.24))): o.append(tree(n,s,h,r,['bark','twigs','leaf_brown'],depth=4,leafy=.10,nb=(8,4,2,0),tw=2,twig=1.7,sides=7,**k)[0])
     for n,sd,h,r,k in(('oak_a_lo',3,13,.27,{}),('oak_b_lo',12,15,.3,dict(spread=.55)),('oak_c_lo',33,11,.22,dict(spread=.75,curve=.24))): o.append(tree(n,sd,h,r,['bark','twigs','leaf_brown'],depth=3,leafy=0,nb=(8,3,0,0),tw=1,twig=3.4,sides=5,**k)[0])
-    o.append(tree('maple',7,6.8,.17,['bark','twigs','leaf_red'],depth=4,leafy=1.,nb=(13,6,3,0),tw=3,twig=.95,crown=.24,spread=.55)[0]);o+=cotton()+[cedar()]+cornm()+grassm()+[hedge(),hedge('hedge_lo',90,.46)];export(OUT+'plants.glb',o)
+    o.append(tree('maple',7,6.8,.17,['bark','twigs','leaf_red'],depth=4,leafy=1.,nb=(13,6,3,0),tw=3,twig=.95,crown=.24,spread=.55)[0]);o+=cotton()+[cedar(),spruce(),snag()]+cornm()+grassm()+[hedge(),hedge('hedge_lo',90,.46)];json.dump(PERCH,open(OUT+'perch.json','w'));export(OUT+'plants.glb',o)
 if __name__=='__main__':
     for f in(sys.argv[1:] or['terrain','layout','plants']): globals()[f]()

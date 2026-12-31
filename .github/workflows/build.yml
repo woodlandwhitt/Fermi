@@ -52,6 +52,8 @@ jobs:
         run: |
           timeout 900 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/walk.tscn 2>&1 | grep -E "^(OK|STUCK|WALKED)|SCRIPT ERROR" | tee walk.txt
           grep -q WALKED walk.txt && ! grep -qE "STUCK|SCRIPT ERROR" walk.txt
+          timeout 600 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/extras.tscn 2>&1 | grep -E "^(OK|FAIL|EXTRAS)|SCRIPT ERROR" | tee extras.txt
+          grep -q "EXTRAS OK" extras.txt && ! grep -q "SCRIPT ERROR" extras.txt
 
       - name: Export
         env:

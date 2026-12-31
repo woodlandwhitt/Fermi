@@ -6,7 +6,7 @@ signal noise(pos: Vector3, reach: float, what: String)
 signal subtitle(who: String, text: String, secs: float)
 signal toast(text: String)
 signal objective(text: String)
-const VERSION := "Build 1"
+const VERSION := "Build 1.1"
 const ITEMS := {
 	"flashlight": ["Flashlight", "Dad's. The switch sticks. Shake it when it dies.", "flashlight"],
 	"battery": ["Batteries", "Two D cells. Reload the flashlight from the bag.", "battery"],

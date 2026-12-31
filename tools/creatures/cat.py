@@ -86,20 +86,30 @@ def crouch(t=0.,hy=0.,hp=0.):
     for l in HL: sg=1 if B[l[0]][0]>0 else -1;a[l[0]]=(64,sg*7,0);a[l[1]]=(-24,sg*7,0);a[l[2]]=(78,sg*7,0);a[l[3]]=(0,sg*7,0)
     for k,i in enumerate((17,18,19,20,21,22)): a[i]=((14,12,4,0,-2,-6)[k],(6,14,22,28,32,34+14*math.sin(t*12.56))[k],0)
     return a
+def walk(t=0.,amp=1.):
+    # a brisk walk, tail straight up, the way she comes back with something in her mouth
+    b=1.6*math.sin(t*12.566);a={1:(b*.5,0,0),2:(0,2.5*math.sin(t*6.283),0),3:(-b*.4,0,0),4:(10,0,0),5:(-6+b*.4,0,0)}
+    for ls,ph,fr in((FL,(.25,.75),1),(HL,(.0,.5),0)):
+        for l,p0 in zip(ls,ph):
+            f=(t+p0)*6.283;up=22*amp*math.sin(f);li=max(0,math.cos(f))*amp
+            for bn,v in zip(l,(up+8*li,up+22*li,up-46*li,up-30*li) if fr else (up+15*li,up-28*li,up+24*li,up-12*li)): a[bn]=(v,0,0)
+    for k,i in enumerate((17,18,19,20,21,22)): a[i]=((-48,-70,-80,-84,-80,-66)[k],(0,2,4,6,9,14+8*math.sin(t*6.283))[k],0)
+    return a
+stand=lambda t=0.:walk(.125,.12)
 bpy.context.scene.render.fps=24;dr={}
-for n,fn in(('sit',sit),('crouch',crouch)):
+for n,fn in(('sit',sit),('crouch',crouch),('walk',lambda t=0.:walk(.125,.12))):
     pose(fn(),0,1);dr[n]=low();pose(fn(),dr[n],1);dr[n]+=low();print(n,'drop',round(dr[n],3),'now',round(low(),4))
     A.animation_data_clear()
 if len(sys.argv)>1 and sys.argv[1]=='look':
     sys.path.insert(0,'/home/claude/art');from prev import shot
     s=bpy.context.scene;s.render.engine='CYCLES';s.cycles.samples=24;s.view_settings.view_transform='Standard';w=bpy.data.worlds.new('w');s.world=w;w.use_nodes=True;w.node_tree.nodes['Background'].inputs[0].default_value=(.5,.5,.52,1)
     m=bpy.data.materials['cat_coat'];m.use_nodes=True;t=m.node_tree.nodes.new('ShaderNodeTexImage');t.image=bpy.data.images.load(OUT+'tex/cat_d.jpg');m.node_tree.links.new(t.outputs[0],m.node_tree.nodes['Principled BSDF'].inputs['Base Color']);m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.8;me_=bpy.data.materials['cat_eye'];me_.use_nodes=True;me_.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.05,.08,.12,1);ims=[]
-    for n,fn in(('sit',sit),('crouch',crouch)):
+    for n,fn in(('sit',sit),('walk',lambda:walk(.1))):
         pose(fn(),dr[n],1)
-        for an in(-15,60,150): shot('/tmp/p.png',ang=an,el=12,res=(460,460),samples=24);ims.append(Image.open('/tmp/p.png').convert('RGB'))
+        for an in(-15,75,150): shot('/tmp/p.png',ang=an,el=12,res=(460,460),samples=24);ims.append(Image.open('/tmp/p.png').convert('RGB'))
     Q=Image.new('RGB',(1380,920));[Q.paste(i,(k%3*460,k//3*460)) for k,i in enumerate(ims)];Q.save('/tmp/cat.png');sys.exit()
-for n,fn in(('sit',sit),('crouch',crouch)):
+for n,fn,N,stp in(('sit',sit,96,8),('crouch',crouch,96,8),('walk',walk,16,2)):
     ac=bpy.data.actions.new(n);A.animation_data_create();A.animation_data.action=ac
-    for f in range(0,97,8): t=f/96;pose(fn(t),dr[n],f+1)
+    for f in range(0,N+1,stp): t=f/N;pose(fn(t),dr[n],f+1)
     tr=A.animation_data.nla_tracks.new();tr.name=n;st=tr.strips.new(n,1,ac);tr.mute=False;A.animation_data.action=None
 bpy.ops.object.select_all(action='SELECT');bpy.ops.export_scene.gltf(filepath=OUT+'cat.glb',export_format='GLB',use_selection=True,export_yup=True,export_animations=True,export_animation_mode='NLA_TRACKS',export_materials='EXPORT',export_def_bones=False);print('done')

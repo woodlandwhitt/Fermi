@@ -22,6 +22,9 @@ Each was simplified and resized for the game. The cat was re-rigged and its coat
 | [Old Telephone](https://sketchfab.com/3d-models/b8173ce00c41444e90d4a86b50ea98fe) | adjective.george |
 | [Rusty Bicycle](https://sketchfab.com/3d-models/08d23d386ea54399bf56e5f01a392674) | zachiar |
 | [3d modelling my cat: Fripouille](https://sketchfab.com/3d-models/0ab14bf98e754f8d90fe1bf1c84ca66c) | guillaume.bolis |
+| [Black Vulture](https://sketchfab.com/3d-models/e08e8ccef02f4c99948c8f4a3132c8fa) | cmp_innovation_studio |
+| [Fiberglass Step Ladder 6' (New)](https://sketchfab.com/3d-models/4f0a875a047d451cb65316f590bbcdc2) | OliverTriplett |
+| [SUV](https://sketchfab.com/3d-models/b8ea5f41413f4c9baba3cbd38bfbc899) | ABBAS14 (number plate changed) |
 
 ## Textures and props, CC0
 

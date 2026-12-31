@@ -23,8 +23,9 @@ def loop(x,cf=2.):
 def ir(sec,lpf,seed=1): r=np.random.default_rng(seed);n=int(sec*SR);h=r.normal(size=n)*np.exp(-np.arange(n)/SR*6.9/sec);h=lp(h,lpf);return h/np.sqrt((h**2).sum())
 def verb(x,sec,mix,lpf=3500): return np.pad(x,(0,int(sec*SR)))+mix*np.pad(fftconvolve(x,ir(sec,lpf)),(0,1))
 noise=lambda s:R.normal(size=int(s*SR));T=lambda s:np.arange(int(s*SR))/SR
-def voices():
+def voices(only=None):
     for i,(who,_,_) in L.items():
+        if only and i not in only: continue
         x,_=librosa.load(A+f'voice/raw/{i}.wav',sr=SR);x=fade(hp(x,70),.004,.05)
         if who=='walt':
             x=nrm(x,-18);n=len(x)+int(.35*SR);x=np.pad(x,(int(.12*SR),n-len(x)-int(.12*SR)));t=np.arange(n)/SR
@@ -83,8 +84,15 @@ def synth():
     x=sum(np.sin(ph*k+k*.3)*np.exp(-((k*440-280)/520)**2*.5)/k**1.1 for k in range(1,9))+.05*bp(noise(len(t)/SR+.01)[:len(t)],300,1800);x=x*lp(am,14);x=x+.25*bp(x,900,1500);h=nrm(x,-20);save('sfx/hum',h)
     y=verb(lp(h,2300),3.2,.9,2000);save('loop/hum_far',np.stack([y,np.roll(y,1300)],1)*.8,.5);z=bp(soft(nrm(h,-15),2.4),260,2600);save('loop/hum_radio',nrm(z+.10*bp(noise(len(z)/SR+.01)[:len(z)],300,5000)*rms(z)*4,-20))
     t=T(4.2);x=np.sum([np.sin(2*np.pi*f*t*(1+.0008*k))*e(np.abs(t-3.9),.9) for k,f in enumerate((92,97.5,138,146,277,293,415,440,622))],0);save('sfx/swell',nrm(np.stack([x,np.roll(x,700)],1)*np.clip(t/4,0,1)[:,None]**2,-16,.95))
+def extras():
+    # a small camera drone holding still in the air: four motors that never quite agree
+    t=T(10);n=noise(10)[:len(t)];x=np.zeros((len(t),2))
+    for k,f0 in enumerate((187.,191.6,196.3,201.1)):
+        f=f0*(1+.010*np.sin(2*np.pi*(.31+.09*k)*t+k)+.004*np.sin(2*np.pi*(1.7+.3*k)*t+2*k));ph=2*np.pi*np.cumsum(f)/SR;y=sum(np.sin(ph*m+m*k)/m**(.8 if m%2==0 else 1.2) for m in range(1,15));p=(k+.5)/4;x+=np.stack([y*np.sqrt(1-p),y*np.sqrt(p)],1)
+    x=lp(x,4200)*.2+.35*bp(n,900,6000)[:,None]*(1+.3*np.sin(2*np.pi*.6*t))[:,None];save('loop/drone_air',loop(nrm(x,-20),1.))
 if __name__=='__main__':
-    for f in (sys.argv[1:] or['voices','field','synth']): globals()[f]();print(f,'done',flush=True)
+    if sys.argv[1:2]==['only']: voices(sys.argv[2:]);sys.exit()
+    for f in (sys.argv[1:] or['voices','field','synth','extras']): globals()[f]();print(f,'done',flush=True)
 def purr():
     """25 Hz pulses through band-passed noise, breathing in and out every two seconds."""
     import numpy as np,soundfile as sf

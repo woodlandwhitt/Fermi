@@ -35,7 +35,7 @@ The Android build is signed with the public test key in `ci/`, so it installs by
 - Move when the wind is up. Stop when it drops.
 - When the world goes quiet, it is close. Hold your breath.
 - What saves you in the field will kill you in the barn.
-- Watch the cat.
+- Watch the cat. Watch the vultures.
 
 ## Working on it
 
@@ -46,7 +46,7 @@ Open the `game` folder in **Godot 4.9-dev1** or newer. The first import takes a 
 | `game/` | The Godot project |
 | `game/scripts/story.gd` | The chapters, in order |
 | `game/scripts/world.gd` | Builds the farm |
-| `game/tests/` | `play` runs the story start to finish, `walk` walks every route on foot, `shots` renders views |
+| `game/tests/` | `play` runs the story start to finish, `walk` walks every route on foot, `extras` plays the drone, the cottage door and fetch, `shots` renders views |
 | `docs/MASTER_SCRIPT.md` | Story, entities, chapters, features and build plan |
 | `tools/` | The Python that made the buildings, land, creatures, textures and sound. The scripts expect their source downloads in `/home/claude`, so treat them as a record of how things were made |
 

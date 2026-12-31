@@ -29,6 +29,7 @@ func _ready() -> void:
 	if want.size() and "film" in want[0].split(","):
 		m.cam.current = true; m.hud.show_game(false); m.hud.black.color.a = 0; m.S.crowd.off(); W.set_tod("clear"); W.quality_photo(true); m.hud.post.material.set_shader_parameter("drain", 0.0); P.light_on = false; await grab("plane", func(): m.cam.fov = 21; m.cam.look_at_from_position(m.PLOOK + Vector3(sin(-0.3) * 250, 100, cos(-0.3) * 250), m.PLOOK); m.cam.rotation.z -= 0.1, 14); W.quality_photo(false)
 		Game.test = false; m._lane(); await get_tree().create_timer(16.0).timeout; m.hud.black.color.a = 0; await grab("lane", func(): pass, 3)
+	if W.things.get("drone_tex"): W.things.drone_tex.get_image().save_png(out + "drone_tex.png")
 	for i in W.ptex.size(): W.ptex[i].get_image().save_png(out + "photo%d.png" % i)
 	get_tree().quit()
 

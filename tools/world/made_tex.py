@@ -61,4 +61,44 @@ def rug():
         for j in range(3): cx,cy=300+i*618,330+j*690;(flower(cx,cy,150+20*((i+j)%2),i*.3) if (i+j)%2==0 else flower(cx,cy,78,i));vine(cx+190,cy-60,.4+j,16,24);vine(cx-190,cy+70,3.4+i,14,22)
     for q,c in((36,brown),(58,rust),(96,brown)): d.rectangle((q,q,W*2-q,HH*2-q),outline=c,width=12 if c==brown else 26)
     im=im.resize((W,HH),Image.LANCZOS);a=np.asarray(im).astype(float);n=noise(HH,W,200,300,3,.8);w=noise(HH,W,5,7,4);yy,xx=np.mgrid[:HH,:W];pile=(np.sin(xx*1.6)*np.sin(yy*1.6))*.5;a=a*(1+.07*n+.05*w+.05*pile)[...,None];st=sm(1.2,2.2,noise(HH,W,3,4,4));a=a*(1-.25*st[...,None]);Image.fromarray(a.clip(0,255).astype('uint8')).save(O+'medallion_rug_d.jpg',quality=92);Image.fromarray(nrm(.4*n+.6*pile,1.2)).save(O+'medallion_rug_n.jpg',quality=92);print('rug')
-if __name__=='__main__': clap();brick('brick_weave',True);brick('brick_bond',False);flag();rug()
+def oriental():
+    """The front room rug: moss green and brown field, gold vines, burgundy guard stripes."""
+    W,HH=1536,1024;s=2;im=Image.new('RGB',(W*s,HH*s),(58,54,38));d=ImageDraw.Draw(im);gold,moss,brown,wine,ivory,teal=(150,112,52),(62,72,46),(84,58,40),(98,34,34),(176,158,118),(44,62,58);X,Y=W*s,HH*s
+    def ring(m,w,c): d.rectangle((m,m,X-m,Y-m),outline=c,width=w)
+    d.rectangle((0,0,X,Y),fill=gold);d.rectangle((26,26,X-26,Y-26),fill=moss);ring(26,10,wine);ring(66,34,gold);ring(104,8,wine);d.rectangle((300,300,X-300,Y-300),fill=brown);ring(262,30,gold);ring(296,14,wine)
+    def bloom(x,y,r,a,cols):
+        for k in range(8): q=a+k*np.pi/4;px,py=x+np.cos(q)*r*.6,y+np.sin(q)*r*.6;d.ellipse((px-r*.30,py-r*.30,px+r*.30,py+r*.30),fill=cols[k%2],outline=(40,30,22),width=4)
+        d.ellipse((x-r*.38,y-r*.38,x+r*.38,y+r*.38),fill=cols[2],outline=(40,30,22),width=5);d.ellipse((x-r*.15,y-r*.15,x+r*.15,y+r*.15),fill=wine)
+    def palm(x,y,r,a):
+        for k in(-3,-2,-1,0,1,2,3): q=a+k*.36;d.polygon([(x,y),(x+np.cos(q-.13)*r*.7,y+np.sin(q-.13)*r*.7),(x+np.cos(q)*r,y+np.sin(q)*r),(x+np.cos(q+.13)*r*.7,y+np.sin(q+.13)*r*.7)],fill=ivory if k%2 else gold,outline=(40,30,22))
+        for o in(-1,1): d.ellipse((x+np.cos(a+o*1.2)*r*.3-r*.12,y+np.sin(a+o*1.2)*r*.3-r*.12,x+np.cos(a+o*1.2)*r*.3+r*.12,y+np.sin(a+o*1.2)*r*.3+r*.12),fill=wine)
+    for i in range(13):
+        x=180+(X-360)*i/12
+        for y,a in((183,np.pi/2),(Y-183,-np.pi/2)): (palm(x,y-38*np.sign(a),74,a) if i%2 else bloom(x,y,50,i,(gold,ivory,wine)))
+    for j in range(1,8):
+        y=180+(Y-360)*j/8
+        for x,a in((183,0),(X-183,np.pi)): (palm(x-38*np.cos(a),y,74,a) if j%2 else bloom(x,y,50,j,(gold,ivory,wine)))
+    for k in range(60): x=40+(X-80)*k/59;[d.rectangle((x-9,y-9,x+9,y+9),fill=wine if k%2 else ivory) for y in(83,Y-83)]
+    r2=np.random.default_rng(12)
+    F=Image.new('RGB',im.size,brown);e=ImageDraw.Draw(F);d0=d;d=e
+    for q in range(-7,8):
+        for sg in(1,-1): x0=X/2+q*430;e.line([(x0-sg*620,300),(x0+sg*620,Y-300)],fill=gold,width=9)
+    for i in range(-6,7):
+        for j in range(-3,4):
+            x,y=X/2+i*215,Y/2+j*250
+            if (i+j)%2: bloom(x,y,70,i*.4,(gold,ivory,teal))
+            else:
+                bloom(x,y,38,j,(ivory,gold,wine))
+                for k in range(4): a=k*np.pi/2+.78;e.ellipse((x+np.cos(a)*82-13,y+np.sin(a)*82-13,x+np.cos(a)*82+13,y+np.sin(a)*82+13),fill=(172,140,58))
+    d=d0;box=(310,310,X-310,Y-310);im.paste(F.crop(box),box[:2]);im=im.resize((W,HH),Image.LANCZOS);a=np.asarray(im).astype(float);n=noise(HH,W,200,300,3,.8);w=noise(HH,W,4,6,5);yy,xx=np.mgrid[:HH,:W];pile=np.sin(xx*1.5)*np.sin(yy*1.5)*.5;a*=(.82+.10*n+.09*w+.05*pile)[...,None];Image.fromarray(a.clip(0,255).astype('uint8')).save(O+'oriental_rug_d.jpg',quality=92);Image.fromarray(nrm(.4*n+.6*pile,1.3)).save(O+'oriental_rug_n.jpg',quality=92);print('oriental')
+def serape():
+    H,W=1024,640;C=dict(c=(206,190,154),b=(34,44,62),t=(42,108,104),r=(158,62,42),g=(78,92,62),o=(196,140,78),k=(48,34,28));seq=[('c',7),('k',1),('r',5),('k',1),('c',4),('t',5),('c',1),('b',3),('c',5),('o',3),('g',4),('c',2),('k',1),('r',4),('c',6),('b',4),('t',2)];tot=sum(q for _,q in seq);row=[]
+    for n,q in seq: row+=[C[n]]*int(q*W/tot)
+    row+=[C['c']]*(W-len(row));a=np.repeat(np.array(row[:W],float)[None],H,0);n=noise(H,W,300,200,3,.8);xx,yy=np.meshgrid(np.arange(W),np.arange(H));we=np.sin(yy*1.7)*.5+np.sin(xx*1.1)*.3;a*=(1+.09*n+.07*we)[...,None];Image.fromarray(a.clip(0,255).astype('uint8')).save(O+'serape_d.jpg',quality=92);print('serape')
+def chainlink():
+    S=512;s=2;im=Image.new('L',(S*s,S*s),0);d=ImageDraw.Draw(im);k=S*s//4
+    for i in range(-5,10): d.line([(i*k,0),(i*k+S*s,S*s)],fill=255,width=13);d.line([(i*k,S*s),(i*k+S*s,0)],fill=255,width=13)
+    m=np.asarray(im.resize((S,S),Image.LANCZOS)).astype(float);c=np.zeros((S,S,4));n=noise(S,S,30,30,4);c[...,:3]=(np.array([150,158,162])+n[...,None]*14);c[...,3]=m;Image.fromarray(c.clip(0,255).astype('uint8')).save(O+'chainlink.png');print('chainlink')
+if __name__=='__main__':
+    import sys
+    for f in(sys.argv[1:] or['clap','weave','bond','flag','rug','oriental','serape','chainlink']): dict(weave=lambda:brick('brick_weave',True),bond=lambda:brick('brick_bond',False)).get(f,globals().get(f))()

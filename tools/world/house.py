@@ -1,4 +1,5 @@
 from kit import *
+from barns_star import star
 OUT='/home/claude/fermi/game/assets/world/'
 G,CG,U,CU,C=.5,3.2,3.42,5.95,-2.1;X0,XM,X1,Z0,Z1=-5.5,5.5,8.9,-4.2,4.2;T,I=.32,.12
 Y0,YP=-.75,-1.5   # lawn level at the front door, and the lower ground under the porch
@@ -106,6 +107,8 @@ def house():
         for s_ in(1,-1):
             k.beam('trim',(x+n*.36,ey-.02,s_*(4.2+ov)),(x+n*.36,ry-.02,0),.03,.2);z=s_*1.55;k.box('soot',x-.01,6.55,z-.24,x+n*.012,7.2,z+.24,col=False)   # the two small attic windows
             for q in((z-.3,z-.24,6.5,7.26),(z+.24,z+.3,6.5,7.26),(z-.3,z+.3,7.2,7.28),(z-.3,z+.3,6.48,6.55),(z-.015,z+.015,6.55,7.2)): k.box('trim',x,q[2],q[0],x+n*.035,q[3],q[1],col=False)
+        for s_ in(1,-1): k.beam('roof',(x+n*.375,ey+.10,s_*(4.2+ov)),(x+n*.375,ry+.10,0),.035,.07);[k.box('trim',x+n*.012,6.55+j*.217,s_*1.55-.24,x+n*.026,6.56+j*.217,s_*1.55+.24,col=False) for j in(1,2)]
+        if n<0: star(k,'star_red',(X0,5.78,0.),.19,.012,'x',-1,.05)
         c=x-n*.5;k.box('chimney',c-.42,7.6,-.72,c+.42,10.35,.72,col=False);k.box('chimney',c-.5,9.95,-.8,c+.5,10.12,.8,col=False);k.box('chimney',c-.47,10.35,-.77,c+.47,10.5,.77,col=False);k.box('soot',c-.26,10.5,-.55,c+.26,10.505,.55,col=False)
     for x in(X0-.075,1.93): k.box('gutter',x-.045,-.7,Z1+.02,x+.045,6.0,Z1+.1,col=False)
     # ---- awnings: three, evenly spaced, orange canvas

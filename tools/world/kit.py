@@ -52,10 +52,15 @@ class Kit:
         i=at-out*t/2
         for q in((a0-.09,a0,y0-.09,y1+.09),(a1,a1+.09,y0-.09,y1+.09),(a0-.09,a1+.09,y1,y1+.11),(a0-.12,a1+.12,y0-.12,y0)): s.tb(ax,'trim',*q,*sorted((i,i-out*.025)))
         P=(lambda a,y:(a,y,g)) if ax=='x' else (lambda a,y:(g,y,a));s.quad('glass',P(a0,y0),P(a1,y0),P(a1,y1),P(a0,y1),n=(0,0,out) if ax=='x' else (out,0,0),cut=9)
-    def casing(s,ax,at,t,c,w,y0,h,m='trim'):
+    def casing(s,ax,at,t,c,w,y0,h,m='trim',plain=False):
         for sg in(1,-1):
-            d=sorted((at+sg*t/2,at+sg*(t/2+.022)))
-            for q in((c-w/2-.1,c-w/2,y0,y0+h+.1),(c+w/2,c+w/2+.1,y0,y0+h+.1),(c-w/2,c+w/2,y0+h,y0+h+.1)): s.tb(ax,m,*q,*d)
+            d=lambda e:sorted((at+sg*t/2,at+sg*(t/2+e)))
+            for q in((c-w/2-.115,c-w/2,y0,y0+h),(c+w/2,c+w/2+.115,y0,y0+h),(c-w/2,c+w/2,y0+h,y0+h+.115)): s.tb(ax,m,*q,*d(.020))
+            if plain: continue
+            for a0 in(c-w/2-.115,c+w/2):
+                for i in(.016,.048,.080): s.tb(ax,m,a0+i,a0+i+.019,y0+.17,y0+h-.02,*d(.028))
+                s.tb(ax,m,a0-.006,a0+.121,y0,y0+.15,*d(.032));s.tb(ax,m,a0-.008,a0+.123,y0+h-.004,y0+h+.127,*d(.034));s.tb(ax,m,a0+.028,a0+.087,y0+h+.032,y0+h+.091,*d(.044));s.tb(ax,m,a0+.044,a0+.071,y0+h+.048,y0+h+.075,*d(.050))
+            for i in(.016,.048,.080): s.tb(ax,m,c-w/2+.012,c+w/2-.012,y0+h+i,y0+h+i+.019,*d(.028))
     def base(s,ax,at,a0,a1,y,side,gaps=(),h=.13,m='trim'):
         A=[a0]+[g for q in sorted(gaps) for g in q]+[a1]
         for i in range(0,len(A)-1,2):

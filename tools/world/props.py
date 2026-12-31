@@ -3,8 +3,8 @@ import bpy,sys,os,json,math,numpy as np
 from mathutils import Matrix,Vector
 A='/home/claude/art/';O='/home/claude/fermi/game/assets/props/';os.makedirs(O,exist_ok=True)
 SKIP={'medium','namaqualand_boulder_02','CoffeeTable_01','modular_electricity_poles','fern_02','grass_medium_01','rock_moss_set_01','cardboard_box_01','tree_small_02','wooden_barrels_01','covered_car_x'}
-SZ={'bicycle':('y',1.82),'fridge':('z',1.62),'bathtub':('y',1.62),'dish':('x',.86),'receiver':('x',.80),'nagra':('x',.36),'phone':('z',.33),'jars':('z',.21),'sink':('y',.80),'washer':('z',1.02),'hay':('z',1.78)}
-TRI={'covered_car':16000,'dead_tree_trunk':5000,'root_cluster_01':7000,'root_cluster_02':7000,'shrub_04':6000,'anthurium_botany_01':5000,'potted_plant_02':6000,'Sofa_01':6000,'ArmChair_01':6000}
+SZ={'bicycle':('y',1.82),'vulture':('z',.78),'stepladder':('z',1.82),'suv':('z',1.72),'fridge':('z',1.62),'bathtub':('y',1.62),'dish':('x',.86),'receiver':('x',.80),'nagra':('x',.36),'phone':('z',.33),'jars':('z',.21),'sink':('y',.80),'washer':('z',1.02),'hay':('z',1.78)}
+TRI={'vulture':3600,'suv':15000,'covered_car':16000,'dead_tree_trunk':5000,'root_cluster_01':7000,'root_cluster_02':7000,'shrub_04':6000,'anthurium_botany_01':5000,'potted_plant_02':6000,'Sofa_01':6000,'ArmChair_01':6000}
 dims={}
 def go(n,src,big=1024):
     bpy.ops.wm.read_factory_settings(use_empty=True);bpy.ops.import_scene.gltf(filepath=src);bpy.context.view_layer.update();ms=[o for o in bpy.data.objects if o.type=='MESH' and len(o.data.polygons)]

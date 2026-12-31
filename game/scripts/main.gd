@@ -10,6 +10,7 @@ var menu: Control
 var free_roam := false
 var roam_entities := false
 const PCAM := Vector3(-145.0, 92.0, 177.0)   # where the plane was on November 8, worked out from the photograph
+const SUV_YAW := -90.0
 const PLOOK := Vector3(3.0, 0.0, 10.5)
 var first_uv := Vector2(0.7, 0.4)
 var load_l: Label
@@ -43,7 +44,17 @@ func _photos() -> void:
 		f.position = spots[i][0]; f.rotation.y = atan2(PCAM.x - f.position.x, PCAM.z - f.position.z); a.play(spots[i][1]); if i == 0: first_uv = c.unproject_position(f.position + Vector3(0, 1.0, 0)) / Vector2(sv.size);
 		f.reset_physics_interpolation(); sv.render_target_update_mode = SubViewport.UPDATE_ONCE; await get_tree().process_frame; await RenderingServer.frame_post_draw; await get_tree().process_frame; await RenderingServer.frame_post_draw
 		var im := sv.get_texture().get_image(); if im: _age(im); im.generate_mipmaps(); W.ptex.append(ImageTexture.create_from_image(im))
-	W.quality_photo(false); f.queue_free(); sv.queue_free(); W.set_photo(0)
+	W.quality_photo(false); f.queue_free()
+	# and the last thing the drone saw
+	var hv: Vector3 = W.homestead.hover; var hs: Node3D = S.hush; var hp: Vector3 = W.on(-9.3, 27.4); W.set_tod("dusk"); W.homestead.drone.visible = false; c.fov = 58; c.near = 0.1; c.look_at_from_position(hv, hp + Vector3(-0.5, 1.0, 0)); hs.visible = true; hs.position = hp; hs.rotation.y = atan2(hv.x - hp.x, hv.z - hp.z); hs.an.play("idle_out", 0.0); hs.an.seek(1.0, true); hs.reset_physics_interpolation(); l.text = "REC  17:41:08      ALT 2.7 m      NO SIGNAL"; l.add_theme_font_override("font", load("res://assets/fonts/ui.ttf")); l.add_theme_font_size_override("font_size", 30); l.position = Vector2(sv.size.x * 0.04, sv.size.y * 0.04)
+	for i in 3: sv.render_target_update_mode = SubViewport.UPDATE_ONCE; await get_tree().process_frame; await RenderingServer.frame_post_draw
+	var dg := sv.get_texture().get_image(); if dg: dg.convert(Image.FORMAT_RGB8); _signal_lost(dg); dg.generate_mipmaps(); W.things.drone_tex = ImageTexture.create_from_image(dg)
+	hs.visible = false; W.homestead.drone.visible = true; sv.queue_free(); W.set_photo(0)
+func _signal_lost(im: Image) -> void:   # a bad radio link: few pixels, little light, some of it in the wrong place
+	var w := im.get_width(); var h := im.get_height(); im.adjust_bcs(1.12, 1.2, 0.25); im.resize(w / 4, h / 4, Image.INTERPOLATE_BILINEAR); var r := RandomNumberGenerator.new(); r.seed = 351; var src := im.duplicate() as Image; var W4 := im.get_width(); var H4 := im.get_height()
+	for i in 9: var y := r.randi_range(int(H4 * 0.12), H4 - 9); var k := r.randi_range(2, 7); var sh := r.randi_range(3, 22); im.blit_rect(src, Rect2i(0, y, W4 - sh, k), Vector2i(sh, y))
+	for y in range(0, H4, 2): for x in range(0, W4, 1): var c := im.get_pixel(x, y); im.set_pixel(x, y, c.darkened(0.16 + r.randf() * 0.14))
+	im.resize(w, h, Image.INTERPOLATE_NEAREST)
 func _age(im: Image) -> void: im.convert(Image.FORMAT_RGB8); im.adjust_bcs(1.02, 1.18, 1.12)
 func _logo() -> void:
 	hud.black.color.a = 1.0; Snd.wind_max = 0.4; await hud.title("WhitCo Productions", "", 1.4, 46)
@@ -87,7 +98,7 @@ func _roam(v: VBoxContainer) -> void:
 	var c := CheckButton.new(); c.text = "With entities"; c.button_pressed = roam_entities; c.toggled.connect(func(x): roam_entities = x); v.add_child(c); var k := Button.new(); k.text = "Back"; k.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(k); k.pressed.connect(func(): _items(v))
 func _credits(v: VBoxContainer) -> void:
 	for c in v.get_children(): c.queue_free()
-	var l := Label.new(); l.text = "A WhitCo Productions game.\n\nMade in Godot. Voices performed with Chatterbox and Kokoro from Hugging Face. People built on MakeHuman. Textures and props from Poly Haven. Field recordings from Freesound.\n\nWild turkey scan: Moore Laboratory of Zoology. Deer skull scan: RISD Nature Lab. The cat is built on Fripouille, by guillaume.bolis.\n\nOther models, CC BY 4.0: adjective.george, FrodoUndead, gozdemrl, hippostance, josebalta, Kenetics, sergeilihandristov, sixpence, TomasKiniulis, wolkoed, zachiar. Full list in CREDITS.md."; l.autowrap_mode = TextServer.AUTOWRAP_WORD; l.custom_minimum_size.x = 460; l.add_theme_font_size_override("font_size", 17); v.add_child(l); var k := Button.new(); k.text = "Back"; k.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(k); k.pressed.connect(func(): _items(v)); k.grab_focus.call_deferred()
+	var l := Label.new(); l.text = "A WhitCo Productions game.\n\nMade in Godot. Voices performed with Chatterbox and Kokoro from Hugging Face. People built on MakeHuman. Textures and props from Poly Haven. Field recordings from Freesound.\n\nWild turkey scan: Moore Laboratory of Zoology. Deer skull scan: RISD Nature Lab. The cat is built on Fripouille, by guillaume.bolis.\n\nOther models, CC BY 4.0: ABBAS14, adjective.george, cmp_innovation_studio, FrodoUndead, gozdemrl, hippostance, josebalta, Kenetics, OliverTriplett, sergeilihandristov, sixpence, TomasKiniulis, wolkoed, zachiar. Full list in CREDITS.md."; l.autowrap_mode = TextServer.AUTOWRAP_WORD; l.custom_minimum_size.x = 460; l.add_theme_font_size_override("font_size", 17); v.add_child(l); var k := Button.new(); k.text = "Back"; k.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(k); k.pressed.connect(func(): _items(v)); k.grab_focus.call_deferred()
 func _leave_menu() -> void:
 	await hud.fade(1.0, 0.9); if menu: menu.queue_free(); menu = null
 	menu_cam = false; if tl: tl.queue_free(); tl = null
@@ -137,7 +148,7 @@ func _plane() -> void:   # a bright afternoon, ten years ago
 func _lane() -> void:   # headlights, fog, a voicemail
 	await _w(1.2); W.set_tod("dusk"); W.fog_mul = 2.6; W._apply(); Snd.wind_max = 0.8; Snd.bed("tape", -80); cam.fov = 46; var car := Node3D.new(); W.add_child(car); var ls := []
 	for x in [-0.72, 0.72]: var l := SpotLight3D.new(); l.light_color = Color(1.0, 0.94, 0.82); l.light_energy = 12.0; l.spot_range = 42; l.spot_angle = 24; l.spot_attenuation = 0.8; l.light_volumetric_fog_energy = 3.0; l.shadow_enabled = x > 0; l.position = Vector3(x, 0.72, -1.9); l.rotation_degrees.x = -4; car.add_child(l); ls.append(l); var g := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 0.085; sp.height = 0.17; g.mesh = sp; g.material_override = Mats.glow(Color(1, 0.94, 0.8), 14.0); g.position = Vector3(x, 0.72, -1.9); car.add_child(g); ls.append(g)
-	var body := Mats.plain(Color(0.025, 0.028, 0.032), 0.25, 0.4); W.boxm(Vector3(1.8, 0.55, 4.2), Vector3(0, 0.68, 0.2), body, car); var cab := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.radial_segments = 4; cm.rings = 0; cm.top_radius = 0.62; cm.bottom_radius = 0.92; cm.height = 0.58; cab.mesh = cm; cab.material_override = body; car.add_child(cab); cab.transform = Transform3D(Basis().scaled(Vector3(1.25, 1.0, 2.0)) * Basis(Vector3.UP, PI / 4), Vector3(0, 1.22, 0.6)); var hum := Snd.loop_at("car", car, 0.0, 16.0); var pts := [Vector2(128, 112), Vector2(104, 92), Vector2(60, 63.2), Vector2(36.5, 47.4)]; var cv := Curve3D.new(); for q in pts: cv.add_point(W.at(q.x, q.y, 0.02))
+	W.things.suv.visible = false; var body: Node3D = load("res://assets/props/suv.glb").instantiate(); car.add_child(body); body.rotation_degrees.y = SUV_YAW; var hum := Snd.loop_at("car", car, 0.0, 16.0); var pts := [Vector2(128, 112), Vector2(104, 92), Vector2(60, 63.2), Vector2(36.5, 47.4)]; var cv := Curve3D.new(); for q in pts: cv.add_point(W.at(q.x, q.y, 0.02))
 	cam.look_at_from_position(W.at(20.4, 34.4, 0.62), W.at(48, 55, 1.0)); cam.current = true; hud.fade(0.0, 3.0); var L := cv.get_baked_length(); var t := 0.0; var T := 15.5; var said := false; var ti := false
 	while t < T and not skip:
 		t += get_process_delta_time() if not Game.test else 99.0; var k := 1.0 - pow(1.0 - clampf(t / T, 0, 1), 1.7); var p := cv.sample_baked(k * L); var q := cv.sample_baked(minf(k * L + 1.5, L)); car.position = p; if p.distance_to(q) > 0.1: car.look_at(Vector3(q.x, q.y, q.z)); cam.look_at_from_position(W.at(20.4, 34.4, 0.62 + t * 0.03), W.at(48, 55, 1.0).lerp(car.position + Vector3(0, 0.8, 0), smoothstep(6.0, 14.0, t)))

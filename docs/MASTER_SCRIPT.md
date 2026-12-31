@@ -94,7 +94,22 @@ A cream cat with a black mask, a black tail and white toes. She was Ruth's. She 
 
 - **Rule:** harmless, and she always knows first. Whatever she is staring at is where the Hush is, through any number of walls.
 - **Tell:** she stops being where she was.
-- **Seen elsewhere:** sitting in the broken window of the cottage, a hundred yards away, looking at you. Walk up to it and the window is empty.
+- **Fetch:** throw her feather and she brings it back to your feet. Throw it out of the room, into the dark, and she won't go after it. It comes back anyway.
+- **Seen elsewhere:** sitting in the dark end window of the cottage, up the lane, looking at you. Walk up to it and the window is empty.
+
+### The vultures
+
+Six black vultures in a dead tree by the cottage lane. They do not leave and they do not open their wings.
+
+- **Rule:** harmless. They watch you.
+- **Tell:** when they all turn away from you at once, look where they are looking.
+
+### Whoever is in the cottage
+
+Nobody has lived there since Nell was six. The porch light is on its own meter and has never been off.
+
+- **Rule:** it answers a knock with the same number of knocks, from the other door, close to the floor.
+- **Tell:** now and then a light comes on behind the third blind. Somebody is standing there. Then their head tips over to one side.
 
 ### Ruth
 
@@ -111,6 +126,7 @@ One of Everybody, and the only one who moves toward you slowly. She hums. She is
 *Dusk, thin fog. The house and the yard.*
 
 - Find the spare key under the geraniums. Let yourself in. Everything is where it was ten years ago.
+- **Set piece:** somebody's camera drone is hovering over the yard with nobody at the other end. Its sound stops first. Then it falls. The last picture on it is the lane, from the air, with something standing where Nell is standing now.
 - The answering machine has three messages. The third is nine minutes of wind. Then the wind stops, and the message keeps going.
 - The power is out. A fuse is missing. There are spares in the brick shed.
 - **Set piece:** the turkeys stand in a perfect ring in the yard, silent. In the middle is Walter's hat.
@@ -143,7 +159,7 @@ One of Everybody, and the only one who moves toward you slowly. She hums. She is
 
 ### Chapter 4: Uprights
 
-*Morning, white fog. The woods and the cottage.* Nell wakes at the edge of the woods in full daylight, with no light to protect her and nothing to hide in. Daylight is not safer. The Uprights keep pace between the trees. The cottage at the end of the lane, three tall windows in a peeling white gable with the middle one broken out, holds the pilot's negatives: every photograph he ever sold of this valley has somebody standing in it.
+*Morning, white fog. The woods and the cottage.* Nell wakes at the edge of the woods in full daylight, with no light to protect her and nothing to hide in. Daylight is not safer. The Uprights keep pace between the trees. The cottage at the end of the lane, whose porch light has been on all this time, is finally unlocked. Walter soundproofed every wall of it. It holds the pilot's negatives: every photograph he ever sold of this valley has somebody standing in it.
 
 ### Chapter 5: November 8
 
@@ -177,7 +193,9 @@ There is a fourth ending for players who never once let the needle touch red.
 | The photograph | Rendered from the real game world, and it changes | Yes |
 | Free roam | Walk the farm by day, dusk or night, with a fog control, with or without entities | Yes |
 | Hiding | Wardrobes, the closet, the pantry, under the listening-room desk | Yes |
-| The cat | Watches the Hush through walls. Can be petted, if she'll have you | Yes |
+| The cat | Watches the Hush through walls. Can be petted, if she'll have you, and plays fetch | Yes |
+| The cottage | A porch light that never goes off, two doors to knock on, a blind that lights up | Yes, from outside |
+| The drone | Hovers, falls, and shows you its last picture | Yes |
 | Tapes | Found through the house, replayable from the bag | Yes |
 | Chapters 4 to 7 | Written above | Next builds |
 
@@ -185,12 +203,14 @@ There is a fourth ending for players who never once let the needle touch red.
 
 The game world follows the real place it is based on, from satellite measurements, an aerial photograph and video taken on foot. Every building stands where the real one stands, at the angle it really stands at.
 
-- **The house.** White painted brick, red metal roof, white chimneys at both ends and a small brick one on the low wing behind. The double porch is as long as the rest of the front and is closed at its far end by a solid wall with a black twig wreath on it. The ground falls away under the porch and leaves a dark open space.
+- **The house.** White painted brick with a small red star on the lane gable, red metal roof with red edges, white chimneys at both ends and a small brick one on the low wing behind. The double porch is as long as the rest of the front and is closed at its far end by a solid wall with a black twig wreath on it. The ground falls away under the porch and leaves a dark open space.
 - **The front steps.** Seven risers of dark red brick from a basket-weave landing down to flagstones, with geraniums, a holly and a rose bush. A second flight goes up to the porch beside a mossy handrail. A narrow stone path runs from the flagstones to the brick shed.
 - **The barn.** A white bank barn, parallel to the house and off to one side. Two tall arched doors outlined in dark red, small red windows, red posts underneath, the lane-end corner cut away and a red finial on the ridge.
 - **The brick shed.** An open bay with a riding mower, a bicycle, a crate and a bin of white bags, under a grey board gable.
-- **The cottage.** At the end of the lane, behind the barn. Peeling clapboard, three tall nine-over-nine windows with grey-green casings, the middle sash missing, a two-pane attic light and a rusted tin roof. A brick chimney climbs the far gable.
-- **The white shed.** Across the yard, with the same three-window gable, and round bales stacked beside it.
+- **The cottage.** At the end of the lane, past the barn: long, low and white, with a lower wing on the right. One porch runs across the front on three dark posts. Under it, from left to right: a nine-pane window, a red board with a yellow star, a louvred shutter, a half-glass door, another window, a second door, the lamp, and a third window. A red stepladder, a yellow watering can, buckets, a heap of tarps, a rusted plant cone and a heater have collected along the wall. A big iron ball sits at one end, and a tyre and tall red grasses at the other.
+- **The white shed.** Across the yard. Peeling clapboard gable with three tall nine-over-nine windows in grey-green casings, the middle sash missing, and round bales stacked beside it.
+- **The lane.** A white pickup stands near the cottage. There is a utility pole with wires to both houses, a tall blue spruce that leans and is bare low down, a treehouse on posts behind it, a chain-link fence with a gap in it, a picnic table, a pale blue bench, and a dead tree full of vultures.
+- **The front room.** Sage green walls, fluted white door casings with corner blocks, a wide pine floor, a black turned floor lamp, a green and gold oriental rug, a burgundy sofa with orange pillows, and a long dark console with a red top. A white baby gate closes off the back room, where a striped blanket hangs over the armchair.
 - **The land.** Real elevation. An enormous cottonwood with ivy up the trunk, twin dishes in front of a clipped hedge with a gap in it, a row of small cedars, one red maple halfway down the lane, and a long woodlot to the west. Limestone country like this is full of sinkholes, which is where Chapter 6 goes.
 
 The game never names the road, the town or the address.

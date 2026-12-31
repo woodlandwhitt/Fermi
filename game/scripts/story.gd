@@ -27,6 +27,7 @@ func begin(ch: int) -> void:
 		3: await chapter3()
 func state(ch: int) -> void:   # put the farm in the right condition when starting partway in
 	Snd.hush_goal = 0.0; Snd.still = false; Snd.wind_max = 1.0; hush.stop(); crowd.off(); rafter.stop(); flock.off(); upright.stop(); P.freeze = false; P.hidden = false; Game.hud.hide_view(false)
+	W.homestead.grounded(); W.things.suv.visible = true
 	if ch >= 2:
 		for f in ["pot", "housekey", "got_light", "messages", "fusebox", "toolbox", "fuse_in", "hat", "tv_off", "tape1_done", "said_f01", "photo_0", "photo_1", "power"]: Game.flags[f] = true
 		for i in ["flashlight", "tape1", "hat"]: if not Game.has(i): Game.inv.append(i)
@@ -39,7 +40,7 @@ func state(ch: int) -> void:   # put the farm in the right condition when starti
 func chapter1() -> void:
 	state(1); W.set_tod("dusk"); W.set_power(false); W.set_photo(0); P.put(W.at(13.5, 29.5, 0.05), -22.0); flock.set_ring(W.on(-2.6, 13.0), 2.1); Snd.set_space("yard", true); checkpoint(func(): P.put(W.at(13.5, 29.5, 0.05), -22.0))
 	Game.hud.show_game(true); Game.cine = false; await Game.hud.fade(0.0, 2.5); Game.hud.title("The Ninth Day", "Chapter One", 2.4); await wait(1.2); await Snd.say("n102"); goal("Go up to the house")
-	_porch(); W.doors.front.tried.connect(_front_tried)
+	W.homestead.fly(); _drone(); _cottage(); _porch(); W.doors.front.tried.connect(_front_tried)
 	await Game.until("housekey"); await Snd.say("n104"); goal("Unlock the front door")
 	while W.doors.front.lock != "": await get_tree().physics_frame
 	checkpoint(func(): P.put(Vector3(-0.9, 0.52, 5.0), 0.0)); await W.doors.front.opened; Snd.say("n105")
@@ -50,6 +51,15 @@ func chapter1() -> void:
 	await Game.until("fusebox"); Snd.at("drawer", W.things.fusebox.global_position, -4.0); await Snd.say("n109"); await Snd.say("n110"); goal("Find a spare fuse in the brick shed")
 	await _shed(); goal("Put the fuse in"); Game.flags.erase("fuse_in"); W.set_photo(1); _photo_moved()
 	await Game.until("fuse_in"); Game.take("fuse"); await _power()
+func _drone() -> void:   # hovering over the yard with nobody at the other end
+	var D: Vector3 = W.homestead.hover; await near(D, 11.5); if not W.homestead.flying: return
+	await Snd.say("n118"); var t := 0.0; while t < 14.0 and P.global_position.distance_to(D) > 6.4: await get_tree().physics_frame; t += 0.0166 if not Game.test else 4.0
+	if not W.homestead.flying: return
+	Snd.still = true; Snd.hush_goal = 0.62; Snd.fear = 0.5; await W.homestead.fall(); await wait(2.4); Snd.hush_goal = 0.0; Snd.still = false; Snd.fear = 0.0; await wait(1.2); if not Game.flag("said_n119"): W.once("n119")
+func _cottage() -> void:   # its light has never been off
+	while Game.chapter == 1:
+		var q: Vector3 = W.homestead.lamp.position; if P.global_position.distance_to(q) < 27.0 and not Game.busy and Snd.talking <= 0.0 and P.cam.is_position_in_frustum(q): W.once("n120"); return
+		await wait(0.5)
 func _porch() -> void:
 	await near(Vector3(-0.9, 0.3, 6.2), 3.4); if not Game.flag("housekey") and not Game.flag("pot"): await Snd.say("n103"); goal("Look under the geraniums")
 func _front_tried() -> void: if not Game.has("housekey") and not Game.flag("said_f11") and W.doors.front.lock != "": W.once("f11")
