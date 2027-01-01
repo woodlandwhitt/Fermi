@@ -104,4 +104,5 @@ jobs:
 
           It installs over an earlier build and keeps your save.
           END
-          gh release create "$GITHUB_REF_NAME" build/Fermi-android.apk --title "Fermi $V" --notes-file notes.md --latest
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Fermi $V" --notes-file notes.md --latest
+          gh release upload "$GITHUB_REF_NAME" build/Fermi-android.apk --clobber
