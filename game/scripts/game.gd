@@ -6,10 +6,10 @@ signal noise(pos: Vector3, reach: float, what: String)
 signal subtitle(who: String, text: String, secs: float)
 signal toast(text: String)
 signal objective(text: String)
-const VERSION := "Build 1.2"
+const VERSION := "Build 1.3"
 const ITEMS := {
 	"flashlight": ["Flashlight", "Dad's. The switch sticks. Shake it when it dies.", "flashlight"],
-	"battery": ["Batteries", "Two D cells. Reload the flashlight from the bag.", "battery"],
+	"battery": ["Batteries", "Two D cells.", "battery"],
 	"housekey": ["Spare key", "Under the geraniums, where it has always been.", "key"],
 	"fuse": ["Main fuse", "Sixty amps. He took it out himself.", "fuse"],
 	"hat": ["Dad's hat", "Damp, and set down carefully the right way up.", "fishermans_hat"],
@@ -20,14 +20,17 @@ const ITEMS := {
 	"tape2": ["Tape: One Star Over", "June 1994.", "tape"],
 	"tape3": ["Tape: November 8", "The label has been rubbed almost blank.", "tape"],
 	"tape4": ["Tape: The Doe", "From the deer stand. He is whispering.", "tape"],
+	"tape5": ["Tape: The Horn", "From the attic. He recorded his own kitchen.", "tape"],
+	"tape6": ["Tape: Biscuit", "From the dog's shed. There is barking on it.", "tape"],
 }
-const TAPES := {"tape1": ["t11", "t12", "t13"], "tape2": ["t21", "t22", "t23"], "tape3": ["t31", "t32", "t33"], "tape4": ["t61", "t62", "t63", "t64", "t65"]}
+const TAPES := {"tape1": ["t11", "t12", "t13"], "tape2": ["t21", "t22", "t23"], "tape3": ["t31", "t32", "t33"], "tape4": ["t61", "t62", "t63", "t64", "t65"], "tape5": ["t71", "t72", "t73"], "tape6": ["t81", "t82", "t83"]}
 const NAMES := {"nell": "Nell", "whis": "Nell", "walt": "Dad", "dale": "Dale", "carol": "Pharmacy", "mach": "", "ruth": "Mom"}
 var flags := {}
+var seen: Array = []     # every fright you have already had
 var inv: Array = []
 var batteries := 1
 var lines := {}
-var sets := {"quality": 2, "sens": 1.0, "master": 1.0, "voice": 1.0, "subs": true, "fov": 74.0, "bright": 1.0, "invert": false, "bob": true, "shake": true, "lefty": false}
+var sets := {"quality": 2, "sens": 1.0, "master": 1.0, "voice": 1.0, "subs": true, "fov": 74.0, "bright": 1.0, "invert": false, "bob": true, "shake": true, "lefty": false, "think": false}
 var touch := false
 var chapter := 0
 var player: Node = null
@@ -45,11 +48,11 @@ func _ready() -> void:
 	var c := ConfigFile.new()
 	if c.load("user://settings.cfg") == OK:
 		for k in sets: sets[k] = c.get_value("s", k, sets[k])
-	for a in _pairs({"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "use": [KEY_E], "light": [KEY_F], "crouch": [KEY_C, KEY_CTRL], "run": [KEY_SHIFT], "breath": [KEY_SPACE], "bag": [KEY_TAB, KEY_I], "throw": [KEY_Q], "pause": [KEY_ESCAPE, KEY_P]}):
+	for a in _pairs({"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "use": [KEY_E], "light": [KEY_F], "crouch": [KEY_C, KEY_CTRL], "run": [KEY_SHIFT], "breath": [KEY_SPACE], "bag": [KEY_TAB, KEY_I], "reload": [KEY_R], "throw": [KEY_Q], "pause": [KEY_ESCAPE, KEY_P]}):
 		if not InputMap.has_action(a[0]): InputMap.add_action(a[0])
 		for k in a[1]:
 			var e := InputEventKey.new(); e.physical_keycode = k; InputMap.action_add_event(a[0], e)
-	for a in _pairs({"use": JOY_BUTTON_A, "light": JOY_BUTTON_Y, "crouch": JOY_BUTTON_B, "breath": JOY_BUTTON_LEFT_SHOULDER, "run": JOY_BUTTON_LEFT_STICK, "bag": JOY_BUTTON_BACK, "throw": JOY_BUTTON_X, "pause": JOY_BUTTON_START}):
+	for a in _pairs({"use": JOY_BUTTON_A, "light": JOY_BUTTON_Y, "crouch": JOY_BUTTON_B, "breath": JOY_BUTTON_LEFT_SHOULDER, "run": JOY_BUTTON_LEFT_STICK, "reload": JOY_BUTTON_RIGHT_SHOULDER, "bag": JOY_BUTTON_BACK, "throw": JOY_BUTTON_X, "pause": JOY_BUTTON_START}):
 		var e := InputEventJoypadButton.new(); e.button_index = a[1]; InputMap.action_add_event(a[0], e)
 	for a in _pairs({"fwd": [JOY_AXIS_LEFT_Y, -1.0], "back": [JOY_AXIS_LEFT_Y, 1.0], "left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0]}):
 		var e := InputEventJoypadMotion.new(); e.axis = a[1][0]; e.axis_value = a[1][1]; InputMap.action_add_event(a[0], e)
@@ -73,7 +76,7 @@ func until(n: String) -> void:
 	while not flag(n): await flag_set
 func save_game() -> void:
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"chapter": chapter, "inv": inv, "batteries": batteries, "tilts": tilts}))
+	if f: f.store_string(JSON.stringify({"chapter": chapter, "inv": inv, "batteries": batteries, "tilts": tilts, "seen": seen}))
 func load_game() -> Dictionary:
 	if not FileAccess.file_exists("user://save.json"): return {}
 	var d = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))

@@ -29,3 +29,33 @@ static func coats(m) -> void: var wd = m.W.woods; var D = m.S.dread; D.on = fals
 static func coats2(m) -> void: var wd = m.W.woods; var D = m.S.dread; D.on = false; D.hang(D.HOOK_B, PI + 0.3); var p: Vector3 = wd.smoke_x * Vector3(1.55, 0.1, 0.35); var to: Vector3 = D.co_man.global_transform.affine_inverse() * p; D.co_n.turn(clampf(atan2(to.x, to.z), -1.9, 1.9), -0.06, 0.32, 0.5); look(m, p, wd.smoke_x * D.HOOK_B, 2.0)
 static func seen(m) -> void:
 	var W = m.W; var wd = W.woods; wd.turn_chairs(true); wd.light_fire(0.75, true); m.S.dread._place(W.on(wd.pit.x - 0.5, wd.pit.z + 2.1), "reach", "hold", Vector3(-0.9, 0, -4.0), "farmer"); m.P.put(Vector3(1.65, 0.52, -3.1), m.S.face(Vector3(1.65, 0, -3.1), wd.pit), 0.0)
+static func t1(m) -> void: m.W.sun.light_energy = 0.62; m.W.sun.shadow_enabled = true
+static func t2(m) -> void: m.W.sun.light_energy = 0.62; m.W.sun.shadow_enabled = false
+static func t3(m) -> void: m.W.sun.light_energy = 0.0005; m.W.sun.shadow_enabled = true
+static func t4(m) -> void: m.W.sun.visible = false; for k in m.W.lamps: m.W.lamps[k].l.shadow_enabled = false; m.W.set_process(false)
+static func t5(m) -> void: m.P.lamp.shadow_enabled = false; m.P.set_process(false)
+static func nop(_m) -> void: pass
+static func drawers(m) -> void:
+	for d in m.W.find_children("*", "AnimatableBody3D", true, false): if d is Drawer: d.move(true, 0.01)
+static func shut(m) -> void:
+	for d in m.W.find_children("*", "AnimatableBody3D", true, false): if d is Drawer: d.move(false, 0.01)
+static func cat_ask(m: Node) -> void:
+	var C = m.W.grey; C.position = C.MAT + Vector3(0, 0, -0.18); C.rotation.y = PI; C.mode = "x"; C.path = []; C.pose = "paw"; C.turn = 180.0; C.st = "rest"; C.an.play("paw"); C.an.seek(0.3, true); C.an.speed_scale = 0.0
+static func cat_porch(m: Node) -> void:
+	var C = m.W.grey; C.position = Vector3(3.16, C.F, 4.7); C.rotation.y = 2.4; C.mode = "x"; C.path = []; C.pose = "idle"; C.turn = 140.0; C.st = "rest"; C.an.play("idle")
+static func cat_tall(m: Node) -> void:
+	var W = m.W; var C = W.grey; C.position = C.BED; C.mode = "x"; C.path = []; C.pose = "crouch"; C.st = "rest"; C.turn = -60.0; C.an.play("crouch")
+	var two = load("res://scripts/cat.gd").new(); two.coat = C.coat; two.iris = C.iris; two.glare = 2.4; W.add_child(two); two.setup(C.MAT + Vector3(0, 0, -0.18), 180.0, "paw"); two.an.seek(0.3, true); two.an.speed_scale = 0.0; two.tall = 1.02; two.rotation.x = -0.34
+	var l := OmniLight3D.new(); l.light_color = Color(0.62, 0.72, 0.92); l.light_energy = 0.5; l.omni_range = 2.3; l.light_specular = 0.2; two.add_child(l); l.position = Vector3(0.25, 1.85, 0.15)
+static func photo(m: Node) -> void: for i in m.W.ptex.size(): m.W.ptex[i].get_image().save_png("/tmp/shots/photo_%d.png" % i)
+static func cat_room(m: Node) -> void:
+	var C = m.W.grey; C.position = C.BED; C.rotation.y = -1.57; C.mode = "x"; C.path = []; C.pose = "sit"; C.turn = -90.0; C.st = "rest"; C.an.play("sit")
+static func aerial(m: Node) -> void:
+	m.W.quality_photo(true); m.P.set_process(false); m.P.set_physics_process(false); var c: Camera3D = m.P.cam; c.top_level = true; c.fov = 17.3; c.near = 5.0; c.far = 900.0; c.look_at_from_position(m.PCAM, m.PLOOK); m.hud.post.material.set_shader_parameter("vig", 0.0); m.hud.post.visible = false
+static func cats(m: Node) -> void:
+	cat_room(m); m.W.grey.position = Vector3(3.5, 0.512, 1.15); m.W.grey.home = Vector3(3.5, 0.512, 1.15); m.W.grey.turn = -150.0; m.W.grey.pose = "crouch"; m.W.grey.an.play("crouch")
+static func hands(m) -> void:   # two of them, feeding, from where you would be crouching
+	var wd = m.W.woods; var H = m.S.herd; H.clear(); H.set_physics_process(false); var eye: Vector3 = wd.along(32.5, 0.0, 0.05); m.P.crouching = true; look(m, eye, wd.along(36.0, 0.1, 0.0), -7.0)
+	for o in [[36.3, 0.55, -0.5, "graze"], [38.6, -0.9, 0.7, "four"]]: var q: Dictionary = H.add(wd.along(o[0], o[1])); var d: Vector3 = eye - q.p; q.y = atan2(d.x, d.z) + o[2]; q.n.rotation.y = q.y; q.a.play(o[3], 0.0); q.a.seek(0.6, true); q.a.speed_scale = 0.0
+static func cat_mat(m: Node) -> void:   # on the mat, looking up, the way she does
+	var C = m.W.grey; C.position = C.MAT + Vector3(-0.02, 0, 0.16); C.rotation.y = PI; C.mode = "x"; C.path = []; C.pose = "idle"; C.turn = 180.0; C.st = "rest"; C.an.play("idle"); C.an.seek(0.6, true)

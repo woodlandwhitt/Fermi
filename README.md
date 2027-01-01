@@ -4,7 +4,7 @@
 
 A first-person horror game set on a real farm in limestone country. You come home on the ninth day your father has been missing. Something on the property hunts by sound, and it brings the silence with it.
 
-**Build 1.2** has the prologue, Chapters 1 to 4, and a free roam mode with six times of day, a fog control and entities on or off. Chapters 5 to 7 are written in [the master script](docs/MASTER_SCRIPT.md) but not built yet.
+**Build 1.3** has the prologue, Chapters 1 to 4, and a free roam mode with six times of day, a fog control and entities on or off. Chapters 5 to 7 are written in [the master script](docs/MASTER_SCRIPT.md) but not built yet.
 
 Play it with headphones, in the dark.
 
@@ -26,6 +26,7 @@ The Android build is signed with the public test key in `ci/`, so it installs by
 | Crouch | C | B | Crouch button |
 | Run | Shift | Left stick click | Run button |
 | Throw | Q or right click | X | Throw button |
+| Fresh batteries | R | Right bumper | Reload button, when it runs low |
 | Bag | Tab | Back | Bag button |
 | Pause | Esc | Start | Pause button |
 
@@ -35,8 +36,13 @@ The Android build is signed with the public test key in `ci/`, so it installs by
 - Move when the wind is up. Stop when it drops.
 - When the world goes quiet, it is close. Hold your breath.
 - What saves you in the field will kill you in the barn.
-- Watch the cat. Watch the vultures.
+- Watch the cat. Count the cats. Watch the buzzards. Watch which way its head is turned.
+- Don't hide in the same place twice. It remembers.
 - If something is standing up that shouldn't be, get down.
+
+## The neural networks
+
+The thing in the house, the people in the field and the director each run on a small neural network, on your device, with no internet. None of them is told where you are. They were trained in simulation (`tools/mind/`), and the hunter goes on learning while you play: hide in the same wardrobe twice and it will look there first. **Settings, Make it forget me** puts it back to how it was born. **Settings, Show me what it's thinking** draws its guesses on the screen. Section 5 of the [master script](docs/MASTER_SCRIPT.md) explains how they work.
 
 ## Working on it
 
@@ -48,8 +54,12 @@ Open the `game` folder in **Godot 4.9-dev1** or newer. The first import takes a 
 | `game/scripts/story.gd` | The chapters, in order |
 | `game/scripts/world.gd` | Builds the farm |
 | `game/scripts/woods.gd` | The woods, the track and the fire pit |
-| `game/scripts/dread.gd` | Decides what is waiting for you, and when |
-| `game/tests/` | `play` runs the story start to finish, `walk` walks every route on foot, `extras` plays the cottage door, fetch and every small fright, `shots` renders views |
+| `game/scripts/film.gd` | The opening |
+| `game/scripts/dread.gd`, `nerves.gd` | Decides what is waiting for you, and learns what works |
+| `game/scripts/hush.gd`, `mind.gd` | The thing in the house, and the neural network it thinks with |
+| `game/scripts/pack.gd` | The network the people in the field and the deer share |
+| `tools/mind/` | Training for all of them, with the results it was checked against |
+| `game/tests/` | `play` runs the story start to finish, `walk` walks every route and every staircase, `tricks` springs every scare once and checks it cleans up after itself, `extras` plays the cottage door, fetch and the other small moments, `hunt` and `packtest` set the creatures on pretend players, `look` photographs any spot |
 | `docs/MASTER_SCRIPT.md` | Story, entities, chapters, features and build plan |
 | `tools/` | The Python that made the buildings, land, creatures, textures and sound. The scripts expect their source downloads in `/home/claude`, so treat them as a record of how things were made |
 

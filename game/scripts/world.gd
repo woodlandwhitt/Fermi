@@ -3,8 +3,9 @@ extends Node3D
 const HOUSE_Y := 0.5
 const UP := 3.42
 const CEL := -2.1
-const Y0 := -0.75        # the lawn at the front door
-const YP := -1.5         # the ground under the porch
+const Y0 := -0.62        # the lawn at the front door
+const YP := -1.6         # the ground under the porch
+const KF := 0.18         # the kitchen is a step down
 const MC := 0.6691306    # the map is turned 48 degrees to put the house square
 const MS := 0.7431448
 var lay: Dictionary
@@ -42,10 +43,17 @@ var trees_near: Array = []
 var ptex: Array = []
 var maple: Node3D
 var sheets: Array = []
+var wind_hold := -1.0    # the film blows on the washing by hand
+var reel_on := false
+var reels_: Array = []
 var cat: Node3D
 var cat2: Node3D
+var grey: Node3D
 var photo_q: MeshInstance3D
 var homestead: Homestead
+var rooms: Rooms
+var wagon_x: Transform3D
+var tree_x: Transform3D
 const TOD := {
 	"night": {"top": Color(0.006, 0.009, 0.02), "hor": Color(0.026, 0.032, 0.046), "stars": 1.0, "clouds": 0.42, "moon": 1.0, "glow": 0.0, "lc": Color(0.55, 0.67, 0.95), "le": 0.62, "ac": Color(0.24, 0.29, 0.40), "ae": 0.62, "fc": Color(0.040, 0.050, 0.068), "fd": 0.026, "card": Color(0.035, 0.042, 0.055), "ca": 0.12, "day": 0.0, "ins": 1.0, "dir": Vector3(-0.55, 0.62, -0.56)},
 	"deep": {"top": Color(0.004, 0.006, 0.012), "hor": Color(0.022, 0.027, 0.036), "stars": 0.0, "clouds": 0.9, "moon": 0.35, "glow": 0.0, "lc": Color(0.55, 0.67, 0.92), "le": 0.40, "ac": Color(0.24, 0.28, 0.37), "ae": 0.62, "fc": Color(0.036, 0.044, 0.057), "fd": 0.052, "card": Color(0.034, 0.041, 0.052), "ca": 0.24, "day": 0.0, "ins": 0.7, "dir": Vector3(-0.35, 0.8, -0.48)},
@@ -58,17 +66,17 @@ func build(progress: Callable) -> void:
 	_sky(); set_tod("dusk", 0.0)
 	await progress.call(0.08, "Reading the ground")
 	_ground(); await progress.call(0.2, "Raising the barn")
-	_buildings(); await progress.call(0.38, "Hanging the doors")
-	_doors(); await progress.call(0.46, "Setting the table")
-	_furnish(); await progress.call(0.66, "Planting the field")
+	_buildings(); rooms = Rooms.new(); add_child(rooms); rooms.setup(self); await progress.call(0.38, "Hanging the doors")
+	_leaves(); rooms.doors(); await progress.call(0.46, "Setting the table")
+	rooms.fill(); _cats(); await progress.call(0.66, "Planting the field")
 	_plants(); await progress.call(0.86, "Lighting nothing")
 	_yard(); _treeline(); _lamps(); homestead = Homestead.new(); add_child(homestead); homestead.setup(self); woods = Woods.new(); add_child(woods); woods.setup(self); _fog(); quality(); await progress.call(0.94, "Listening")
 # ---- queries
 func ground(x: float, z: float) -> float:
-	var u := clampf(x + 160.0, 0.0, 319.0); var v := clampf(z + 140.0, 0.0, 319.0); var i := int(u); var j := int(v); var fu := u - i; var fv := v - j; var k := j * 321 + i
-	return lerpf(lerpf(H[k], H[k + 1], fu), lerpf(H[k + 321], H[k + 322], fu), fv)
+	var u := clampf(x * 2.0 + 320.0, 0.0, 639.0); var v := clampf(z * 2.0 + 280.0, 0.0, 639.0); var i := int(u); var j := int(v); var fu := u - i; var fv := v - j; var k := j * 641 + i
+	return lerpf(lerpf(H[k], H[k + 1], fu), lerpf(H[k + 641], H[k + 642], fu), fv)
 func mask(x: float, z: float) -> Color:
-	var i := clampi(roundi(x + 160.0), 0, 320); var j := clampi(roundi(z + 140.0), 0, 320); var k := (j * 321 + i) * 4; return Color8(M[k], M[k + 1], M[k + 2], M[k + 3])
+	var i := clampi(roundi(x * 2.0 + 320.0), 0, 640); var j := clampi(roundi(z * 2.0 + 280.0), 0, 640); var k := (j * 641 + i) * 4; return Color8(M[k], M[k + 1], M[k + 2], M[k + 3])
 func _paths() -> void:
 	var by := FileAccess.get_file_as_bytes("res://assets/world/paths.bin"); K.resize(321 * 321 * 2); for i in K.size(): K[i] = by.decode_half(i * 2)
 	things.paths = ImageTexture.create_from_image(Image.create_from_data(321, 321, false, Image.FORMAT_RGH, by))
@@ -78,48 +86,64 @@ func track(x: float, z: float) -> float:
 func foot(x: float, z: float) -> float:
 	var i := clampi(roundi(x + 160.0), 0, 320); var j := clampi(roundi(z + 140.0), 0, 320); return absf(K[(j * 321 + i) * 2 + 1])
 func on(x: float, z: float, up := 0.0) -> Vector3: return Vector3(x, ground(x, z) + up, z)
+func start_at() -> Vector3: return on(-14.2, 30.5, 0.05)   # just inside the lane, by your car
 ## Map position: metres east and south of the house, as read off the satellite picture.
 func at(x: float, z: float, up := 0.0) -> Vector3: return on(x * MC - z * MS + 1.7, x * MS + z * MC, up)
 func space_at(p: Vector3) -> String:
-	if p.x > -5.4 and p.x < 8.75 and p.z > -4.1 and p.z < 4.15 and p.y < 6.2:
-		if p.x > 2.0 and p.z > 1.35: return "crawl" if p.y < 0.35 else "porch"
+	if p.x > -6.0 and p.x < 6.7 and p.z > -3.75 and p.z < 5.5 and p.y < 8.7:
+		if p.x > 0.7 and p.z > 3.1 and p.y < 6.0: return "crawl" if p.y < 0.35 else "porch"
 		if p.y < 0.1: return "cellar"
-		if p.x > -2.0 and p.x < 0.2: return "hall"
-		if p.y > 3.0 and p.x > 0.2 and p.x < 2.8 and p.z > -1.0 and p.z < 1.3: return "bath"
-		if p.x > 0.2 and p.x < 1.8 and p.z > 1.3: return "closet"
+		if p.y > 6.0: return "attic"
+		if p.y > 3.2 and p.x > -0.36 and p.x < 0.45 and p.z > 1.38 and p.z < 2.9 and p.y < 5.2: return "closet"
+		if p.x > -2.2 and p.x < 0.5 and (p.z < 1.24 or p.y > 3.2): return "hall"
+		if p.y > 3.2 and p.x > 0.7 and p.x < 3.7 and p.z > -0.14: return "bath"
 		return "room"
+	if p.y > 0.0 and p.y < 2.7 and p.x > 3.2 and p.x < 8.5 and p.z > -9.85 and p.z < -0.85 and (p.z < -3.67 and p.x < 8.35 or p.x > 6.8): return "closet" if p.x > 6.72 and p.z < -8.2 else "room"
 	var b: Vector3 = barn_x.affine_inverse() * p
-	if absf(b.x) < 11 and absf(b.z) < 6.4: return "barn" if b.y > 2.5 else ("stable" if b.z < 4.4 else "porch")
+	if absf(b.x) < 11.45 and absf(b.z) < 7.0 and b.y > -0.8 and b.y < 13.0: return "barn" if b.y > 2.5 else ("stable" if b.z < 5.4 else "porch")
 	var s: Vector3 = shed_x.affine_inverse() * p
 	if absf(s.x) < 3.7 and absf(s.z) < 2.4 and s.y < 3: return "shed"
 	if woods and woods.in_smoke(p): return "shed"
+	var w: Vector3 = wagon_x.affine_inverse() * p; if absf(w.x) < 4.7 and absf(w.z) < 3.5 and w.y > -0.5 and w.y < 3.5: return "shed"
+	if p.x < -8.0 and p.x > -16.0 and p.z < -7.0: var t: Vector3 = tree_x.affine_inverse() * p; if t.x > -1.75 and t.x < 1.25 and absf(t.z) < 1.4 and t.y > 2.3 and t.y < 5.0: return "shed"
 	if p.x < -15.0 and p.z < -14.0: var q: Vector3 = things.cottage.transform.affine_inverse() * p; if q.x > -4.6 and q.x < 4.6 and q.z > 2.1 and q.z < 4.2: return "porch"
 	var m := mask(p.x, p.z)
-	if p.z < -28.0 and p.x < 95.0 and (m.b > 0.4 or absf(track(p.x, p.z)) < 3.5) or m.b > 0.6 and Vector2(p.x - 16.0, p.z - 9.0).length() > 9.0: return "woods"
-	return "field" if m.g > 0.5 else "yard"
+	if p.z < -28.0 and p.x < 95.0 and (m.b > 0.4 or absf(track(p.x, p.z)) < 3.5) or m.b > 0.6 and Vector2(p.x - lay.cottonwood[0], p.z - lay.cottonwood[2]).length() > 9.0: return "woods"
+	return "field" if m.g > 0.5 and Vector2(p.x - lay.pool[0], p.z - lay.pool[2]).length() > 4.0 else "yard"
 func surface_at(p: Vector3) -> String:
 	match space_at(p):
 		"cellar": return "stone"
-		"room", "hall", "closet", "bath": return "wood"
+		"room", "hall", "closet", "bath", "attic": return "wood"
 		"barn": return "hay" if randf() < 0.35 else "wood"
 		"stable": return "hay"
-		"shed": return "stone"
+		"shed": return "wood" if p.x > 15.0 and p.z > 14.0 or p.y > 2.0 else "stone"
 		"porch": return "wood" if p.x > -15.0 or p.z > -10.0 else "stone"
 		"crawl": return "gravel"
-	if absf(p.x + 0.9) < 1.15 and p.z > 4.0 and p.z < 7.5 or p.x > 2.2 and p.x < 3.6 and p.z > 4.0 and p.z < 6.2 or p.z > 7.45 and p.z < 9.2 and p.x > -3.5 and p.x < 5.5: return "stone"
+	if laid(p.x, p.z): return "stone"
 	var m := mask(p.x, p.z)
 	if m.r > 0.5: return "gravel"
 	if m.g > 0.5: return "corn"
 	return "leaves" if m.b > 0.4 or randf() < 0.18 else "grass"
-func paved(x: float, z: float) -> bool:   # nothing grows here
-	if x > -6.0 and x < 9.1 and z > -9.6 and z < 4.4 or x > 4.3 and x < 9.0 and z > -10.6 and z < 0.0 or x > -2.15 and x < 3.7 and z > 4.0 and z < 7.5 or x > -3.5 and x < 5.5 and z > 7.4 and z < 9.25 or x > 5.4 and x < 11.4 and z > 7.35 and z < 8.2: return true
-	var p := Vector2(x, z); for s in [[Vector2(2.6, 9.2), Vector2(-5.6, 13.6)], [Vector2(-3.0, 8.6), Vector2(-12.6, 10.3)]]: if Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) < 0.34: return true
-	var b: Vector3 = barn_x.affine_inverse() * Vector3(x, 0, z); if absf(b.x) < 11.2 and absf(b.z) < 6.5 or b.x > -11.8 and b.x < 13.5 and b.z > 6.0 and b.z < 9.4: return true
-	if absf(x - 22.35) < 2.3 and absf(z - 3.75) < 2.25: return true
-	for k in ["wagon", "cottage"]:
-		if things.has(k): var q: Vector3 = things[k].transform.affine_inverse() * Vector3(x, 0, z); if k == "wagon" and absf(q.x) < 3.95 and absf(q.z) < 2.9 or k == "cottage" and (q.x > -4.8 and q.x < 8.9 and absf(q.z) < 2.35 or q.x > -4.8 and q.x < 4.7 and q.z > 0.0 and q.z < 4.35): return true
+## Stone or concrete underfoot: the walks, the steps and the patio.
+const WALKS := [[0.40, Vector2(-14.3, 10.5), Vector2(-10, 9.75), Vector2(-6.2, 9.05), Vector2(-4.1, 8.75)], [0.80, Vector2(-4.1, 8.75), Vector2(-1.2, 8.5), Vector2(1.4, 8.05), Vector2(4.0, 7.75), Vector2(7.1, 7.35)], [0.36, Vector2(-3.0, 9.4), Vector2(-4.4, 11.4), Vector2(-5.6, 13.6)], [0.52, Vector2(7.1, 7.35), Vector2(8.2, 6.7), Vector2(8.85, 5.4), Vector2(8.9, 3.4), Vector2(8.75, 1.9)], [0.48, Vector2(8.9, 2.2), Vector2(9.45, -0.4), Vector2(9.6, -3.2), Vector2(9.55, -6.4), Vector2(9.2, -9.4), Vector2(7.9, -11.0), Vector2(5.2, -11.3), Vector2(1.8, -10.6)]]
+func laid(x: float, z: float) -> bool:
+	if x < -15.0 or x > 10.5 or z < -12.0 or z > 14.5: return false
+	if x > -8.35 and x < 3.25 and z > -9.55 and z < -3.8 or x > -3.9 and x < -1.7 and z > 5.5 and z < 8.4 or x > 0.7 and x < 2.1 and z > 5.5 and z < 7.5 or x > 3.8 and x < 6.6 and z > 5.5 and z < 7.0 or x > 6.9 and x < 8.35 and z > -0.9 and z < 1.0: return true
+	var p := Vector2(x, z); for w in WALKS:
+		for i in range(1, w.size() - 1): if Geometry2D.get_closest_point_to_segment(p, w[i], w[i + 1]).distance_to(p) < w[0]: return true
 	return false
-func inside(p: Vector3) -> bool: return space_at(p) in ["room", "hall", "closet", "bath", "cellar"]
+func paved(x: float, z: float) -> bool:   # nothing grows here
+	if x > -6.15 and x < 6.85 and z > -3.9 and z < 5.65 or x > 3.15 and x < 8.6 and z > -9.9 and z < -0.8 or laid(x, z): return true
+	if x > -50.1 and x < -26.9 and z > 1.7 and z < 19.0: return true
+	var k: Array = lay.bank; if z > k[2] and z < k[3] + 0.3 and (absf(x - k[0]) < 0.55 or absf(x - k[1]) < 0.55): return true
+	if Vector2(x - lay.pool[0], z - lay.pool[2]).length() < 2.9: return true
+	if x > 10.4 and x < 16.1 and z > -10.6 and z < -2.9 and fposmod(x * 7.3 + z * 3.1, 1.0) < 0.85: return true   # worn bare under the shelter
+	if x > 19.8 and x < 28.0 and z > 7.2 and z < 18.2 and fposmod(x * 5.1 + z * 9.7, 1.0) < 0.88: return true    # and where the dog was kept
+	for e in [[shed_x, 3.9, 2.6], [wagon_x, 4.8, 3.6], [woods.smoke_x if woods else shed_x, 2.3, 2.2]]: var s: Vector3 = e[0].affine_inverse() * Vector3(x, 0, z); if absf(s.x) < e[1] and absf(s.z) < e[2]: return true
+	var l: Vector3 = wagon_x.affine_inverse() * Vector3(x, 0, z); if l.x > -4.5 and l.x < 1.4 and l.z > 3.4 and l.z < 4.6: return true
+	if things.has("cottage"): var q: Vector3 = things.cottage.transform.affine_inverse() * Vector3(x, 0, z); if q.x > -4.8 and q.x < 8.9 and q.z > -4.4 and q.z < 2.35 or q.x > -4.8 and q.x < 4.7 and q.z > 0.0 and q.z < 4.35: return true
+	return false
+func inside(p: Vector3) -> bool: return space_at(p) in ["room", "hall", "closet", "bath", "cellar", "attic"]
 # ---- sky and light
 func _sky() -> void:
 	env = Environment.new(); sky = ShaderMaterial.new(); sky.shader = load("res://shaders/sky.gdshader"); var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_64; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -128,8 +152,9 @@ func _sky() -> void:
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.shadow_blur = 1.4; sun.directional_shadow_blend_splits = true; sun.shadow_normal_bias = 1.4; add_child(sun)
 func quality() -> void:
 	var q: int = Game.sets.quality; var vp := get_viewport(); var fwd := RenderingServer.get_current_rendering_method() == "forward_plus"
-	vp.scaling_3d_scale = [0.55, 0.72, 0.9, 1.0][q]; vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q == 0 else (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q < 3 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS); sun.directional_shadow_max_distance = [28.0, 45.0, 70.0, 110.0][q]
+	if Game.hud: Game.hud.post.material.set_shader_parameter("sharp", 0.0 if q > 0 and fwd else 0.42)   # the good upscaler is desktop only
+	vp.scaling_3d_scale = [0.55, 0.78, 0.9, 1.0][q]; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q > 0 and fwd else Viewport.SCALING_3D_MODE_BILINEAR; vp.fsr_sharpness = 0.35; vp.texture_mipmap_bias = [-0.6, -0.3, -0.1, 0.0][q]; vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q < 2 else (DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q < 3 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS); sun_far = [22.0, 30.0, 70.0, 110.0][q]; sun.directional_shadow_max_distance = sun_far
 	env.volumetric_fog_enabled = fwd and q >= 2; env.ssao_enabled = fwd and q >= 2; env.ssao_intensity = 2.2; env.ssil_enabled = fwd and q >= 3; env.ssr_enabled = fwd and q >= 3; env.sdfgi_enabled = false; env.glow_enabled = q > 0
 	if fog: fog.multimesh.visible_instance_count = [22, 40, 34 if env.volumetric_fog_enabled else 60, 40 if env.volumetric_fog_enabled else 80][q]
 	if grass: grass.set_quality(q)
@@ -137,6 +162,7 @@ func quality() -> void:
 	for n in soft: if is_instance_valid(n): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for n in tiny: if is_instance_valid(n): n.visibility_range_end = tiny[n] * [0.5, 0.65, 1.0, 1.2][q]
 	env.tonemap_exposure = 1.45 * Game.sets.bright
+var sun_far := 45.0
 var far_e := 0.0
 func far_trees() -> void:   # past this the fog has already taken them
 	var e: float = {"deep": 84.0, "night": 130.0, "dawn": 84.0}.get(tod, 260.0) / clampf(fog_mul, 0.5, 2.0); if is_equal_approx(e, far_e): return
@@ -163,36 +189,44 @@ func set_tod(n: String, secs := 0.0) -> void:
 		_apply(), 0.0, 1.0, secs)
 func _apply() -> void:
 	sky.set_shader_parameter("top", cur.top); sky.set_shader_parameter("hor", cur.hor); sky.set_shader_parameter("stars", cur.stars); sky.set_shader_parameter("clouds", cur.clouds); sky.set_shader_parameter("moon", cur.moon); sky.set_shader_parameter("sun_glow", cur.glow); sky.set_shader_parameter("moon_dir", Vector3(cur.dir).rotated(Vector3.UP, deg_to_rad(-48.0)))
-	sun.light_color = cur.lc; sun.light_energy = cur.le; sun.look_at_from_position(Vector3(cur.dir).rotated(Vector3.UP, deg_to_rad(-48.0)) * 50.0, Vector3.ZERO); _amb()
+	sun.light_color = cur.lc; sun.look_at_from_position(Vector3(cur.dir).rotated(Vector3.UP, deg_to_rad(-48.0)) * 50.0, Vector3.ZERO); _amb()
 	env.fog_light_color = cur.fc; env.fog_density = cur.fd * fog_mul; env.volumetric_fog_albedo = Color(0.85, 0.88, 0.92); env.volumetric_fog_density = cur.fd * 0.55 * fog_mul; env.volumetric_fog_length = 48.0; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_anisotropy = 0.35
 	if things.has("ridge"): things.ridge.set_shader_parameter("hor", cur.hor); things.ridge.set_shader_parameter("day", cur.day)
 	Snd.day = cur.day; Snd.insects = cur.ins; far_corn(false); far_trees()
 	if fogm: fogm.set_shader_parameter("col", cur.card); fogm.set_shader_parameter("amount", cur.ca * fog_mul)
 	var sl: StandardMaterial3D = Mats.surface("slit"); sl.albedo_color = Color(cur.hor.r, cur.hor.g, cur.hor.b) * (2.2 if cur.day < 0.2 else 1.1); sl.albedo_color.a = 1.0
 func _amb() -> void:   # indoors the sky has no say
+	var k := 1.0 - indoor * (1.0 if cur.day < 0.2 else 0.0); sun.light_energy = maxf(cur.le * k, 0.0005); sun.shadow_enabled = k > 0.02;   # left on, just barely: with no sun at all the phone renderer stops lighting ordinary materials
+	sun.directional_shadow_max_distance = lerpf(sun_far, minf(sun_far, 18.0), indoor)
 	env.ambient_light_color = cur.ac.lerp(Color(0.34, 0.33, 0.32), indoor * 0.8); env.ambient_light_energy = cur.ae * lerpf(1.0, 0.55, indoor)
 ## Only the floor you are on is drawn, plus whatever can be seen from it.
 func zone_of(p: Vector3) -> String:
-	if p.x > -5.6 and p.x < 9.0 and p.z > -4.3 and p.z < 4.3:
-		if p.y < 0.35 and p.x > 2.0 and p.z > 1.3: return "yard"
-		return "cellar" if p.y < 0.1 else ("ground" if p.y < 3.2 else "upper")
+	if p.x > -6.1 and p.x < 6.8 and p.z > -3.85 and p.z < 5.6:
+		if p.y < 0.35 and p.x > 0.7 and p.z > 3.1: return "yard"
+		return "cellar" if p.y < 0.1 else ("ground" if p.y < 3.2 else ("upper" if p.y < 6.0 else "attic"))
+	if p.x > 3.2 and p.x < 8.6 and p.z > -9.9 and p.z < -0.8 and p.y < 3.0: return "kitchen"
 	var s := space_at(p)
+	if s == "shed" and p.x > 15.0 and p.z > 14.0: return "white"
+	if s == "shed" and p.x < -8.0 and p.z < -7.0: return "tree"
 	return {"barn": "loft", "stable": "stable", "shed": "shed", "cellar": "cellar"}.get(s, "yard")
 func put_zone(n: Node3D, z: String) -> void:
 	if not zoned.has(z): zoned[z] = []
 	zoned[z].append(n)
 func _zones(c: Vector3) -> void:
-	var z := zone_of(c); var v := {"yard": true}; var dh := Vector2(c.x, c.z).length(); var db := (barn_x.affine_inverse() * c); var ds := (shed_x.affine_inverse() * c); v[z] = true
+	var z := zone_of(c); var v := {"yard": true}; var dh := Vector2(c.x - 0.35, c.z - 0.9).length(); var db := (barn_x.affine_inverse() * c); var ds := (shed_x.affine_inverse() * c); v[z] = true; var hall := c.x < 0.5 and c.x > -2.3
 	match z:
-		"ground": v["upper"] = c.x < 0.4 and c.x > -2.1 or c.z > 1.3 and c.x > 2.0; v["cellar"] = doors.cellar.is_open and c.x < 0.4; v["yard"] = true
-		"upper": v["ground"] = c.x < 0.4 and c.x > -2.1 or c.z > 1.3 and c.x > 2.0
-		"cellar": v["yard"] = doors.crawl.is_open; v["ground"] = doors.cellar.is_open and c.z > -1.0 and c.x < 0.3
-		"yard": v["ground"] = dh < near_in; v["upper"] = dh < near_in; v["cellar"] = doors.crawl.is_open and dh < 13.0
-	v["stable"] = v.has("stable") or (z in ["yard", "loft"] and absf(db.x) < 18 and absf(db.z) < 15); v["loft"] = v.has("loft") or (z in ["yard", "stable"] and absf(db.x) < 16 and absf(db.z) < 14); v["shed"] = v.has("shed") or (z in ["yard", "ground", "upper"] and Vector2(ds.x, ds.z).length() < 15.0)
+		"ground": v["upper"] = hall and c.z < 2.6 or c.z > 3.0 and c.x > 0.7; v["cellar"] = doors.cellar.is_open and hall and c.z < 0.0; v["kitchen"] = c.x > 0.6 or c.z < -2.0
+		"kitchen": v["ground"] = true
+		"upper": v["ground"] = hall or c.z > 3.0 and c.x > 0.7; v["attic"] = c.x > -1.6 and c.x < 0.5 and c.z > 0.8
+		"attic": v["upper"] = c.x > -2.6 and c.x < 2.2
+		"cellar": v["yard"] = doors.crawl.is_open; v["ground"] = doors.cellar.is_open and c.x < 0.3
+		"yard": v["ground"] = dh < near_in; v["upper"] = dh < near_in; v["kitchen"] = Vector2(c.x - 5.8, c.z + 6.5).length() < near_in; v["cellar"] = doors.crawl.is_open and dh < 13.0
+	v["stable"] = v.has("stable") or (z in ["yard", "loft"] and absf(db.x) < 19 and absf(db.z) < 16); v["loft"] = v.has("loft") or (z in ["yard", "stable"] and absf(db.x) < 17 and absf(db.z) < 15); v["shed"] = v.has("shed") or (z in ["yard", "ground", "upper", "kitchen"] and Vector2(ds.x, ds.z).length() < 15.0)
+	v["white"] = v.has("white") or z in ["yard", "ground", "upper"] and Vector2(c.x - wagon_x.origin.x, c.z - wagon_x.origin.z).length() < 15.0; v["tree"] = v.has("tree") or z == "yard" and Vector2(c.x - tree_x.origin.x, c.z - tree_x.origin.z).length() < 12.0
 	for k in zoned:
 		var on_: bool = v.get(k, false)
 		for n in zoned[k]: if is_instance_valid(n) and n.visible != on_: n.visible = on_
-	if grass: grass.visible = z in ["yard", "shed", "stable"] or (z == "ground" and dh > 3.0) or z == "loft"
+	if grass: grass.visible = z in ["yard", "shed", "stable", "white", "tree"] or (z in ["ground", "kitchen"] and dh > 3.0) or z == "loft"
 # ---- buildings
 func _glb(n: String) -> Node3D:
 	var g: Node3D = load("res://assets/world/%s.glb" % n).instantiate()
@@ -201,8 +235,8 @@ func _glb(n: String) -> Node3D:
 func _ground() -> void:
 	var t := _glb("terrain"); add_child(t); var m := ShaderMaterial.new(); m.shader = load("res://shaders/terrain.gdshader")
 	for k in _pairs({"grass": "leafy_grass", "leaf": "forest_leaves_03", "road": "gravel_road", "soil": "dry_mud_field_001", "mud": "brown_mud_leaves_01"}): m.set_shader_parameter(k[0] + "_d", Mats.tex(k[1] + "_d.jpg")); m.set_shader_parameter(k[0] + "_n", Mats.tex(k[1] + "_n.jpg"))
-	things.terrain = m; m.set_shader_parameter("paths", things.paths)
-	for o in t.find_children("*", "MeshInstance3D", true, false): o.set_surface_override_material(0, m); o.create_trimesh_collision()
+	things.terrain = m; m.set_shader_parameter("paths", things.paths); m.set_shader_parameter("masks", ImageTexture.create_from_image(Image.create_from_data(641, 641, false, Image.FORMAT_RGBA8, M)))
+	for o in t.find_children("*", "MeshInstance3D", true, false): o.set_surface_override_material(0, m); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.create_trimesh_collision()
 	var b := StaticBody3D.new(); add_child(b); b.name = "Limits"   # soft limits, out in the fog
 	var L := [at(88, 104), at(88, -70), at(40, -98), Vector3(86, 0, -62), Vector3(80.5, 0, -66), Vector3(78.5, 0, -86)]; for q in range(6, lay.trail.size(), 6): var tq: Array = lay.trail[q]; if tq[0] < 76.0 and tq[0] > -74.0: var uq: Array = lay.trail[maxi(q - 1, 0)]; var dq := Vector2(uq[0] - tq[0], uq[2] - tq[2]).normalized(); L.append(Vector3(tq[0] + dq.y * 18.5, 0, tq[2] - dq.x * 18.5))
 	L += [Vector3(-79.0, 0, -44), Vector3(-76.5, 0, -22), at(-68, 104), at(88, 104)]; things.limits = L
@@ -210,31 +244,21 @@ func _ground() -> void:
 		var p: Vector3 = L[i]; var q: Vector3 = L[i + 1]; p.y = 0; q.y = 0; var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = Vector3(p.distance_to(q) + 0.6, 44, 0.6); c.shape = s; c.position = (p + q) / 2; c.rotation.y = -atan2(q.z - p.z, q.x - p.x); b.add_child(c)
 func _buildings() -> void:
 	var h := _glb("house"); add_child(h); Mats.dress(h)
-	for o in h.find_children("House_*", "MeshInstance3D", true, false): if String(o.name).length() >= 9 and String(o.name)[7] == "0" and not String(o.name).ends_with("Y"): put_zone(o, "cellar")
-	var b := _glb("barn"); add_child(b); Mats.dress(b); b.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(lay.barn.yaw)), Vector3(lay.barn.x, lay.barn.y, lay.barn.z)); barn_x = b.transform
-	var s := _glb("shed"); add_child(s); Mats.dress(s); s.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(lay.shed.yaw)), Vector3(lay.shed.x, lay.shed.y + 0.02, lay.shed.z)); shed_x = s.transform
+	for o in h.find_children("House_*", "MeshInstance3D", true, false): if String(o.name).ends_with("C"): put_zone(o, "cellar")
+	var place := func(n: Node3D, k: String) -> Transform3D: n.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(lay[k].yaw)), Vector3(lay[k].x, lay[k].y, lay[k].z)); return n.transform
+	var b := _glb("barn"); add_child(b); Mats.dress(b); barn_x = place.call(b, "barn"); var s := _glb("shed"); add_child(s); Mats.dress(s); shed_x = place.call(s, "shed")
 	var o := _glb("outbuildings"); add_child(o); Mats.dress(o); things.outb = o
-	for k in [["Wagon", "wagon"], ["Cottage", "cottage"]]:
-		for c in o.find_children(k[0] + "*", "", true, false):
-			if c.get_parent() == o: things[k[1]] = c; c.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(lay[k[1]].yaw)), Vector3(lay[k[1]].x, lay[k[1]].y + (0.32 if k[1] == "wagon" else 0.2), lay[k[1]].z))
+	for k in [["Wagon", "wagon"], ["Cottage", "cottage"], ["Treehouse", "thouse"], ["Shelter", "shelter"], ["Doghouse", "doghouse"]]:
+		for c in o.find_children(k[0] + "*", "", true, false): if c.get_parent() == o: things[{"thouse": "treehouse"}.get(k[1], k[1])] = c; place.call(c, k[1])
+	wagon_x = things.wagon.transform; tree_x = things.treehouse.transform; for q in [h, b, s, o]: Mats.shadows(q)
 func hereabouts() -> Vector3: return Game.player.global_position if Game.player else Vector3.ZERO
 func barn(p: Vector3) -> Vector3: return barn_x * p
 func shed(p: Vector3) -> Vector3: return shed_x * p
-func _doors() -> void:
+func _leaves() -> void:
 	var ms := {}; var d := _glb("doors")
-	for o in d.find_children("*", "MeshInstance3D", true, false): ms[o.name] = o.mesh
+	for o in d.find_children("*", "MeshInstance3D", true, false): ms[String(o.name)] = o.mesh
 	d.free(); var gt := _glb("gate"); for o in gt.find_children("*", "MeshInstance3D", true, false): ms["gate_leaf"] = o.mesh
 	gt.free(); things.dm = ms
-	var U := UP; var G := HOUSE_Y
-	for e in [["front", "door_front", Vector3(-1.4, G, 4.04), 0, 95, Vector3(1, 1, 1)], ["rear", "door_back", Vector3(-1.4, G, -4.04), 0, -95, Vector3.ONE], ["porch", "door_in", Vector3(2.52, G, 1.24), 0, 90, Vector3(1.05, 1.02, 1)], ["living", "door_in", Vector3(-2, G, 2.79), -90, -96, Vector3.ONE], ["study", "door_in", Vector3(-2, G, -3.06), -90, -96, Vector3.ONE], ["pantry", "door_in", Vector3(0.2, G, 2.57), -90, 92, Vector3(0.935, 1, 1)], ["cellar", "door_cellar", Vector3(-1.86, G, -1.40), 0, 100, Vector3.ONE],
-		["nell", "door_in", Vector3(-2, U, 2.79), -90, -96, Vector3.ONE], ["parents", "door_in", Vector3(-2, U, -3.06), -90, -96, Vector3.ONE], ["sewing", "door_in", Vector3(0.2, U, -3.06), -90, 92, Vector3.ONE], ["bath", "door_in", Vector3(0.2, U, -0.2), -90, 92, Vector3(0.87, 1, 1)], ["closet", "door_in", Vector3(0.2, U, 2.57), -90, 88, Vector3(0.935, 1, 1)], ["balcony", "door_in", Vector3(2.94, U, 1.24), 0, 90, Vector3.ONE], ["listen", "door_cellar", Vector3(0.2, CEL, -3.06), -90, 95, Vector3(1.21, 1.0, 1.2)], ["back", "gate_leaf", Vector3(5.5, G, -1.01), -90, 95, Vector3(1.48, 1.12, 1.2)], ["spare", "door_in", Vector3(5.5, U, -3.06), -90, 95, Vector3.ONE], ["crawl", "door_plank", Vector3(4.795, CEL, 1.24), 180, -98, Vector3.ONE]]:
-		_door(self, e)
-	var s := Node3D.new(); add_child(s); s.transform = shed_x; _door(s, ["shed", "door_cellar", Vector3(-0.38, 0.08, -0.2), -90, -100, Vector3(1.21, 1, 1)])
-	var b := Node3D.new(); add_child(b); b.transform = barn_x
-	for e in [["stable", "door_barn", Vector3(-6.6, 0.02, 4.32), 0, -105, Vector3(1.0, 0.92, 1)], ["stable2", "door_barn", Vector3(-0.6, 0.02, 4.32), 0, -105, Vector3(1.0, 0.92, 1)], ["loftL", "door_barn", Vector3(-2.24, 2.75, -6.4), 0, 105, Vector3(1.86, 1.46, 1)], ["loftR", "door_barn", Vector3(2.24, 2.75, -6.4), 180, -105, Vector3(1.86, 1.46, 1)]]: _door(b, e); doors[e[0]].heavy = true
-	doors.rear.hook = _rear; doors.porch.lock = "x"; doors.porch.why = "Painted shut."; doors.front.lock = "housekey"; doors.cellar.lock = "cellarkey"; doors.stable2.lock = "x"; doors.stable2.why = "Nailed from the inside."
-	for k in ["loftL", "loftR"]: doors[k].lock = "x"; doors[k].why = "Barred from the inside."
-	doors.crawl.lock = "x"; doors.crawl.why = "Bolted, top and bottom, and the bolts are painted over."; doors.crawl.opened.connect(func(): Game.set_flag("hatch"))
 func _door(par: Node3D, e: Array) -> void:
 	var d := Door.new(); par.add_child(d); d.position = e[2]; d.setup(things.dm[e[1]], e[5], e[3], e[4]); doors[e[0]] = d; d.name = "Door_" + e[0]
 	if String(e[0]).begins_with("stable"):   # the ones under the overhang are red
@@ -244,7 +268,7 @@ func _rear() -> bool:
 	var d: Door = doors.rear; if rear_mode == "open" or d.is_open: return false
 	var p: Vector3 = d.middle(); Snd.at("locked", p, -2.0); Game.make_noise(p, 6.0, "door")
 	if rear_mode == "held": Game.toast.emit("It turns a little, and then it turns back."); once("n215"); return true
-	if Game.player.global_position.z < -4.2: Game.toast.emit("Bolted, top and bottom. From the inside."); return true
+	if Game.player.global_position.x < 3.3: Game.toast.emit("Bolted, top and bottom. From the inside."); return true
 	rear_mode = "open"; Snd.at("unlock", p, -2.0, 16.0, 0.8); Game.toast.emit("You draw the bolts."); return true
 func unbolt() -> void: doors.crawl.lock = ""   # the low door out under the porch
 # ---- props
@@ -263,10 +287,18 @@ func prop(n: String, pos: Vector3, yaw := 0.0, o := {}) -> Node3D:
 	for m in v.find_children("*", "MeshInstance3D", true, false):
 		m.visibility_range_end = clampf(big * 32.0, 14.0, 95.0); m.visibility_range_end_margin = 1.0; tiny[m] = m.visibility_range_end
 		if big < 0.55: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else: Mats.shadow(m)
+	if n.contains("mirror"): _glass(v)
+	if n == "ArmChair_01": _soil(v, Color(0.56, 0.50, 0.42))
 	if o.get("par", self) == self or not is_loose: put_zone(v, zone_of(b.global_position + Vector3(0, 0.3, 0)))
 	if o.has("act"): act_on(b, o.get("prompt", "Use"), o.act)
 	elif not is_loose and not o.has("dead"): act_on(b, o.get("prompt", "Search" if n.contains("cabinet") or n.contains("drawer") or n.contains("shelf") or n.contains("Night") or n.contains("desk") else "Touch"), _touch.bind(b, n))
 	return b
+func _soil(v: Node3D, c: Color) -> void:   # nobody has washed it
+	for m in v.find_children("*", "MeshInstance3D", true, false): for i in m.mesh.get_surface_count(): var a: Material = m.mesh.surface_get_material(i); if a is BaseMaterial3D: var b: BaseMaterial3D = a.duplicate(); b.albedo_color = c; m.set_surface_override_material(i, b)
+func _glass(v: Node3D) -> void:   # old looking glass: dark, spotted, and it doesn't show the sky
+	for m in v.find_children("*", "MeshInstance3D", true, false):
+		for i in m.mesh.get_surface_count(): var a: Material = m.mesh.surface_get_material(i); if a is BaseMaterial3D: var b: BaseMaterial3D = a.duplicate(); b.metallic = minf(b.metallic, 0.15); b.metallic_texture = null; b.roughness = 0.24; b.roughness_texture = null; b.metallic_specular = 0.55; b.albedo_color = Color(0.20, 0.20, 0.21); m.set_surface_override_material(i, b)
 func _hit(_o: Node, r: RigidBody3D) -> void:
 	var s := r.linear_velocity.length(); if s < 0.9 or r.get_meta("t", 0) > Time.get_ticks_msec(): return
 	r.set_meta("t", Time.get_ticks_msec() + 180); var l := clampf(s / 5.0, 0.15, 1.0)
@@ -288,97 +320,18 @@ func boxm(size: Vector3, pos: Vector3, mat: Material, par: Node3D = self, rot :=
 	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; m.mesh = b; m.material_override = mat; par.add_child(m); m.position = pos; m.rotation_degrees = rot; m.visibility_range_end = clampf(maxf(size.x, maxf(size.y, size.z)) * 55.0, 7.0, 70.0); return m
 func fabric(t: String, col: Color, sc := 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_texture = Mats.tex(t + "_d.jpg"); m.normal_enabled = true; m.normal_texture = Mats.tex(t + "_n.jpg"); m.albedo_color = col; m.uv1_triplanar = true; m.uv1_world_triplanar = true; m.uv1_scale = Vector3.ONE * sc; m.roughness = 0.95; return m
-func bed(p: Vector3, yaw: float, col: Color, w := 1.0) -> void:
-	var f := prop("old_bed_frame", p, yaw, {"prompt": "Look under", "act": func(): Game.player.peek_under(p)}); var q := fabric("knitted_fleece", col, 1.6); var s := fabric("rough_linen", Color("b8b2a2"), 1.0) if Mats.tex("rough_linen_d.jpg") else Mats.plain(Color("aaa595"), 1.0)
-	boxm(Vector3(0.84 * w, 0.18, 1.84), Vector3(0, 0.52, 0), s, f); boxm(Vector3(0.90 * w, 0.09, 1.35), Vector3(0, 0.62, 0.24), q, f); boxm(Vector3(0.60 * w, 0.12, 0.34), Vector3(0, 0.66, -0.70), s, f, Vector3(-9, 2, 0))
-func hide_spot(n: String, body: CollisionObject3D, eye: Vector3, look: float, out: Vector3) -> void: hides.append([n, eye]); act_on(body, "Hide", func(): Game.player.hide_in(eye, look, out))
+## Turns a long thing so that it lies along the slope instead of through it.
+func settle(b: Node3D, hx: float, hz: float, up := 0.0) -> Node3D:
+	var c := b.global_position; var X := b.global_basis.x.normalized(); var Z := b.global_basis.z.normalized(); var q := func(v: Vector3) -> Vector3: return on(v.x, v.z)
+	var ax: Vector3 = q.call(c + X * hx) - q.call(c - X * hx); var az: Vector3 = q.call(c + Z * hz) - q.call(c - Z * hz); var y := az.cross(ax).normalized(); az = ax.cross(y).normalized(); var k: Vector3 = b.scale; b.global_basis = Basis(ax.normalized(), y, az); b.scale = k
+	var m: Vector3 = (q.call(c + X * hx + Z * hz) + q.call(c - X * hx + Z * hz) + q.call(c + X * hx - Z * hz) + q.call(c - X * hx - Z * hz)) / 4.0; b.global_position = Vector3(c.x, m.y + up, c.z); return b
+func hide_spot(n: String, body: CollisionObject3D, eye: Vector3, look: float, out: Vector3, kind := "slats", prompt := "Hide") -> void: hides.append([n, eye, out, look, kind]); body.set_meta("hide", n); act_on(body, prompt, func(): Game.player.hide_in(eye, look, out, kind, n))
 func note(pos: Vector3, rot: Vector3, title: String, text: String, flag := "", size := Vector2(0.21, 0.28), par: Node3D = self) -> StaticBody3D:
 	var b := StaticBody3D.new(); par.add_child(b); b.position = pos; b.rotation_degrees = rot; b.collision_layer = 2; var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = size; m.mesh = q; var mt := Mats.plain(Color("b9ae90"), 0.95); mt.albedo_texture = Mats.tex("beige_wall_001_d.jpg"); mt.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = mt; b.add_child(m)
 	var l := Label3D.new(); l.text = title; l.font = load("res://assets/fonts/hand.ttf") if ResourceLoader.exists("res://assets/fonts/hand.ttf") else null; l.font_size = 40; l.pixel_size = size.x / 420.0; l.modulate = Color("1c1a18"); l.outline_size = 0; l.position = Vector3(0, size.y * 0.32, 0.002); l.double_sided = false; l.width = 380; l.autowrap_mode = TextServer.AUTOWRAP_WORD; l.shaded = true; b.add_child(l)
 	for i in 7: boxm(Vector3(size.x * randf_range(0.5, 0.78), 0.0025, 0.0005), Vector3(-size.x * 0.06, size.y * (0.16 - i * 0.075), 0.001), Mats.plain(Color("3a3632")), b)
 	var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = Vector3(size.x, size.y, 0.03); c.shape = s; b.add_child(c); b.set_meta("prompt", "Read"); b.set_meta("act", func(): Snd.ui("paper", -6.0); if Game.hud: Game.hud.read(title, text); if flag != "": Game.set_flag(flag)); return b
-func _furnish() -> void:
-	var G := HOUSE_Y; var U := UP; var C := CEL
-	# front room
-	var sofa := prop("Sofa_01", Vector3(-3.55, G, 3.35), 180); prop("ArmChair_01", Vector3(-4.35, G, 0.98), 48); things.rocker = prop("Rockingchair_01", Vector3(-2.75, G, 1.75), -118, {"move": 1, "prompt": "Touch", "act": func(): rock(2.0)}); prop("side_table_01", Vector3(-2.42, G, 0.36), 0, {"fix": 1})
-	things.tv = prop("Television_01", Vector3(-2.42, G + 0.55, 0.36), 0, {"prompt": "Television", "act": func(): toggle_tv()}); prop("mantel_clock_01", Vector3(-3.85, G + 1.25, 0.34), 0); prop("standing_picture_frame_01", Vector3(-4.35, G + 1.25, 0.34), 80); prop("wooden_bookshelf_worn", Vector3(-4.88, G, 3.32), 90); prop("vintage_oil_lamp", Vector3(-5.12, G + 0.79, 1.62), 0, {"fix": 1, "s": 0.6}); prop("book_encyclopedia_set_01", Vector3(-3.3, G + 1.25, 0.34), 4, {"s": 0.8})
-	rug(Vector3(-3.55, G + 0.006, 1.7), Vector2(2.75, 1.85), "oriental_rug"); _parlor(G, sofa)
-	# Walter's room
-	bed(Vector3(-4.7, G, -1.2), 0, Color("6d5a4a")); prop("metal_office_desk", Vector3(-3.75, G, -3.36), 0); prop("desk_lamp_arm_01", Vector3(-4.45, G + 0.79, -3.5), 30, {"fix": 1, "s": 0.7}); prop("binder_notebook", Vector3(-3.7, G + 0.79, -3.3), 12); prop("retro_multimeter", Vector3(-3.15, G + 0.79, -3.4), -20); prop("painted_wooden_chair_01", Vector3(-3.7, G, -2.6), 170, {"move": 1}); prop("drawer_cabinet", Vector3(-4.93, G, -3.0), 90, {"s": 0.6}); rug(Vector3(-3.4, G + 0.006, -1.2), Vector2(1.2, 1.9))
-	things.clock = prop("vintage_grandfather_clock_01", Vector3(-2.32, G, -1.15), -90, {"prompt": "Open the clock", "act": func(): clock_open()}); things.clock_tick = Snd.loop_at("clock", things.clock, 2.0, 9.0)
-	note(Vector3(-2.069, G + 1.5, -0.62), Vector3(0, -90, 1.5), "Doctor", "Hearing test, October.\n\nBoth ears far above normal for his age. I have never seen a chart like it.\n\nHe says he does not sleep because he can hear the refrigerator.\n\nHe asked me if I could do something to make it worse.", "")
-	# hall
-	prop("side_table_01", Vector3(-0.1, G, 1.55), -90, {"fix": 1, "dead": 1}); things.torch = prop("flashlight", Vector3(-0.1, G + 0.55, 1.42), 70, {"prompt": "Take the flashlight", "act": func(): Game.set_flag("got_light")}); steel(things.torch); things.answer = prop("cassette_player", Vector3(-0.1, G + 0.60, 1.74), -90, {"prompt": "Play messages", "act": func(): Game.set_flag("messages"), "pitch": -90.0}); things.answer_led = led(Vector3(-0.2, G + 0.62, 1.70)); prop("rubber_boots", Vector3(-0.25, G, 3.6), 200, {"dead": 1}); prop("ornate_mirror_01", Vector3(-1.94, G + 1.2, -3.55), 90, {"fix": 1, "prompt": "Look", "act": func(): mirror()})
-	_photo(Vector3(0.132, G + 1.52, 0.35))
-	# kitchen
-	prop("electric_stove", Vector3(2.65, G, -3.55), 0, {"prompt": "Stove", "act": func(): Snd.at("switch", Vector3(2.65, 1.3, -3.4), -2.0); Game.toast.emit("Clicks. Nothing lights.")}); things.sink = prop("sink", Vector3(1.6, G + 0.67, -3.56), 0, {"prompt": "Tap", "act": func(): tap()}); things.fridge = prop("fridge", Vector3(4.78, G, 0.55), -90, {"prompt": "Refrigerator", "act": func(): once("f02")})
-	prop("dining_table", Vector3(2.55, G, -0.75), 0, {"dead": 1, "s": 0.86}); for q in [[1.7, -1.75, 5], [3.3, -1.72, -8], [1.75, 0.3, 176], [3.45, 0.42, 205]]: prop("painted_wooden_chair_01", Vector3(q[0], G, q[1]), q[2], {"move": 1})
-	prop("painted_wooden_cabinet_02", Vector3(0.64, G, 0.55), 90, {"s": 0.92}); things.fusebox = prop("power_box_01", Vector3(5.02, G + 1.2, -1.32), -90, {"prompt": "Fuse box", "act": func(): Game.set_flag("fusebox") if not Game.has("fuse") else Game.set_flag("fuse_in"), "s": 0.8}); prop("wall_clock", Vector3(0.29, G + 1.85, -1.3), 90, {"prompt": "Clock", "act": func(): Game.toast.emit("Stopped. 3:51."), "fix": 1})
-	prop("pot_enamel_01", Vector3(2.72, G + 0.87, -3.6), 40); prop("brass_pan_01", Vector3(1.0, G + 0.93, -3.5), 100); prop("wicker_basket_01", Vector3(3.6, G + 0.93, -3.55), 10); things.player1 = prop("portable_cassette_player", Vector3(2.3, G + 0.757, -0.6), 15, {"prompt": "Tape player", "act": func(): Game.set_flag("play_tape1"), "s": 1.3}); prop("brass_pot", Vector3.ZERO) if false else null; prop("watering_can_metal_01", Vector3(4.6, G + 0.93, -3.5), 60); prop("jars", Vector3(4.95, G + 0.92, -2.3), 0)
-	# pantry, somewhere to hide
-	hide_spot("pantry", box_body(Vector3(1.0, G + 1.0, 3.55), Vector3(1.3, 2.0, 0.3)), Vector3(0.95, G + 1.42, 3.3), 90.0, Vector3(-0.5, G, 3.0)); shelf(Vector3(1.0, G, 3.74), 0, 0.09, true); prop("wooden_crate_01", Vector3(1.4, G, 1.7), 90); prop("metal_jerrycan", Vector3(0.55, G, 1.6), 20, {"loose": true}); prop("wooden_broom", Vector3.ZERO) if false else null
-	# Nell's room
-	bed(Vector3(-4.7, U, 1.3), 0, Color("4f6170")); things.alarm = prop("alarm_clock_01", Vector3(-4.95, U + 0.7, 2.75), 90, {"prompt": "Take the alarm clock", "act": func(): take_clock()}); prop("ClassicNightstand_01", Vector3(-4.92, U, 2.75), 90); var w1 := prop("vintage_cabinet_01", Vector3(-2.42, U, 1.35), -90, {"s": 0.88}); hide_spot("wardrobe", w1, Vector3(-2.35, U + 1.45, 1.35), 90.0, Vector3(-3.4, U, 1.35)); prop("vintage_suitcase", Vector3(-3.5, U, 3.6), 5); rug(Vector3(-3.6, U + 0.006, 2.0), Vector2(1.6, 1.6)); prop("wooden_stool_01", Vector3(-3.0, U, 3.5), 0, {"move": 1})
-	# their room
-	bed(Vector3(-4.55, U, -1.2), 0, Color("7a4a48"), 1.05); prop("ClassicNightstand_01", Vector3(-3.72, U, -0.35), 180); var w2 := prop("vintage_cabinet_01", Vector3(-3.2, U, -3.52), 0, {"s": 0.88}); hide_spot("their wardrobe", w2, Vector3(-3.2, U + 1.45, -3.5), 0.0, Vector3(-3.2, U, -2.5)); prop("standing_picture_frame_01", Vector3(-3.72, U + 0.7, -0.4), 200)
-	# the sewing room
-	things.sew = prop("dining_table", Vector3(3.9, U, -3.2), 0, {"s": 0.62, "prompt": "Her sewing", "act": func(): once("f03")}); prop("painted_wooden_chair_02", Vector3(4.6, U, 0.55), 135, {"move": 1}); prop("wheelchair_01", Vector3(1.0, U, -1.75), 40); prop("wooden_bookshelf_worn", Vector3(4.93, U, -0.6), -90, {"s": 0.9}); prop("fancy_picture_frame_02", Vector3(1.6, U + 1.2, -1.09), 180, {"prompt": "Straighten", "act": func(): Snd.at("scrape_0", Vector3(1.6, U + 1.5, -1.1), -12.0)})
-	prop("bathtub", Vector3(1.95, U, 0.45), 90, {"prompt": "Bath", "act": func(): Game.toast.emit("Dry. Lined with blankets, like somebody slept in it."); Snd.at("cloth", Vector3(1.9, U + 0.4, 0.4))}); prop("ornate_mirror_01", Vector3(0.9, U + 1.2, 1.0), 180, {"prompt": "Look", "act": func(): mirror()}); prop("wooden_bucket_01", Vector3(0.6, U, 0.95), 0)
-	hide_spot("upstairs closet", box_body(Vector3(1.0, U + 1.0, 3.6), Vector3(1.3, 2.0, 0.4)), Vector3(0.95, U + 1.42, 3.35), 90.0, Vector3(-0.5, U, 3.0)); prop("painted_wooden_chair_01", Vector3(-0.35, U, -3.5), 0, {"move": 1})
-	# cellar
-	shelf(Vector3(-4.1, C, -3.55), 0, 0.09, true); shelf(Vector3(-2.9, C, -3.55), 0, 0.09, true); shelf(Vector3(-4.85, C, -1.2), 90, 0.09, true); prop("washer", Vector3(-4.7, C, 3.25), 0, {"prompt": "Open the lid", "act": func(): Snd.at("drop_metal_1", Vector3(-4.7, C + 1, 3.2), -6.0); Game.toast.emit("One bedsheet, still pegged at the corners.")}); prop("Barrel_01", Vector3(-3.3, C, 3.2), 10); prop("wooden_barrels_01", Vector3.ZERO) if false else null; prop("old_tyre", Vector3(-0.35, C, 3.4), 0, {"loose": false, "pitch": -72.0}); prop("wooden_crate_01", Vector3(-3.6, C, 0.3), 95, {"loose": false}); prop("street_rat", Vector3(-3.6, C, 1.4), 40, {"act": func(): Snd.at("turkey_putt", Vector3(-3.6, C, 1.4), -10.0, 8.0, 2.2)})
-	var rt := prop("root_cluster_01", Vector3(-4.6, C - 0.2, 0.9), 200, {"s": 0.55, "prompt": "Roots", "act": func(): Game.toast.emit("Cottonwood roots, through three feet of stone. They're warm.")}); things.roots = rt
-	var dk := prop("metal_office_desk", Vector3(3.4, C, -3.3), 0, {"dead": 1}); hide_spot("under the desk", dk, Vector3(3.4, C + 0.55, -3.35), 0.0, Vector3(3.4, C, -2.2)); things.receiver = prop("receiver", Vector3(3.75, C + 0.79, -3.5), 0, {"prompt": "Receiver", "act": func(): Game.set_flag("receiver")}); things.nagra = prop("nagra", Vector3(3.02, C + 0.79, -3.35), 8, {"prompt": "Tape recorder", "act": func(): Game.set_flag("play_tape2")}); prop("binder_notebook", Vector3(3.35, C + 0.79, -3.05), -6)
-	prop("metal_office_desk", Vector3(4.65, C, -0.35), -90, {"dead": 1, "s": 0.8}); things.phone = prop("phone", Vector3(4.6, C + 0.632, -0.2), -90, {"prompt": "Answer", "act": func(): Game.set_flag("phone_up"), "s": 0.95}); prop("vintage_radio_transceiver", Vector3(4.7, C + 0.632, -0.75), -90, {"fix": 1}); things.nagra2 = prop("portable_cassette_player", Vector3(4.45, C + 0.632, 0.15), -80, {"prompt": "A tape marked November 8", "act": func(): Game.set_flag("play_tape3"), "s": 1.3})
-	prop("painted_wooden_chair_02", Vector3(3.2, C, -2.35), 185, {"move": 1}); shelf(Vector3(0.64, C, -0.15), 90, 0.09, true); shelf(Vector3(0.64, C, -1.3), 90, 0.09, true); prop("portable_generator", Vector3(7.2, YP, 2.3), 24); prop("wooden_stool_01", Vector3(2.2, C, 0.3), 0, {"move": 1}); prop("metal_jerrycan", Vector3(6.5, YP, 1.9), 40, {"loose": true}); prop("rusted_spade_01", Vector3(8.2, YP, 1.55), 0, {"pitch": -9.0}); prop("old_tyre", Vector3(5.6, YP, 1.75), 0, {"loose": false}); prop("wooden_crate_01", Vector3(2.9, YP, 1.9), 12, {"loose": false})
-	for i in 3: hang(Vector3(0.95 + i * 1.12, C + 2.2, 0.93 + 0.03 * sin(i * 2.0)))
-	note(Vector3(1.55, C + 1.35, -3.835), Vector3(0, 0, -1), "Tally", "1.  Ruth\n2.  Hunter, orange vest\n3.  Man from the gas company\n4.  Lady who reads the meter\n5.  Hunter's brother, came looking\n6.  Boy with the headphones\n7.  Surveyor\n8.  Surveyor's wife\n9.  Preacher\n10. Man who sold the photographs\n11. Deputy\n\n12. Me.", "tally", Vector2(0.44, 0.58))
-	note(Vector3(2.25, C + 1.45, -3.835), Vector3(0, 0, 2), "Aiming", "BOTH dishes at the tree.\n\nNot the sky. It isn't in the sky any more.\n\nThe crank is on the end wall of the barn loft. Take it by moonlight. NO LAMP.\n\nTurn them when the wind is up.", "aim", Vector2(0.3, 0.4))
-	note(Vector3(5.128, C + 1.4, -1.6), Vector3(0, -90, 0), "Noise floor", "Quietest rooms I have measured:\n\nThe station, chamber 2:  -9 dB\nThis cellar, 3 a.m.:  -12 dB\nUnder the tree:  the needle goes to the pin and stays there.\n\nThat's not quiet. Quiet has a bottom.\n\nThat's something holding its breath.", "")
-	# the back room: her rug, his cabinet, the cat
-	rug(Vector3(7.05, G + 0.008, -0.9), Vector2(2.9, 1.95), "medallion_rug"); prop("black_cabinet", Vector3(7.95, G, -3.62), 0, {"prompt": "Metal cabinet", "act": func(): Snd.at("drop_metal_1", Vector3(7.95, G + 1, -3.5), -9.0); Game.make_noise(Vector3(7.95, G + 1, -3.5), 6.0, "drawer"); Game.toast.emit("Locked. Somebody has taped cloth over every vent.")}); things.toy = prop("cat_toy", Vector3(6.75, G + 0.01, -0.55), 24); prop("ArmChair_01", Vector3(8.0, G, 0.42), -128); prop("side_table_01", Vector3(8.28, G, -0.95), -90, {"fix": 1}); prop("desk_lamp_arm_01", Vector3(8.28, G + 0.55, -0.95), -60, {"fix": 1, "s": 0.6}); prop("wicker_basket_01", Vector3(6.0, G, -3.5), 20); prop("wooden_bookshelf_worn", Vector3(6.75, G, -3.68), 0, {"s": 0.9}); prop("painted_wooden_cabinet_02", Vector3(5.95, G, 0.86), 180, {"s": 0.8})
-	note(Vector3(6.35, G + 1.42, -3.868), Vector3(0, 0, -1.5), "The cat", "Feed her at six. She will tell you.\n\nShe always knows first. If she stops what she is doing and looks at a wall, look at which wall.\n\nIf she leaves the room, leave the room.\n\nShe will bring back anything you throw. Don't throw it where you can't see.", "cat_note")
-	cat = load("res://scripts/cat.gd").new(); add_child(cat); cat.setup(Vector3(6.55, G + 0.01, -0.95), 38.0, "crouch"); put_zone(cat, "ground"); cat2 = load("res://scripts/cat.gd").new(); add_child(cat2)
-	cat2.setup(things.cottage.transform * Vector3(6.84, 1.035, 1.93), lay.cottage.yaw, "sit")
-	# the spare room upstairs
-	prop("vintage_suitcase", Vector3(8.0, U, 0.6), 80); prop("wooden_crate_01", Vector3(6.2, U, -3.4), 8, {"loose": false}); prop("vintage_cabinet_01", Vector3(8.18, U, -2.3), -90, {"s": 0.88}); prop("painted_wooden_chair_02", Vector3(7.0, U, 0.1), 176, {"move": 1}); prop("standing_picture_frame_01", Vector3(6.2, U + 0.45, -3.4), 20)
-	note(Vector3(7.4, U + 1.4, 1.063), Vector3(0, 180, 1), "Window seat", "From this chair, at night, in order:\n\nthe dishes\nthe gap in the hedge\nthe field\n\nCount what is standing in the gap.\n\nIt should be nothing.", "")
-	prop("twig_wreath", Vector3(8.545, G + 1.55, 2.9), -90, {"fix": 1, "prompt": "Wreath", "act": func(): Snd.at("cloth", Vector3(8.5, G + 1.8, 2.9), -8.0); Game.toast.emit("Black twigs, wired tight. There is hair in it.")})
-	# shed
-	var S := Node3D.new(); add_child(S); S.transform = shed_x; var Y := 0.08
-	prop("tool_cart", Vector3(2.6, Y, -1.5), 0, {"par": S, "s": 0.85}); prop("metal_toolbox", Vector3(1.9, Y, 1.75), 180, {"par": S, "fix": 1, "prompt": "Search the toolbox", "act": func(): Game.set_flag("toolbox")}); prop("wooden_crate_01", Vector3(3.0, Y, 1.5), 90, {"par": S, "loose": false}); prop("old_drill_press", Vector3(0.4, Y, -1.7), 0, {"par": S}); prop("rusted_spade_01", Vector3(3.35, Y, 0.2), -90, {"par": S, "pitch": -8.0}); prop("metal_jerrycan", Vector3(0.3, Y, 1.7), 10, {"par": S}); prop("bolt_cutters_01", Vector3(1.0, Y, 2.05), 0, {"par": S, "pitch": -10.0})
-	prop("mower", Vector3(-2.62, Y, 0.45), -84, {"par": S, "prompt": "Mower", "act": func(): Snd.at("drop_metal_0", S.global_position, -10.0, 14.0, 0.8); Game.toast.emit("Out of gas. The key is in it.")}); prop("bicycle", Vector3(-1.9, Y, -1.72), 90, {"par": S, "roll": 0.0, "prompt": "Bicycle", "act": func(): Snd.at("chain", S.global_position, -10.0, 14.0, 1.3); Game.toast.emit("Your old route was forty minutes. He used to time you.")}); prop("bin_bags", Vector3(-2.95, Y, 1.86), 170, {"par": S, "prompt": "Bags", "act": func(): Snd.at("cloth", S.global_position, -4.0); Game.toast.emit("Foam, egg boxes, carpet. Everything soft he could find.")}); prop("wooden_crate_01", Vector3(-3.1, Y, -1.0), 15, {"par": S, "loose": false}); prop("old_tyre", Vector3(-0.75, Y, -0.9), 0, {"par": S, "loose": false}); prop("watering_can_metal_01", Vector3(-3.0, Y, 1.5), 30, {"par": S}); things.gnome = prop("garden_gnome", Vector3(-3.15, Y, -1.6), 40, {"par": S, "s": 0.7, "prompt": "Gnome", "act": func(): gnome()})
-	# barn
-	var B := Node3D.new(); add_child(B); B.transform = barn_x; var F := 2.75; things.B = B
-	for q in [[-9.9, 2.9, 0], [-9.9, 1.4, 4], [-8.4, 2.9, -3], [-8.5, 4.8, 2], [-10.0, 4.8, 90], [-9.9, -1.6, 0], [4.5, -4.9, 0], [6.1, -4.9, 3], [7.7, -4.9, -2], [9.3, -4.9, 0], [5.5, 5.2, 2, 0.8], [7.1, 5.15, 0, 0.8], [8.8, 5.2, -4, 0.8], [3.2, 5.1, 88]]:
-		for l in (3 if absi(int(q[0] * 7)) % 2 == 0 else 2): prop("hay_square", Vector3(q[0] + 0.05 * l, F + l * 0.49 + (q[3] if q.size() > 3 else 0.0), q[1]), 90.0 + q[2] + l * 2.0, {"par": B, "dead": 1} if l > 0 else {"par": B})
-	prop("wooden_ladder", Vector3(-3.4, F, 5.2), 0, {"par": B, "s": 1.5}); prop("wooden_barrels_01", Vector3.ZERO) if false else null; prop("Barrel_01", Vector3(9.8, F, 2.0), 0, {"par": B}); prop("wooden_crate_01", Vector3(8.6, F, 1.9), 40, {"par": B, "loose": false}); prop("wooden_bucket_01", Vector3(2.0, F, 1.0), 0, {"par": B, "pitch": 0.0}); prop("pot_enamel_01", Vector3(4.6, F, -1.1), 0, {"par": B}); prop("wooden_bucket_01", Vector3(6.4, F, 0.9), 0, {"par": B}); prop("Lantern_01", Vector3(-5.6, F, -4.6), 0, {"par": B})
-	things.crank = _crank(); B.add_child(things.crank); things.crank.position = Vector3(10.62, F + 1.42, 0); act_on(things.crank, "Take the crank", func(): Game.set_flag("crank"))
-	for x in [-9.0, -6.2, -3.4]: prop("hay_square", Vector3(x, 0.06, -4.2), 8 * x, {"par": B, "dead": 1})
-	prop("wooden_bucket_01", Vector3(-7.6, 0.05, 2.6), 0, {"par": B}); prop("rusted_spade_01", Vector3(-9.9, 0.05, 3.9), 0, {"par": B, "pitch": -8.0}); prop("street_rat", Vector3(-4.0, 0.05, 2.0), 0, {"par": B, "act": func(): pass}); things.barn_tape = prop("portable_cassette_player", Vector3(-4.9, 0.95, -5.6), 180, {"par": B, "prompt": "Tape player", "act": func(): Game.set_flag("play_t41"), "s": 1.3})
-	# moonlight through the boards
-	things.shafts = []; var sm := ShaderMaterial.new(); sm.shader = Shader.new(); sm.shader.code = "shader_type spatial; render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled; uniform vec3 col : source_color = vec3(0.3,0.38,0.5); uniform float amt = 0.2; void fragment(){ float e=smoothstep(0.0,0.5,UV.x)*smoothstep(1.0,0.5,UV.x); ALBEDO=col*amt*e*(1.0-UV.y)*(1.0-UV.y)*smoothstep(0.0,0.08,UV.y); }"; things.shaft_m = sm
-	for q in [[-7.5, 0.5], [-4.2, 0.35], [-0.6, 0.6], [2.2, 0.3], [5.0, 0.55], [8.6, 0.4], [9.9, 0.25]]:
-		for k in 2: var ql := MeshInstance3D.new(); var qm := PlaneMesh.new(); qm.size = Vector2(q[1], 8.0); qm.orientation = PlaneMesh.FACE_Z; ql.mesh = qm; ql.material_override = sm; B.add_child(ql); ql.position = Vector3(q[0], F + 2.4, 3.3); ql.rotation_degrees = Vector3(-52, 0, 0) if k == 0 else Vector3(-52, 90, 0); ql.rotation_degrees = Vector3(-52, 0, 0); ql.rotate_object_local(Vector3.UP, k * PI / 2); put_zone(ql, "loft")
-	for x in [-7.0, -0.5, 6.5]: var o := OmniLight3D.new(); o.light_color = Color(0.55, 0.68, 0.95); o.light_energy = 1.5; o.omni_range = 11.0; o.omni_attenuation = 0.8; o.light_specular = 0.2; B.add_child(o); o.position = Vector3(x, F + 2.6, 2.2); put_zone(o, "loft")
-	var bar := boxm(Vector3(3.6, 0.14, 0.09), Vector3(0, F + 1.2, -6.28), Mats.surface("beam"), B); things.bar = bar; var bb := StaticBody3D.new(); bar.add_child(bb); var bc := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = Vector3(3.6, 0.5, 0.2); bc.shape = bs; bb.add_child(bc); bb.collision_layer = 2; act_on(bb, "Lift the bar", func(): lift_bar())
 ## The front room the way it is: sage walls, pine floor, a turned lamp, orange pillows, a long dark console.
-func _parlor(G: float, sofa: Node3D) -> void:
-	var fl := prop("floor_lamp", Vector3(-2.36, G, 2.36), 0, {"prompt": "Lamp", "act": func(): flip("living")}); for m in fl.find_children("*", "MeshInstance3D", true, false):
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for i in m.mesh.get_surface_count(): if m.mesh.surface_get_material(i) and m.mesh.surface_get_material(i).resource_name == "lamp_shade": var sm := StandardMaterial3D.new(); sm.albedo_color = Color("d6be8e"); sm.roughness = 0.9; sm.cull_mode = BaseMaterial3D.CULL_DISABLED; m.set_surface_override_material(i, sm); things.shade = sm
-	for q in [[-2.98, 3.56, 18.0, -14.0], [-3.22, 3.62, -6.0, -8.0], [-4.12, 3.6, 190.0, 10.0]]: prop("pillow", Vector3(q[0], G + 0.40, q[1]), 180.0 + q[2], {"s": 0.82, "roll": q[3], "pitch": 12.0, "loose": false, "dead": 1})
-	for m in sofa.find_children("*", "MeshInstance3D", true, false):   # hers was burgundy
-		for i in m.mesh.get_surface_count(): var om: Material = m.mesh.surface_get_material(i); if om is StandardMaterial3D: var nm: StandardMaterial3D = om.duplicate(); nm.albedo_color = Color(1.0, 0.36, 0.36); m.set_surface_override_material(i, nm)
-	var dk := Mats.plain(Color("17120f"), 0.55); var top := Mats.surface("red_marble"); var K := Node3D.new(); add_child(K); K.position = Vector3(-5.13, G, 2.15); put_zone(K, "ground")
-	boxm(Vector3(0.42, 0.035, 1.55), Vector3(0, 0.77, 0), top, K); boxm(Vector3(0.39, 0.16, 1.48), Vector3(0, 0.67, 0), dk, K); for y in [0.14, 0.40]: boxm(Vector3(0.38, 0.03, 1.46), Vector3(0, y, 0), dk, K)
-	for x in [-0.175, 0.175]: for z in [-0.72, 0.72]: boxm(Vector3(0.045, 0.76, 0.045), Vector3(x, 0.38, z), dk, K)
-	for z in [-0.36, 0.36]: boxm(Vector3(0.012, 0.11, 0.62), Vector3(0.198, 0.67, z), Mats.plain(Color("211a16"), 0.5), K); boxm(Vector3(0.02, 0.02, 0.05), Vector3(0.21, 0.67, z), Mats.surface("brass"), K)
-	var kb := box_body(K.position + Vector3(0, 0.4, 0), Vector3(0.42, 0.8, 1.55)); kb.collision_layer = 3; act_on(kb, "Search", _touch.bind(kb, "drawer")); prop("standing_picture_frame_01", K.position + Vector3(0, 0.79, 0.52), 74); prop("standing_picture_frame_01", K.position + Vector3(0.02, 0.79, 0.24), 96, {"s": 0.8})
-	for q in [[-0.05, 0.11, 0.07], [0.03, 0.15, 0.055], [-0.02, 0.09, 0.06]]: var c := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = q[2] * 0.5; cm.bottom_radius = q[2] * 0.52; cm.height = q[1]; c.mesh = cm; c.material_override = Mats.plain(Color("d9d0b6"), 0.6); K.add_child(c); c.position = Vector3(q[0], 0.79 + q[1] / 2, -0.12 - q[2] * 3.0 + q[0]); c.visibility_range_end = 20.0
-	for q in [[0.0, -0.42, 0.13], [0.02, -0.08, 0.10], [-0.02, 0.32, 0.14]]: var c := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = q[2]; sp.height = q[2] * 1.5; c.mesh = sp; c.material_override = Mats.plain(Color("121a19"), 0.16); K.add_child(c); c.position = Vector3(q[0], 0.415 + q[2] * 0.7, q[1]); c.visibility_range_end = 20.0
-	var card := boxm(Vector3(0.40, 0.52, 0.012), Vector3(-2.62, G + 1.16, 3.862), Mats.plain(Color("d8d6cc"), 0.8), self, Vector3(4, 180, -1.5)); put_zone(card, "ground"); for q in [["CAUTION", 0.10, 46], ["SPEAK QUIETLY", -0.05, 34], ["OR NOT AT ALL", -0.13, 34]]: var l := Label3D.new(); l.text = q[0]; l.font = load("res://assets/fonts/ui.ttf") if ResourceLoader.exists("res://assets/fonts/ui.ttf") else null; l.font_size = q[2]; l.pixel_size = 0.001; l.modulate = Color("23211e"); l.outline_size = 0; l.shaded = true; card.add_child(l); l.position = Vector3(0, q[1], 0.0075)
-	var w := StandardMaterial3D.new(); w.albedo_texture = Mats.tex("serape_d.jpg"); w.roughness = 1.0; w.cull_mode = BaseMaterial3D.CULL_DISABLED; w.normal_enabled = true; w.normal_texture = Mats.tex("knitted_fleece_n.jpg"); var bl := prop("serape", Vector3(8.0, G, 0.42), -128, {"dead": 1}); for m in bl.find_children("*", "MeshInstance3D", true, false): m.material_override = w
 func steel(n: Node) -> void:
 	for m in n.find_children("*", "MeshInstance3D", true, false):
 		for i in m.mesh.get_surface_count():
@@ -387,13 +340,14 @@ func steel(n: Node) -> void:
 func box_body(p: Vector3, s: Vector3) -> StaticBody3D:
 	var b := StaticBody3D.new(); add_child(b); b.position = p; b.collision_layer = 2; var c := CollisionShape3D.new(); var q := BoxShape3D.new(); q.size = s; c.shape = q; b.add_child(c); return b
 func shelf(p: Vector3, yaw: float, s: float, jars := false) -> void:
-	var b := prop("steel_frame_shelves_01", p, yaw, {"s": s, "prompt": "Search"}); if not jars: return
-	for r in 3:
-		for i in 3: if randf() < 0.72: prop(["jars", "jars", "pot_enamel_01", "wicker_basket_01", "book_encyclopedia_set_01"][(r * 3 + i + int(absf(p.x) * 3.0)) % 5], b.to_global(Vector3(-0.3 + i * 0.3, [0.17, 0.62, 1.07][r], 0.02)), yaw + randf_range(-25, 25), {"s": 0.8})
+	var b := prop("steel_frame_shelves_01", p, yaw, {"s": s, "prompt": "Search"}); b.set_meta("noclip", true); if not jars: return
+	for r in 4:   # each thing stands on its board, with room either side
+		for i in 3: if randf() < 0.72 and (r < 3 or randf() < 0.4): prop(["jars", "jars", "pot_enamel_01", "wicker_basket_01", "book_encyclopedia_set_01"][(r * 3 + i + int(absf(p.x) * 3.0)) % 5], b.to_global(Vector3(-0.29 + i * 0.29, SHELF_Y[r] * s + 0.001, 0.0)), yaw + randf_range(-5, 5), {"s": 0.64 if r < 3 else 0.6})
+const SHELF_Y := [1.34, 6.397, 11.46, 16.522]
 func hang(p: Vector3) -> void:   # blankets he hung to deaden the room
 	var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(1.08, 1.75); q.orientation = PlaneMesh.FACE_Z; m.mesh = q; var f := fabric("hessian_230", Color("8a7c64"), 1.4); f.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = f; add_child(m); m.position = p - Vector3(0, 0.875, 0); m.rotation_degrees.y = randf_range(-5, 5)
 func rug(p: Vector3, s: Vector2, tx := "") -> void:
-	var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = s; m.mesh = q; var f := StandardMaterial3D.new(); f.albedo_texture = Mats.tex("dirty_carpet_d.jpg"); f.albedo_color = Color("7c5a50"); f.normal_enabled = true; f.normal_texture = Mats.tex("dirty_carpet_n.jpg"); f.roughness = 1.0; if tx != "": f.albedo_texture = Mats.tex(tx + "_d.jpg"); f.normal_texture = Mats.tex(tx + "_n.jpg"); f.albedo_color = Color("b3a995") if tx != "oriental_rug" else Color(1.7, 1.6, 1.45)
+	var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = s; m.mesh = q; var f := StandardMaterial3D.new(); f.albedo_texture = Mats.tex("dirty_carpet_d.jpg"); f.albedo_color = Color("7c5a50"); f.normal_enabled = true; f.normal_texture = Mats.tex("dirty_carpet_n.jpg"); f.roughness = 1.0; if tx != "": f.albedo_texture = Mats.tex(tx + "_d.jpg"); f.normal_texture = Mats.tex(tx + "_n.jpg"); f.albedo_color = Color(1.05, 1.0, 0.94) if tx.begins_with("porch") else (Color("b3a995") if tx != "oriental_rug" else Color(1.7, 1.6, 1.45))
 	m.material_override = f; add_child(m); m.position = p; m.rotation_degrees.y = randf_range(-3, 3)
 func led(p: Vector3) -> MeshInstance3D:
 	var m := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 0.006; s.height = 0.012; m.mesh = s; m.material_override = Mats.glow(Color(1, 0.05, 0.02), 6.0); add_child(m); m.position = p; var t := m.create_tween().set_loops(); t.tween_callback(func(): m.visible = not m.visible).set_delay(0.55); return m
@@ -415,8 +369,9 @@ func look_photo() -> void:
 	Snd.ui("scrape_2", -18.0); if Game.hud: Game.hud.show_photo(ptex[photo_stage] if photo_stage < ptex.size() else null)
 	Game.set_flag("photo_%d" % photo_stage)
 # ---- things that work
+func dread_ok() -> bool: return not (Game.cine or Snd.still or Snd.talking > 0.0 or Snd.hush > 0.12)
 func once(line: String) -> void:
-	if Game.flag("said_" + line): return
+	if Game.flag("said_" + line) or not Game.lines.has(line): return
 	Game.flags["said_" + line] = true; Snd.say(line)
 func rock(t: float) -> void:
 	var r: Node3D = things.rocker; Snd.at("creak_1", r.global_position, -6.0, 14.0, 0.8); Game.make_noise(r.global_position, 4.0, "chair"); var tw := create_tween()
@@ -451,15 +406,31 @@ func lift_bar() -> void:
 	Snd.at("drop_wood_0", things.bar.global_position, 2.0, 30.0, 0.7); Game.make_noise(things.bar.global_position, 11.0, "bar"); things.bar.queue_free()
 	for k in ["loftL", "loftR"]: doors[k].lock = ""; doors[k].toggle()
 	Game.set_flag("bar")
+## Two swings on chains. They move the way a real one does, whoever is pushing.
+func push_swing(i: int, v: float) -> void:
+	var q: Dictionary = things.swings[i]; q.v += v * (1.0 if q.v >= 0.0 else -1.0); Snd.at("chain", q.n.global_position, -10.0, 20.0, randf_range(0.8, 1.0)); Game.make_noise(q.n.global_position, 5.0, "swing")
+func _swing(dt: float) -> void:
+	for q in things.swings:
+		if absf(q.v) < 0.004 and absf(q.a) < 0.004: continue
+		var was: float = q.v; q.v += (-5.3 * sin(q.a) - 0.16 * q.v) * dt; q.a = clampf(q.a + q.v * dt, -1.1, 1.1); q.n.basis = q.b * Basis(Vector3.RIGHT, q.a)
+		if was * q.v < 0.0 and absf(q.a) > 0.10 and Game.player and q.n.global_position.distance_to(Game.player.global_position) < 26.0: Snd.at("creak_%d" % (randi() % 6), q.n.global_position, -15.0 + 9.0 * absf(q.a), 24.0, 1.5)
+func _cats() -> void:
+	cat = load("res://scripts/cat.gd").new(); add_child(cat); cat.setup(Vector3(2.9, HOUSE_Y + 0.012, 0.6), 205.0, "crouch"); put_zone(cat, "ground")
+	cat2 = load("res://scripts/cat.gd").new(); add_child(cat2); cat2.grey = true; cat2.setup(things.cottage.transform * Vector3(6.84, 1.035, 1.93), lay.cottage.yaw, "sit")
+	grey = load("res://scripts/porchcat.gd").new(); add_child(grey); grey.setup(Vector3(4.50, HOUSE_Y + 0.012, 4.45), -75.0, "crouch"); grey.smear = rooms.smear
 func pull(n) -> void: if is_instance_valid(n): n.queue_free()
 # ---- lamps
 func _lamps() -> void:
-	var G := HOUSE_Y; var L := {"living": [Vector3(-2.36, G + 1.19, 2.36), 8.0], "study": [Vector3(-3.6, G + 2.45, -2.0), 5.0], "hall": [Vector3(-0.5, G + 2.45, 1.2), 5.5], "kitchen": [Vector3(2.6, G + 2.3, -1.3), 6.5], "pantry": [Vector3(1.0, G + 2.4, 2.6), 3.0], "landing": [Vector3(-0.4, UP + 2.3, -2.4), 5.5], "nell": [Vector3(-3.6, UP + 2.3, 2.0), 5.0], "parents": [Vector3(-3.6, UP + 2.3, -2.0), 5.0], "sewing": [Vector3(3.4, UP + 2.3, -2.2), 5.5], "bath": [Vector3(1.4, UP + 2.3, 0.2), 3.5], "cellar": [Vector3(-2.9, CEL + 1.95, -1.0), 6.0], "listen": [Vector3(3.2, CEL + 1.95, -2.2), 5.5], "porch": [Vector3(-0.9, G + 2.56, 4.52), 8.0], "back": [Vector3(7.0, G + 2.4, -1.2), 6.0], "spare": [Vector3(7.0, UP + 2.3, -1.2), 5.0], "rear": [Vector3(-0.21, G + 2.42, -4.36), 8.5]}
-	var sw := {"living": [Vector3(-2.07, G + 1.25, 2.62), -90], "study": [Vector3(-2.07, G + 1.25, -2.0), -90], "hall": [Vector3(-0.25, G + 1.25, 3.87), 180], "kitchen": [Vector3(0.27, G + 1.25, -1.86), 90], "nell": [Vector3(-2.07, UP + 1.25, 2.62), -90], "parents": [Vector3(-2.07, UP + 1.25, -2.0), -90], "sewing": [Vector3(0.27, UP + 1.25, -2.0), 90], "landing": [Vector3(0.13, UP + 1.25, -1.8), -90], "bath": [Vector3(0.27, UP + 1.25, 0.78), 90], "cellar": [Vector3(-1.45, G + 1.25, 2.36), 180], "listen": [Vector3(0.36, CEL + 1.2, -1.95), 90], "back": [Vector3(5.67, G + 1.25, 0.1), 90], "spare": [Vector3(5.67, UP + 1.25, -1.9), 90]}
+	var G := HOUSE_Y; var A := 6.07
+	var L := {"living": [Vector3(-5.44, G + 1.19, 4.06), 8.0], "study": [Vector3(-4.0, G + 2.42, -1.2), 5.5], "hall": [Vector3(-0.42, G + 2.42, -0.6), 5.5], "back": [Vector3(3.3, G + 2.42, -0.3), 7.0], "kitchen": [Vector3(5.52, KF + 2.06, -6.6), 7.0], "pantry": [Vector3(7.42, KF + 2.1, -8.9), 3.0], "mud": [Vector3(7.62, KF + 2.0, -2.2), 3.6], "landing": [Vector3(-0.55, UP + 2.2, -1.4), 5.5], "nell": [Vector3(-4.0, UP + 2.2, 3.4), 5.5], "parents": [Vector3(-4.0, UP + 2.2, -1.5), 5.0], "sewing": [Vector3(2.2, UP + 2.2, -1.8), 5.0], "bath": [Vector3(2.1, UP + 2.2, 1.5), 4.0], "spare": [Vector3(5.1, UP + 2.2, -0.3), 5.0],
+		"attic": [Vector3(-0.9, A + 1.72, 0.9), 6.5], "cellar": [Vector3(-3.9, CEL + 1.98, 0.35), 6.5], "foot": [Vector3(-1.5, CEL + 1.98, 2.9), 5.0], "listen": [Vector3(3.7, CEL + 1.98, -1.2), 6.0], "porch": [Vector3(-2.8, G + 2.74, 5.87), 8.0], "rear": [Vector3(2.96, KF + 1.80, -5.52), 8.5], "side": [Vector3(7.62, KF + 2.08, -0.72), 5.5], "dog": [wagon_x * Vector3(0.6, 2.05, 0.0), 6.5]}
+	var sw := {"living": [Vector3(0.335, G + 1.25, 1.307), 0], "study": [Vector3(-2.267, G + 1.25, -2.28), -90], "hall": [Vector3(0.443, G + 1.25, -1.55), -90], "back": [Vector3(0.757, G + 1.25, -1.55), 90], "kitchen": [Vector3(5.80, KF + 1.25, -3.881), 180], "nell": [Vector3(-2.267, UP + 1.25, 1.96), -90], "parents": [Vector3(-2.267, UP + 1.25, -2.30), -90], "sewing": [Vector3(0.757, UP + 1.25, -1.85), 90], "landing": [Vector3(0.443, UP + 1.25, -1.85), -90], "bath": [Vector3(0.757, UP + 1.25, 1.02), 90], "spare": [Vector3(3.767, UP + 1.25, -1.92), 90], "attic": [Vector3(0.443, UP + 1.25, 4.80), -90], "cellar": [Vector3(-1.183, G + 1.25, -2.18), 90], "listen": [Vector3(0.757, CEL + 1.2, -1.95), 90], "mud": [Vector3(6.811, KF + 1.25, -1.25), 90], "dog": [wagon_x * Vector3(1.22, 1.25, 3.353), 180.0 + lay.wagon.yaw]}
+	var also := {"cellar": ["foot"]}
 	for k in L:
-		var n := Node3D.new(); add_child(n); n.position = L[k][0]; var o := OmniLight3D.new(); o.light_color = Color(1.0, 0.72, 0.42); o.omni_range = L[k][1]; o.light_energy = 3.4 if k == "living" else (1.7 if not k in ["cellar", "listen"] else 1.15); o.omni_attenuation = 1.3; o.light_size = 0.04; n.add_child(o); o.visible = false; o.light_volumetric_fog_energy = 0.3
-		var b := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 0.038; s.height = 0.085; b.mesh = s; b.material_override = Mats.plain(Color(0.8, 0.78, 0.7), 0.2); n.add_child(b); var cord := boxm(Vector3(0.012, 0.28, 0.012), Vector3(0, 0.18, 0), Mats.plain(Color("1a1714")), n); cord.visible = not k in ["living", "rear"]; lamps[k] = {"l": o, "b": b, "on": false, "e": o.light_energy, "n": n, "f": 0.0}
-		if sw.has(k): var w := box_body(sw[k][0], Vector3(0.12, 0.16, 0.12)); w.rotation_degrees.y = sw[k][1]; boxm(Vector3(0.075, 0.115, 0.012), Vector3.ZERO, Mats.plain(Color("cfc8b0"), 0.4), w); boxm(Vector3(0.012, 0.026, 0.022), Vector3(0, 0, 0.008), Mats.plain(Color("e4dcc4"), 0.4), w); act_on(w, "Light switch", flip.bind(k))
+		var n := Node3D.new(); add_child(n); n.position = L[k][0]; var o := OmniLight3D.new(); o.light_color = Color(1.0, 0.72, 0.42); o.omni_range = L[k][1]; o.light_energy = 2.5 if k == "living" else (1.55 if not k in ["cellar", "listen", "foot", "attic"] else 1.0); o.omni_attenuation = 0.62; o.light_size = 0.0; n.add_child(o); o.visible = false; o.light_volumetric_fog_energy = 0.3; o.shadow_bias = 0.06; o.shadow_normal_bias = 1.2
+		var b := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 0.038; s.height = 0.085; s.radial_segments = 12; s.rings = 6; b.mesh = s; b.material_override = Mats.plain(Color(0.8, 0.78, 0.7), 0.2); n.add_child(b); b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var bare: bool = not k in ["living", "rear", "porch", "side"]; if bare: var cord := boxm(Vector3(0.012, 0.30, 0.012), Vector3(0, 0.19, 0), Mats.plain(Color("1a1714")), n); cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var cup := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.018; cm.bottom_radius = 0.024; cm.height = 0.05; cm.radial_segments = 12; cup.mesh = cm; cup.position.y = 0.06; cup.material_override = Mats.plain(Color("14110f"), 0.5); cup.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cup.visibility_range_end = 12.0; n.add_child(cup)
+		lamps[k] = {"l": o, "b": b, "on": false, "e": o.light_energy, "n": n, "f": 0.0}; if not k in ["porch", "rear", "side", "dog"]: put_zone(b, zone_of(n.global_position))
+		if sw.has(k): var w := box_body(sw[k][0], Vector3(0.12, 0.16, 0.12)); w.rotation_degrees.y = sw[k][1]; boxm(Vector3(0.075, 0.115, 0.012), Vector3.ZERO, Mats.plain(Color("cfc8b0"), 0.4), w); boxm(Vector3(0.012, 0.026, 0.022), Vector3(0, 0, 0.008), Mats.plain(Color("e4dcc4"), 0.4), w); w.set_meta("switch", k); act_on(w, "Light switch", func(): flip(k); for x in also.get(k, []): lamps[x].on = lamps[k].on; _lamp(x))
 func flip(k: String, v = null) -> void:
 	var a: Dictionary = lamps[k]; a.on = (not a.on) if v == null else v; Snd.at("switch", a.n.global_position - Vector3(0, 1, 0), -5.0); if v == null: Game.make_noise(a.n.global_position, 2.0, "switch"); Game.set_flag("switch_tried")
 	_lamp(k)
@@ -479,7 +450,8 @@ func _plants() -> void:
 	for o in g.find_children("*", "MeshInstance3D", true, false):
 		ms[o.name] = o.mesh
 		for i in o.mesh.get_surface_count(): o.mesh.surface_set_material(i, Mats.surface(o.mesh.surface_get_material(i).resource_name) if o.mesh.surface_get_material(i).resource_name != "grass" else null)
-	g.free(); things.pm = ms; var cells := {}; var body := StaticBody3D.new(); add_child(body)
+	g.free(); things.pm = ms; for c in rooms.coats: c.mesh = ms.hung_coat
+	var cells := {}; var body := StaticBody3D.new(); add_child(body)
 	for t in lay.trees:
 		var lo: bool = String(t[3]).ends_with("_lo"); var z := 48.0 if lo else (24.0 if ms.has(t[3] + "_lo") else 34.0); var k := "%s_%d_%d" % [t[3], floori(t[0] / z), floori(t[2] / z)]
 		if not cells.has(k): cells[k] = [t[3], []]
@@ -500,16 +472,17 @@ func _plants() -> void:
 		if not cc.has(k): cc[k] = []
 		cc[k].append(Transform3D(Basis(Vector3.UP, c[4]).scaled(Vector3(1, c[3], 1)), Vector3(c[0], c[1], c[2])))
 	for k in cc: corn.append(multi(ms["corn_" + k[0]], cc[k], 58.0)); soft.append(corn[-1])
-	var ct: Array = lay.cottonwood; things.tree = Vector3(ct[0], ct[1] + 0.4, ct[2]); for n in ["cottonwood", "cotton_roots"]: multi(ms[n], [Transform3D(Basis(), Vector3(ct[0], ct[1], ct[2]))], 220.0)
-	_trunk(body, things.tree, 1.35); var tb := box_body(things.tree + Vector3(0, 1.5, 0), Vector3(3.0, 3.0, 3.0)); act_on(tb, "Put your ear to it", func(): ear())
-	var mp := at(35.8, 43.0); maple = multi(ms.maple, [Transform3D(Basis().scaled(Vector3.ONE * 1.05), mp)], 160.0); _trunk(body, mp, 0.25)
+	var ct: Array = lay.cottonwood; things.tree = Vector3(ct[0], ct[1] + 0.4, ct[2]); for n in ["cottonwood", "cotton_roots"]: multi(ms[n], [Transform3D(Basis(Vector3.UP, 0.9).scaled(Vector3.ONE * 1.27), Vector3(ct[0], ct[1], ct[2]))], 240.0)
+	_trunk(body, things.tree, 1.62); var tb := box_body(things.tree + Vector3(0, 1.5, 0), Vector3(3.6, 3.0, 3.6)); act_on(tb, "Put your ear to it", func(): ear())
+	var mp := on(-5.4, 55.2); maple = multi(ms.maple, [Transform3D(Basis().scaled(Vector3.ONE * 1.05), mp)], 160.0); _trunk(body, mp, 0.25)
 	var hb := StaticBody3D.new(); add_child(hb); var hx := []
 	for h in lay.hedges:
 		var a := Vector2(h[0], h[1]); var b := Vector2(h[2], h[3]); var n := int(a.distance_to(b) / 0.62) + 1
 		for i in n + 1: var p := a.lerp(b, float(i) / n); hx.append(Transform3D(Basis(Vector3.UP, randf() * 6.0).scaled(Vector3(1.75, h[4], 1.75)), on(p.x, p.y, -0.05)))
 		var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = Vector3(a.distance_to(b) + 1.2, 2.2, 1.3); c.shape = s; var mid := (a + b) / 2; c.position = on(mid.x, mid.y, 0.8); c.rotation.y = -atan2(b.y - a.y, b.x - a.x); hb.add_child(c)
-	for q in [[-2.75, 5.15, 0.85, 1.1], [-3.7, 4.95, 0.75, 1.0], [-4.7, 4.95, 0.7, 1.0]]: hx.append(Transform3D(Basis(Vector3.UP, q[0]).scaled(Vector3(q[3], q[2], q[3])), Vector3(q[0], Y0 - 0.05, q[1])))
-	var bw := at(-0.5, 16.9, -0.1); for i in 14: var q := Vector3(sin(i * 2.4) * 1.75 * sqrt((i + 0.5) / 14.0), 0.0, cos(i * 2.4) * 0.8 * sqrt((i + 0.5) / 14.0)); hx.append(Transform3D(Basis(Vector3.UP, i * 1.3).scaled(Vector3(1.9, 1.75 - 0.75 * pow(q.length() / 1.9, 2.0), 1.9)), bw + q))   # the big round boxwood
+	for q in [[-5.45, 6.15, 0.95, 1.15], [-4.55, 6.10, 1.15, 1.25], [6.35, 7.9, 0.0, 0.0]]: if q[2] > 0.0: hx.append(Transform3D(Basis(Vector3.UP, q[0]).scaled(Vector3(q[3], q[2], q[3])), on(q[0], q[1], -0.05)))
+	var bw := on(-13.3, 13.5, -0.1); for i in 16: var q := Vector3(sin(i * 2.4) * 1.9 * sqrt((i + 0.5) / 16.0), 0.0, cos(i * 2.4) * 1.5 * sqrt((i + 0.5) / 16.0)); hx.append(Transform3D(Basis(Vector3.UP, i * 1.3).scaled(Vector3(1.9, 1.95 - 0.85 * pow(q.length() / 2.0, 2.0), 1.9)), on(bw.x + q.x, bw.z + q.z, -0.1)))   # the big round boxwood
+	var bb := StaticBody3D.new(); add_child(bb); _trunk(bb, bw, 1.7)
 	_shrubs(ms); _ivy(ms)
 	soft.append(multi(ms.hedge, hx, 90.0))
 	grass = load("res://scripts/grass.gd").new(); add_child(grass); grass.setup(self, ms)
@@ -523,24 +496,25 @@ float h(float n){ return fract(sin(n*127.1)*43758.5453); } float n1(float x){ fl
 float n2(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.0-2.0*f); float a=h(i.x+i.y*57.0); float b=h(i.x+1.0+i.y*57.0); float c=h(i.x+i.y*57.0+57.0); float d=h(i.x+i.y*57.0+58.0); return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
 void fragment(){ float y=(0.5-UV.y)*68.0-11.0; float X=UV.x*1351.0; float top=3.5+4.0*n1(X*0.013+3.0)+2.6*n1(X*0.06)+2.2*n1(X*0.21)+1.5*n1(X*0.6)+0.8*n1(X*1.9); float br=n2(vec2(X*1.1,y*1.4)); if(y>top-br*2.2*smoothstep(top-4.5,top,y)) discard;
  float t=n2(vec2(X*0.35,y*0.5)); vec3 c=mix(vec3(0.055,0.060,0.045),vec3(0.20,0.15,0.08),step(0.55,t)*0.8)*(0.6+0.7*n2(vec2(X*1.7,y*1.9))); ALBEDO=mix(hor*0.22,c*1.5,day)*0.9+hor*0.18*day; }"""
-func _shrubs(ms: Dictionary) -> void:
-	var hol := []; var base := Vector3(1.22, Y0, 5.35)
-	for q in [[0.0, 1.35, 1.1], [0.62, 1.5, 1.1], [1.25, 1.25, 0.95], [1.75, 0.85, 0.75]]:
-		for i in 3: hol.append(Transform3D(Basis(Vector3.UP, i * 2.1 + q[0]).scaled(Vector3(q[1], q[2], q[1])), base + Vector3(cos(i * 2.1) * 0.13, q[0], sin(i * 2.1) * 0.13)))
+func _shrubs(ms: Dictionary) -> void:   # the tall holly between the two flights of steps, low box along the wall, roses, and what blows in under them
+	var hol := []; var base := on(-0.42, 6.75, -0.05)
+	for q in [[0.0, 1.55, 1.3], [0.62, 1.85, 1.35], [1.25, 1.75, 1.3], [1.85, 1.45, 1.15], [2.35, 0.95, 0.95]]:
+		for i in 3: hol.append(Transform3D(Basis(Vector3.UP, i * 2.1 + q[0]).scaled(Vector3(q[1], q[2], q[1])), base + Vector3(cos(i * 2.1) * 0.14, q[0], sin(i * 2.1) * 0.14)))
 	var hm := multi(ms.hedge_lo, hol, 70.0); soft.append(hm); var hl: ShaderMaterial = Mats.surface("hedge_leaf").duplicate(); hl.set_shader_parameter("tint", Color(1.15, 1.5, 1.4)); hm.material_override = null
 	for i in hm.multimesh.mesh.get_surface_count(): if hm.multimesh.mesh.surface_get_material(i) == Mats.surface("hedge_leaf"): var m2: Mesh = hm.multimesh.mesh.duplicate(); m2.surface_set_material(i, hl); hm.multimesh.mesh = m2
-	var b := StaticBody3D.new(); add_child(b); var c := CollisionShape3D.new(); var s := CylinderShape3D.new(); s.radius = 0.55; s.height = 2.4; c.shape = s; c.position = base + Vector3(0, 1.0, 0); b.add_child(c)
+	var b := StaticBody3D.new(); add_child(b); var c := CollisionShape3D.new(); var s := CylinderShape3D.new(); s.radius = 0.70; s.height = 2.8; c.shape = s; c.position = base + Vector3(0, 1.2, 0); b.add_child(c)
 	var ro := []; var fl := MultiMesh.new(); fl.transform_format = MultiMesh.TRANSFORM_3D; var q := QuadMesh.new(); q.size = Vector2(0.10, 0.10); q.material = Mats.surface("leaf_red"); fl.mesh = q; fl.instance_count = 60; var k := 0
-	for p in [Vector3(4.05, Y0 - 0.05, 6.75), Vector3(-2.45, Y0 - 0.05, 6.35), Vector3(0.55, Y0 - 0.05, 6.9)]:
+	for p in [on(2.85, 6.30, -0.05), on(-5.55, 7.05, -0.05), on(7.35, 6.15, -0.05)]:
 		for i in 5: var a := i * 1.3; ro.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3(0.62, 0.55, 0.62)), p + Vector3(cos(a) * 0.24, 0.25 * (i % 3), sin(a) * 0.24)))
 		for i in 20: var a := i * 2.4; fl.set_instance_transform(k, Transform3D(Basis.from_euler(Vector3(randf_range(-1.2, -0.2), a, 0)), p + Vector3(cos(a) * randf_range(0.2, 0.5), randf_range(0.45, 1.0), sin(a) * randf_range(0.2, 0.5)))); k += 1
 	soft.append(multi(ms.hedge_lo, ro, 60.0)); var fi := MultiMeshInstance3D.new(); fi.multimesh = fl; add_child(fi); fi.visibility_range_end = 40.0
-	var li := []; for i in 70: li.append(Transform3D(Basis(Vector3.UP, i * 1.7).scaled(Vector3.ONE * 1.1), Vector3(randf_range(0.35, 2.0), Y0 + 0.03, randf_range(4.6, 7.2))))
-	for i in 240: var a := randf() * TAU; var r := 1.6 + 5.0 * sqrt(randf()); var p := on(things.tree.x + cos(a) * r, things.tree.z + sin(a) * r, 0.015); li.append(Transform3D(Basis(Vector3.UP, a * 3.0).scaled(Vector3.ONE * randf_range(0.9, 1.6)), p))
+	var li := []; for i in 90: var p := on(randf_range(-1.6, 3.7), randf_range(5.8, 7.1), 0.02); li.append(Transform3D(Basis(Vector3.UP, i * 1.7).scaled(Vector3.ONE * 1.1), p))
+	for i in 50: var p2 := Vector3(randf_range(4.2, 6.2), randf_range(0.0, 1.0), 0); li.append(Transform3D(Basis(Vector3.UP, i * 2.3).scaled(Vector3.ONE * randf_range(0.7, 1.1)), Vector3(p2.x, -1.585 + 0.185 * clampi(int((p2.y * 1.02 - 0.16) / 0.27) + 1, 0, 3) * float(p2.y > 0.16), 5.62 + p2.y)))   # blown down the cellar steps
+	for i in 300: var a := randf() * TAU; var r := 1.6 + 7.5 * sqrt(randf()); var p := on(things.tree.x + cos(a) * r, things.tree.z + sin(a) * r, 0.015); if not (p.x < 6.9 and p.z < 5.7): li.append(Transform3D(Basis(Vector3.UP, a * 3.0).scaled(Vector3.ONE * randf_range(0.9, 1.6)), p))
 	multi(ms.leaf_litter, li, 45.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func _ivy(ms: Dictionary) -> void:   # climbs the cottonwood from head height up
-	var L := []; var t: Vector3 = things.tree
-	for i in 190: var h := 1.9 + 6.4 * pow(i / 190.0, 0.85); var a := i * 2.399 + sin(h * 2.0); var r := lerpf(1.02, 0.72, (h - 1.9) / 6.4); L.append(Transform3D(Basis(Vector3.UP, -a).scaled(Vector3.ONE * randf_range(0.42, 0.72) * (1.0 - 0.35 * (h - 1.9) / 6.4)), t + Vector3(cos(a) * r, h - 0.4, sin(a) * r)))
+	var L := []; var t: Vector3 = things.tree; var k := 1.27
+	for i in 210: var h := 1.9 + 8.4 * pow(i / 210.0, 0.85); var a := i * 2.399 + sin(h * 2.0); var r := lerpf(1.02, 0.72, (h - 1.9) / 8.4) * k; L.append(Transform3D(Basis(Vector3.UP, -a).scaled(Vector3.ONE * randf_range(0.42, 0.76) * (1.0 - 0.35 * (h - 1.9) / 8.4)), t + Vector3(cos(a) * r, h - 0.4, sin(a) * r)))
 	soft.append(multi(ms.hedge_lo, L, 90.0))
 func _trunk(b: StaticBody3D, p: Vector3, r: float) -> void:
 	var c := CollisionShape3D.new(); var s := CylinderShape3D.new(); s.radius = r; s.height = 6.0; c.shape = s; c.position = p + Vector3(0, 2.5, 0); b.add_child(c)
@@ -560,18 +534,26 @@ func _yard() -> void:
 		var n := Node3D.new(); add_child(n); n.position = Vector3(d[0], d[1], d[2]); var post := MeshInstance3D.new(); var y := CylinderMesh.new(); y.top_radius = 0.035; y.bottom_radius = 0.045; y.height = 1.7; post.mesh = y; post.position.y = 0.85; post.material_override = Mats.surface("iron"); n.add_child(post)
 		var h := Node3D.new(); n.add_child(h); h.position.y = 1.7; h.rotation_degrees.y = 152.0; var b := prop("dish", Vector3(0, -0.35, 0), 0, {"par": h, "s": 1.15, "prompt": "Satellite dish", "act": use_dish.bind(things.dish.size())}); b.collision_layer |= 1; var box := box_body(Vector3(d[0], d[1] + 0.9, d[2]), Vector3(0.5, 1.8, 0.5)); box.collision_layer = 1 | 2; act_on(box, "Satellite dish", use_dish.bind(things.dish.size())); things.dish.append({"n": n, "h": h, "t": 0.0, "done": false, "y0": 152.0, "box": box, "b": b})
 	# the spare key under the geraniums
-	for q in [[-1.75, 0], [-0.02, 1]]:
-		var p := prop("planter_pot_clay", Vector3(q[0], 0.48, 5.25), 0, {"prompt": "Geraniums", "act": pot.bind(q[1]), "move": 1, "s": 1.1}); var fl := multi(things.pm.hedge_lo, [Transform3D(Basis().scaled(Vector3(0.34, 0.36, 0.34)), Vector3.ZERO)], 40.0); fl.reparent(p); fl.position = Vector3(0, 0.2, 0); if q[1] == 1: things.pot = p
+	for q in [[-3.60, 0], [-2.0, 1]]:
+		var p := prop("planter_pot_clay", Vector3(q[0], 0.402, 6.02), 0, {"prompt": "Geraniums", "act": pot.bind(q[1]), "move": 1, "s": 1.1}); var fl := multi(things.pm.hedge_lo, [Transform3D(Basis().scaled(Vector3(0.34, 0.36, 0.34)), Vector3.ZERO)], 40.0); fl.reparent(p); fl.position = Vector3(0, 0.2, 0); things["pot" if q[1] == 1 else "pot0"] = p
 		for i in 9: var m := MeshInstance3D.new(); var s := QuadMesh.new(); s.size = Vector2(0.13, 0.13); m.mesh = s; m.material_override = Mats.surface("leaf_red"); m.position = Vector3(sin(i * 2.4) * 0.12, 0.52 + 0.05 * sin(i * 5.0), cos(i * 2.4) * 0.12); m.rotation_degrees = Vector3(-60, i * 40, 0); p.add_child(m)
-	things.key = _key(); add_child(things.key); things.key.position = Vector3(-0.02, 0.487, 5.25); things.key.visible = false
-	prop("covered_car", at(-7.6, 6.4), 42, {"prompt": "Mom's car", "act": func(): Snd.at("cloth", at(-7.6, 6.4, 0.8), -4.0); Game.toast.emit("He never sold it. The cover is new.")}); prop("tree_stump_01", on(-9.0, 7.4, -0.1), 20, {"s": 0.6}); prop("dead_tree_trunk", at(33, -9, 0.0), 80); prop("mailbox", at(24.6, 36.0), 0) if ResourceLoader.exists("res://assets/props/mailbox.glb") else null
-	for q in [[37.4, 1.6, 5, 0], [38.7, 0.2, 9, 0], [40.0, -1.2, 3, 0], [38.6, 2.9, 12, 0], [39.9, 1.5, 6, 0], [41.2, 0.1, 8, 0], [38.2, 1.5, 4, 1.62], [39.6, 0.2, 7, 1.62]]: prop("hay_round", at(q[0], q[1], -0.05 + q[3]), q[2] - 5)
+	things.key = _key(); add_child(things.key); things.key.position = Vector3(-2.0, 0.408, 6.02); things.key.visible = false
+	settle(prop("covered_car", on(-9.3, 1.7), 8, {"prompt": "Mom's car", "act": func(): Snd.at("cloth", on(-9.3, 1.7, 0.8), -4.0); Game.toast.emit("He never sold it. The cover is new.")}), 0.75, 1.5, -0.02); prop("tree_stump_01", on(-9.0, 7.0, -0.1), 20, {"s": 0.6}); prop("dead_tree_trunk", on(34.5, 11.0, 0.0), 80)
+	for q in [[-55.6, 10.6, 5, 0], [-55.5, 13.1, 9, 0], [-55.7, 15.6, 3, 0], [-58.0, 11.6, 12, 0], [-58.1, 14.2, 6, 0], [-56.7, 11.9, 4, 1.62], [-56.8, 14.4, 7, 1.62]]: prop("hay_round", on(q[0], q[1], -0.05 + q[3]), q[2] - 5)
+	# where the pool was
+	var pb := box_body(on(lay.pool[0], lay.pool[2], 0.1), Vector3(2.6, 0.3, 2.6)); act_on(pb, "Bare ground", func(): Snd.at("step_gravel_%d" % (randi() % 5), pb.global_position, -6.0, 12.0, 0.7); Game.toast.emit("The pool was here. He drained it in October of 2016. He said it was ringing.") if Game.flag("pool1") else Game.toast.emit("Nothing has come up here in ten years. Not even moss."); Game.set_flag("pool1"))
 	# washing line, with washing on it
-	var a := on(11.2, -2.4); var b2 := on(18.2, -4.6)
+	var a := on(5.4, -14.3); var b2 := on(12.4, -15.7)
 	for p in [a, b2]: boxm(Vector3(0.1, 2.3, 0.1), p + Vector3(0, 1.1, 0), Mats.surface("grey_wood")); boxm(Vector3(0.09, 0.09, 1.1), p + Vector3(0, 2.15, 0), Mats.surface("grey_wood"), self, Vector3(0, rad_to_deg(-atan2(b2.z - a.z, b2.x - a.x)), 0))
-	var sh := Shader.new(); sh.code = "shader_type spatial; render_mode cull_disabled; global uniform float wind; global uniform float wind_t; uniform sampler2D n:hint_normal,repeat_enable; void vertex(){ float k=1.0-UV.y; k=UV.y; float w=(0.08+wind*0.95)*k*k; VERTEX.z+=w*(0.55+0.35*sin(wind_t*2.6+VERTEX.x*2.3+VERTEX.y*1.7)+0.12*sin(wind_t*7.0+VERTEX.x*6.0)); VERTEX.y+=w*w*0.35; } void fragment(){ vec3 d=normalize(cross(dFdx(VERTEX),dFdy(VERTEX))); NORMAL=FRONT_FACING?d:d; if(dot(NORMAL,VIEW)<0.0) NORMAL=-NORMAL; ALBEDO=vec3(0.60,0.60,0.57)*(0.86+0.14*sin(UV.y*3.0)); ROUGHNESS=0.95; BACKLIGHT=vec3(0.30); }"
+	var sh := Shader.new(); sh.code = """shader_type spatial; render_mode cull_disabled; global uniform float wind; global uniform float wind_t; uniform sampler2D weave:hint_normal,filter_linear_mipmap_anisotropic,repeat_enable; uniform vec3 tint:source_color=vec3(0.80,0.79,0.75); uniform vec3 stripe:source_color=vec3(0.80,0.79,0.75); uniform float seed=0.0; varying float fold;
+void vertex(){ float k=UV.y; float w=(0.06+wind*0.95)*k*k; float a=wind_t*2.6+VERTEX.x*2.3+VERTEX.y*1.7+seed; float c=wind_t*7.0+VERTEX.x*6.0+seed*2.0;
+ float q=VERTEX.x*11.0+seed*5.0+0.9*sin(UV.y*2.4+seed); fold=sin(q)+0.5*sin(q*2.3+1.0); float d=0.018*(0.25+0.9*k); // it hangs in soft pleats from the pegs
+ VERTEX.z+=w*(0.55+0.35*sin(a)+0.12*sin(c))+fold*d; VERTEX.y+=w*w*0.35; float dx=w*(0.35*2.3*cos(a)+0.12*6.0*cos(c))+d*11.0*(cos(q)+1.15*cos(q*2.3+1.0)); float dy=-(2.0*(0.06+wind*0.95)*k/1.55)*(0.55+0.35*sin(a)); NORMAL=normalize(vec3(-dx,-dy,1.0)); TANGENT=vec3(1.0,0.0,0.0); BINORMAL=vec3(0.0,1.0,0.0); }
+void fragment(){ NORMAL_MAP=texture(weave,UV*vec2(5.0,6.2)).rgb; NORMAL_MAP_DEPTH=0.5; float s=smoothstep(0.30,0.34,abs(fract(UV.x*9.0)-0.5)); float hem=1.0-0.14*smoothstep(0.030,0.026,min(UV.y,1.0-UV.y)); ALBEDO=mix(tint,stripe,s)*hem*(0.94+0.06*fold); ROUGHNESS=0.95; SPECULAR=0.1; BACKLIGHT=ALBEDO*0.62; }"""
 	for i in 4:
-		var t := 0.17 + i * 0.22; var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(1.25, 1.55); q.orientation = PlaneMesh.FACE_Z; q.subdivide_width = 14; q.subdivide_depth = 16; m.mesh = q; var mt := ShaderMaterial.new(); mt.shader = sh; m.material_override = mt; add_child(m); var p := a.lerp(b2, t); m.position = p + Vector3(0, 2.12 - 0.775, 0); m.rotation.y = -atan2(b2.z - a.z, b2.x - a.x); sheets.append(m)
+		var t := 0.17 + i * 0.22; var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(1.25, 1.55); q.orientation = PlaneMesh.FACE_Z; q.subdivide_width = 34; q.subdivide_depth = 18; m.mesh = q; var mt := ShaderMaterial.new(); mt.shader = sh; mt.set_shader_parameter("weave", Mats.tex("hessian_230_n.jpg")); mt.set_shader_parameter("seed", i * 1.7); mt.set_shader_parameter("tint", [Color(0.84, 0.83, 0.79), Color(0.86, 0.85, 0.81), Color(0.84, 0.82, 0.77), Color(0.72, 0.76, 0.80)][i]); mt.set_shader_parameter("stripe", [Color(0.60, 0.68, 0.76), Color(0.86, 0.85, 0.81), Color(0.84, 0.82, 0.77), Color(0.72, 0.76, 0.80)][i]); m.material_override = mt; add_child(m); var p := a.lerp(b2, t); m.position = p + Vector3(0, 2.12 - 0.775, 0); m.rotation.y = -atan2(b2.z - a.z, b2.x - a.x); sheets.append(m)
+		# a sheet in its own shadow never lights up from behind, so something just behind it throws the shadow instead
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var dk := MeshInstance3D.new(); var dq := PlaneMesh.new(); dq.size = q.size; dq.orientation = PlaneMesh.FACE_Z; dk.mesh = dq; dk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.add_child(dk); dk.position = Vector3(0, 0, -0.16); dk.name = "shade"
 	var ln := box_body((a + b2) / 2 + Vector3(0, 1.9, 0), Vector3(7.0, 0.7, 0.5)); ln.rotation.y = -atan2(b2.z - a.z, b2.x - a.x); act_on(ln, "Washing line", func(): once("f06")); for o in [-0.45, 0.45]: var dr := Vector3(b2.x - a.x, b2.y - a.y, b2.z - a.z); boxm(Vector3(dr.length(), 0.008, 0.008), (a + b2) / 2 + Vector3(0, 2.18, 0) + Vector3(-dr.z, 0, dr.x).normalized() * o, Mats.plain(Color("8a8a84")), self, Vector3(0, rad_to_deg(-atan2(dr.z, dr.x)), rad_to_deg(asin(dr.y / dr.length()))))
 	# fences: thick posts and a top rail by the barn and the lane, old wire everywhere else
 	var posts := []; var rails := []; var thin := []; var wires := []; var fb := StaticBody3D.new(); add_child(fb)
@@ -592,31 +574,48 @@ func _yard() -> void:
 	var wood := fabric("wood_planks_grey", Color("8a8378"), 1.5); var pm := CylinderMesh.new(); pm.top_radius = 0.085; pm.bottom_radius = 0.10; pm.height = 1.6; pm.radial_segments = 8; pm.material = wood; multi(pm, posts, 100.0); var tm := CylinderMesh.new(); tm.top_radius = 0.045; tm.bottom_radius = 0.055; tm.height = 1.5; tm.radial_segments = 6; tm.material = wood; multi(tm, thin, 90.0)
 	var rm := CylinderMesh.new(); rm.top_radius = 0.06; rm.bottom_radius = 0.065; rm.height = 1.0; rm.radial_segments = 7; rm.material = wood; var rr := []; for t in rails: rr.append(t * Transform3D(Basis(Vector3.BACK, PI / 2), Vector3.ZERO)); 
 	multi(rm, rr, 90.0); var wm := BoxMesh.new(); wm.size = Vector3(1, 0.006, 0.006); wm.material = Mats.plain(Color("6a655f"), 0.6, 0.5); multi(wm, wires, 26.0)
-	var rw := []; var g0 := Vector2(lay.hedges[0][2], lay.hedges[0][3]); var g1 := Vector2(lay.hedges[1][0], lay.hedges[1][1])   # the low stone edge in the gap
-	for i in 9: var p := g0.lerp(g1, (i + 0.5) / 9.0); boxm(Vector3(randf_range(0.34, 0.5), 0.24, 0.3), on(p.x, p.y, 0.05), Mats.surface("stone_wall"), self, Vector3(randf_range(-4, 4), randf_range(-20, 20), randf_range(-4, 4)))
-	for q in [["chained", at(9.3, 32.9), -58.5, 5.4], ["gate", at(18.4, 37.4), -82.5, 6.4]]: _gate(q)
-	note(at(21.5, 39.6, 1.25), Vector3(0, 10, 0), "Nell", "They don't mean you harm. They're only standing where it put them.\n\nBut they'd like the company.\n\nKEEP THE LIGHT ON THEM.\nWalk, don't run. Count them. If the count changes, don't stop.\n\nDad", "field_note", Vector2(0.24, 0.32))
-func _gate(q: Array) -> void:
-	var b := AnimatableBody3D.new(); b.sync_to_physics = false; add_child(b); var L: float = q[3]; var d := Vector3(1, 0, 0).rotated(Vector3.UP, deg_to_rad(q[2])); b.position = q[1] - d * L / 2; b.position.y = ground(b.position.x, b.position.z) + 0.05; b.rotation_degrees.y = q[2]; var m: Material = Mats.surface("iron") if q.size() < 5 else Mats.plain(q[4], 0.55, 0.3); for y in [0.25, 0.55, 0.85, 1.15]: boxm(Vector3(L, 0.045, 0.045), Vector3(L / 2, y, 0), m, b)
-	for x in [0.03, L * 0.5, L - 0.03]: boxm(Vector3(0.05, 1.0, 0.05), Vector3(x, 0.7, 0), m, b)
-	var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = Vector3(L, 1.4, 0.12); c.shape = s; c.position = Vector3(L / 2, 0.7, 0); b.add_child(c); b.collision_layer = 3
-	if q[0] != "gate": act_on(b, "Gate", func(): Snd.at("chain", b.global_position + d * L, 0.0); Game.make_noise(b.global_position, 8.0, "chain"); Game.toast.emit("Chained. The padlock is on the other side."))
-	else: things.gate = b; act_on(b, "Gate", func(): use_gate())
+	for i in 7: var p := Vector2(-0.95 + i * 0.44, 28.95 + 0.06 * sin(i * 2.0)); boxm(Vector3(randf_range(0.34, 0.5), 0.24, 0.3), on(p.x, p.y, 0.05), Mats.surface("stone_wall"), self, Vector3(randf_range(-4, 4), randf_range(-20, 20), randf_range(-4, 4)))   # a low stone edge in the gap in the evergreens
+	var P := func(f: Array, i: int) -> Vector2: return Vector2(f[i][0], f[i][1])
+	var small := _gate("lane", P.call(lay.rail[0], -1), P.call(lay.rail[1], 0), Color("6a635a"), 5, 2); act_on(small, "Gate", func(): Snd.at("chain", small.global_position, 0.0); Game.make_noise(small.global_position, 8.0, "chain"); Game.toast.emit("Chained. The padlock is on the other side."))
+	var big := _gate("field", P.call(lay.rail[1], -1), P.call(lay.wire[0], 0), Color("6e6a62"), 5, 3); things.gate = big; act_on(big, "Gate", func(): use_gate())
+	var post: Vector3 = barn(Vector3(11.27, 0, 6.9)); var rust := _gate("barn", P.call(lay.rail[0], 1), Vector2(post.x, post.z), Color("7d3a2c"), 6, 4); act_on(rust, "Gate", func(): Snd.at("chain", rust.global_position, 0.0, 24.0, 0.9); Game.make_noise(rust.global_position, 8.0, "chain"); Game.toast.emit("Wired shut, and then wired again. It's from before he was afraid of anything."))
+	var gp: Vector2 = P.call(lay.rail[1], -1); note(on(gp.x + 0.118, gp.y, 1.2), Vector3(0, 90, 2), "Nell", "They don't mean you harm. They're only standing where it put them.\n\nBut they'd like the company.\n\nKEEP THE LIGHT ON THEM.\nWalk, don't run. Count them. If the count changes, don't stop.\n\nDad", "field_note", Vector2(0.20, 0.27))
+func _gate(id: String, a: Vector2, b: Vector2, col := Color("5a554e"), bars := 5, ups := 3) -> AnimatableBody3D:
+	var A := on(a.x, a.y); var B := on(b.x, b.y); var wood := fabric("wood_planks_grey", Color("8a8378"), 1.5)
+	for p in [A, B]: var pm := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.10; cm.bottom_radius = 0.115; cm.height = 2.1; cm.radial_segments = 9; pm.mesh = cm; pm.material_override = wood; add_child(pm); pm.position = p + Vector3(0, 0.62, 0); pm.visibility_range_end = 90.0
+	var d := B - A; var L := d.length(); var u := d / L; var g := AnimatableBody3D.new(); g.sync_to_physics = false; add_child(g); var n := 0.13; g.position = A + u * n + Vector3(0, 0.10, 0); g.rotation.y = -atan2(d.z, d.x); var tilt := asin(clampf(u.y, -1, 1)); L -= n * 2.0; var m: Material = Mats.plain(col, 0.6, 0.35); var xs := []
+	for i in bars: xs.append([Vector3(L / 2, 0.06 + i * 1.06 / (bars - 1), 0), Vector3(L, 1, 1), 0])
+	for i in ups + 1: xs.append([Vector3(0.025 + (L - 0.05) * i / ups, 0.59, 0), Vector3(1.10, 1, 1), 1])
+	var bm := CylinderMesh.new(); bm.top_radius = 0.021; bm.bottom_radius = 0.021; bm.height = 1.0; bm.radial_segments = 7; bm.rings = 1; bm.material = m; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = bm; mm.instance_count = xs.size(); var h := Node3D.new(); g.add_child(h); h.rotation.z = tilt
+	for i in xs.size(): mm.set_instance_transform(i, Transform3D((Basis(Vector3.BACK, PI / 2) if xs[i][2] == 0 else Basis()) * Basis().scaled(Vector3(1, xs[i][1].x, 1)), xs[i][0]))
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; h.add_child(mi); mi.visibility_range_end = 90.0; for y in [0.15, 0.95]: boxm(Vector3(0.16, 0.05, 0.05), Vector3(-0.06, y, 0), Mats.surface("iron"), h); 
+	boxm(Vector3(0.10, 0.03, 0.03), Vector3(L + 0.02, 0.70, 0), Mats.surface("iron"), h); var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = Vector3(L, 1.5, 0.12); c.shape = s; c.position = Vector3(L / 2, 0.65, 0); h.add_child(c) if false else g.add_child(c); c.rotation.z = tilt; g.collision_layer = 3; g.set_meta("end", B); g.name = "Gate_" + id
+	return g
 func use_gate() -> void:
 	if not Game.flag("gate_ok"): Snd.at("chain", things.gate.global_position, -3.0); Game.toast.emit("There's no reason to go out in the corn."); return
 	if Game.flag("gate"): return
-	Snd.at("door_open", things.gate.global_position, 0.0, 30.0, 0.7); Game.make_noise(things.gate.global_position, 9.0, "gate"); create_tween().tween_property(things.gate, "rotation_degrees:y", things.gate.rotation_degrees.y - 100.0, 1.8).set_trans(Tween.TRANS_SINE); Game.set_flag("gate")
+	Snd.at("door_open", things.gate.global_position, 0.0, 30.0, 0.7); Game.make_noise(things.gate.global_position, 9.0, "gate"); create_tween().tween_property(things.gate, "rotation_degrees:y", things.gate.rotation_degrees.y + 102.0, 1.8).set_trans(Tween.TRANS_SINE); Game.set_flag("gate")
 func _key() -> Node3D:
 	var n := Node3D.new(); var m := Mats.surface("brass"); boxm(Vector3(0.05, 0.004, 0.007), Vector3(0.02, 0, 0), m, n); boxm(Vector3(0.007, 0.004, 0.016), Vector3(0.04, 0, 0.008), m, n); var t := MeshInstance3D.new(); var r := TorusMesh.new(); r.inner_radius = 0.008; r.outer_radius = 0.014; t.mesh = r; t.position.x = -0.016; t.material_override = m; n.add_child(t); return n
 func pot(i: int) -> void:
 	var p: Node3D = things.pot if i == 1 else null
-	if i == 0: Snd.at("drop_wood_1", Vector3(-1.75, 0.6, 5.2), -10.0, 10.0, 1.4); Game.toast.emit("Just dirt under this one."); return
+	if i == 0: Snd.at("drop_wood_1", things.pot0.global_position, -10.0, 10.0, 1.4); Game.toast.emit("Just dirt under this one."); return
 	if Game.flag("pot"): return
-	Snd.at("scrape_1", p.global_position, -10.0); create_tween().tween_property(p, "position", p.position + Vector3(0.26, 0, 0.05), 0.5).set_trans(Tween.TRANS_SINE); things.key.visible = true; Game.set_flag("pot")
-	var b := box_body(Vector3(-0.02, 0.5, 5.25), Vector3(0.18, 0.12, 0.18)); act_on(b, "Take the key", func(): Game.give("housekey"); Snd.ui("keys", -6.0); things.key.queue_free(); b.queue_free(); Game.set_flag("housekey"))
+	Snd.at("scrape_1", p.global_position, -10.0); create_tween().tween_property(p, "position", p.position + Vector3(-0.27, 0, 0.05), 0.5).set_trans(Tween.TRANS_SINE); things.key.visible = true; Game.set_flag("pot")
+	var b := box_body(things.key.position + Vector3(0, 0.02, 0), Vector3(0.18, 0.12, 0.18)); act_on(b, "Take the key", func(): Game.give("housekey"); Snd.ui("keys", -6.0); things.key.queue_free(); b.queue_free(); Game.set_flag("housekey"))
 func use_dish(i: int) -> void:
 	if not Game.has("crank"): once("f07") if not Game.flag("said_f07") else Game.toast.emit("It needs the crank."); return
 	Game.set_flag("dish_try_%d" % i)
+## The tape recorder on the desk: two reels that turn whenever something is playing.
+func reels(n: Node3D) -> void:
+	var tape := Mats.plain(Color("2a1a12"), 0.35); var tin := Mats.plain(Color("a9a69e"), 0.3, 0.7); var m0: Node3D = n.find_children("*", "MeshInstance3D", true, false)[0]
+	for q in [[-0.094, 0.050], [0.098, 0.034]]:
+		var r := Node3D.new(); m0.add_child(r); r.position = Vector3(q[0], 0.0885, -0.026); reels_.append(r)
+		for z in [[q[1], 0.0052, 0.0, tape], [0.0135, 0.010, 0.0, tin]]: var c := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = z[0]; cm.bottom_radius = z[0]; cm.height = z[1]; cm.radial_segments = 32; cm.rings = 1; c.mesh = cm; c.material_override = z[3]; r.add_child(c); c.visibility_range_end = 7.0
+		var t := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.0575; tm.outer_radius = 0.0625; tm.rings = 40; tm.ring_segments = 6; t.mesh = tm; t.material_override = tin; t.scale.y = 0.5; t.position.y = 0.0042; r.add_child(t); t.visibility_range_end = 7.0
+		for k in 3: var b := boxm(Vector3(0.016, 0.0012, 0.049), Vector3(sin(k * TAU / 3.0) * 0.0355, 0.0042, cos(k * TAU / 3.0) * 0.0355), tin, r, Vector3(0, rad_to_deg(k * TAU / 3.0), 0)); b.visibility_range_end = 7.0
+func turn_look(i: int, k: float) -> void:   # the film points a dish wherever it likes
+	var d: Dictionary = things.dish[i]; d.h.rotation_degrees = Vector3(20.0 * k, d.y0 + 90.0 * k, 0)
 func turn_dish(i: int, dt: float) -> bool:
 	var d: Dictionary = things.dish[i]; if d.done: return true
 	d.t = minf(1.0, d.t + dt / 11.0); var to: Vector3 = things.tree - d.n.global_position; d.h.rotation_degrees.y = lerpf(d.y0, rad_to_deg(atan2(to.x, to.z)), smoothstep(0, 1, d.t)); d.h.rotation_degrees.x = lerpf(0.0, 26.0, d.t)
@@ -630,6 +629,8 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d(); if cam == null: return
 	var c := cam.global_position; var id := move_toward(indoor, 1.0 if inside(c) else 0.0, dt * 1.6)
 	if id != indoor: indoor = id; _amb()
+	if things.has("swings"): _swing(dt)
+	if reel_on: for i in 2: reels_[i].rotation.y -= dt * (1.5 if i == 0 else 2.1)
 	zone_t -= dt; if zone_t < 0.0 and Game.player: zone_t = 0.25; _zones(c)
 	if fog:
 		fog.visible = not inside(c) and cur.ca > 0.001
@@ -639,9 +640,10 @@ func _process(dt: float) -> void:
 				var p := fog_pts[i] + w * (0.6 + (i % 5) * 0.2); p.x = wrapf(p.x - c.x, -22, 22) + c.x; p.z = wrapf(p.z - c.z, -22, 22) + c.z; fog_pts[i] = p; var s := 5.0 + (i % 7) * 1.3; var gy := ground(p.x, p.z) + p.y + 0.6
 				if inside(Vector3(p.x, 1.0, p.z)) or space_at(Vector3(p.x, 1.0, p.z)) in ["stable", "shed", "crawl"]: gy = -60.0
 				fog.multimesh.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(s, s * 0.62, 1)), Vector3(p.x, gy, p.z)))
+	var nl := ""; var nd := 1e9; if power: for k in lamps: if lamps[k].on: var d := c.distance_to(lamps[k].n.global_position); if d < nd: nd = d; nl = k
 	for k in lamps:
 		var a: Dictionary = lamps[k]; if not (a.on and power): continue
-		var d := c.distance_to(a.n.global_position); a.l.visible = d < (13.0 if indoor > 0.5 else 32.0); a.l.shadow_enabled = d < 6.5 and Game.sets.quality > 0
+		var d := c.distance_to(a.n.global_position); a.l.visible = d < (13.0 if indoor > 0.5 else 32.0); a.l.shadow_enabled = Game.sets.quality > 0 and d < 6.5 and (k == nl or Game.sets.quality > 1)   # a shadow costs six pictures of the room. One lamp at a time on a phone
 		a.f = maxf(0.0, a.f - dt); a.l.light_energy = a.e * ((0.15 if randf() < 0.5 else 1.0) if a.f > 0.0 else (1.0 - 0.75 * Snd.hush + 0.02 * sin(Time.get_ticks_msec() * 0.02)))
 
 func _pairs(d: Dictionary) -> Array: return d.keys().map(func(k): return [k, d[k]])

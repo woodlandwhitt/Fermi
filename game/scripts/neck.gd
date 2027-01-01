@@ -20,6 +20,11 @@ func turn(yaw: float, nod := 0.0, roll := 0.0, jaw := 0.0) -> void:
 		var f := (i + 1.0) / ids.size(); var t := Basis(Vector3.UP, yaw * f) * Basis(Vector3.RIGHT, nod * f) * Basis(Vector3.BACK, roll * f) * rest[i]
 		s.set_bone_pose_rotation(ids[i], (prev.inverse() * t).get_rotation_quaternion()); prev = t
 	if jaw_id >= 0: s.set_bone_pose_rotation(jaw_id, jaw0 * Quaternion(Vector3.RIGHT, jaw))
+func roll(a_: float, jaw := 0.0) -> void:   # for somebody lying down: the head rolls over to look at you
+	var ax := (rest[0].y + rest[3].y).normalized(); var prev := base
+	for i in ids.size(): var t := Basis(ax, a_ * (i + 1.0) / ids.size()) * rest[i]; s.set_bone_pose_rotation(ids[i], (prev.inverse() * t).get_rotation_quaternion()); prev = t
+	if jaw_id >= 0: s.set_bone_pose_rotation(jaw_id, jaw0 * Quaternion(Vector3.RIGHT, jaw))
+func nod(a_: float, jaw := 0.0) -> void: turn(0.0, a_, 0.0, jaw)
 func point(bone: String, dir: Vector3) -> void:   # aims one bone, in the person's own space
 	var b := s.find_bone(bone); var p := s.get_bone_global_pose(s.get_bone_parent(b)).basis.orthonormalized(); var g := s.get_bone_global_pose(b).basis.orthonormalized()
 	s.set_bone_pose_rotation(b, (p.inverse() * Basis(Quaternion(g.y, dir.normalized())) * g).get_rotation_quaternion())

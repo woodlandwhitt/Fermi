@@ -185,6 +185,17 @@ def bits():
     for i in range(5): box(m,(0,-.24+i*.10,.40-i*.016),(1.28,.085,.025),bev=.005)
     for s in(1,-1): box(m,(s*.62,-.25,.28),(.06,.05,.58),bev=.005);box(m,(s*.62,.22,.20),(.06,.05,.42),bev=.005);box(m,(s*.62,-.03,.60),(.13,.66,.028),bev=.006)
     box(m,(0,.16,.93),(1.28,.03,.10),(math.radians(-14),0,0),bev=.005);out('blue_bench')
+def bowl():
+    """One of the cat's steel bowls."""
+    reset();m=mat('bowl_steel',(188,188,186),.28,.9);P=[(.098,0),(.100,.004),(.088,.062),(.088,.068),(.083,.070),(.078,.066),(.072,.030),(.058,.018),(0,.016)];n=40;V=[(r*math.cos(2*math.pi*i/n),r*math.sin(2*math.pi*i/n),z) for r,z in P[:-1] for i in range(n)]+[(0,0,P[-1][1])];F=[(k*n+i,k*n+(i+1)%n,(k+1)*n+(i+1)%n,(k+1)*n+i) for k in range(len(P)-2) for i in range(n)]+[((len(P)-2)*n+i,(len(P)-2)*n+(i+1)%n,len(V)-1) for i in range(n)]
+    poly(m,V,F);out('steel_bowl')
+def pump():
+    """The old cast-iron hand pump by the spring house, on its stone."""
+    reset();m=mat('pump_iron',(44,52,46),.55,.5);w=mat('pump_rust',(104,62,40),.85,.2);cyl(mat('pump_stone',(138,134,124),.95),(0,0,.05),.27,.10,'z',24,.01)
+    cyl(m,(0,0,.125),.115,.05,'z',28,.006);cyl(m,(0,0,.52),.048,.78,'z',24,.002);cyl(m,(0,0,.93),.062,.07,'z',28,.008);cyl(m,(0,0,1.10),.082,.30,'z',28,.012,.090);torus(m,(0,0,1.25),.090,.012,(0,0,0),30,8);cyl(m,(0,0,1.285),.088,.05,'z',28,.01,.045);cyl(w,(0,0,1.37),.013,.16,'z',12,.001)
+    tube(m,[(0,-.07,1.10),(0,-.20,1.12),(0,-.27,1.10),(0,-.295,1.02)],.030);cyl(m,(0,-.296,1.005),.040,.03,'z',20,.004)
+    box(m,(0,.085,1.33),(.030,.05,.14),bev=.006);tube(w,[(0,-.02,1.445),(0,.10,1.40),(0,.24,1.28),(0,.36,1.06),(0,.42,.80),(0,.47,.70)],.014);cyl(w,(0,.10,1.398),.017,.05,'x',12,.002)
+    out('hand_pump',math.pi)
 def gate():
     """White walk-through baby gate. The leaf swings; the frame stays in the doorway."""
     reset();w=mat('gate_white',(214,214,210),.4);h=mat('gate_latch',(120,150,176),.4);r=mat('gate_red',(170,40,30),.5)

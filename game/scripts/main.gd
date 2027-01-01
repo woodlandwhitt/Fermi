@@ -25,19 +25,36 @@ func _ready() -> void:
 	await get_tree().process_frame
 	W = load("res://scripts/world.gd").new(); add_child(W)
 	await W.build(func(k: float, t: String): load_l.text = t; bar.offset_left = -200 * k; bar.offset_right = 200 * k; await get_tree().process_frame; await get_tree().process_frame)
-	P = load("res://scripts/player.gd").new(); add_child(P); P.cam.current = false; cam.current = true; P.put(W.at(13.5, 29.5, 0.05), -22); P.freeze = true; S = load("res://scripts/story.gd").new(); add_child(S); S.setup()
-	load_l.text = "Developing the photograph"; await _photos(); load_l.visible = false; bar.visible = false
+	P = load("res://scripts/player.gd").new(); add_child(P); P.cam.current = false; cam.current = true; P.put(W.start_at(), -25.0); P.freeze = true; S = load("res://scripts/story.gd").new(); add_child(S); S.setup()
+	load_l.text = "Letting your eyes adjust"; await _warm(); load_l.text = "Developing the photograph"; await _photos(); load_l.visible = false; bar.visible = false
 	if Game.test: return
 	if OS.get_cmdline_user_args().size() > 0 and ResourceLoader.exists("res://tests/drive.gd"): add_child(load("res://tests/drive.gd").new()); return
 	if again == "": await _logo()
 	to_menu()
+## Draws a little of everything once, behind the loading screen: every room, every kind of light, and everybody who is waiting out there.
+## The phone prepares each one the first time it sees it, and it should be now and not while something is running at you.
+func _warm() -> void:
+	if DisplayServer.get_name() == "headless" or Game.has_meta("fast") or Game.has_meta("nowarm"): return
+	var vp := get_viewport(); var sc := vp.scaling_3d_scale; vp.scaling_3d_scale = 0.4; var hb: float = hud.black.color.a; hud.black.color.a = 1.0; var fv := cam.fov; cam.fov = 82.0; S.crowd.setup(); S.coat._build(); var up: Dictionary = S.herd.add(Vector3.ZERO); var her: Node3D = load("res://scripts/crowd.gd").make("ruth"); W.add_child(her)
+	var cast: Array = [S.hush, S.rafter, S.upright, S.coat, up.n, her]; for p in S.crowd.people: cast.append(p.n)
+	var was: Array = cast.map(func(n): return [n.visible, n.position]); var cv: bool = S.crowd.visible; var hv: bool = S.herd.visible; S.crowd.visible = true; S.herd.visible = true; var lit := func(k: bool): for l in W.lamps: W.lamps[l].on = k; W._lamp(l)
+	P.light_on = true; P.lamp.visible = true; var n := 0
+	for v in [["night", true, W.on(2.0, 15.0, 1.6), Vector3(-1.0, 2.0, 2.0)], ["deep", false, Vector3(-4.9, 2.1, 4.9), Vector3(-1.0, 1.0, 1.6)], ["night", true, Vector3(1.2, 2.1, 2.6), Vector3(5.0, 1.0, -2.5)], ["dusk", true, Vector3(7.8, 1.8, -4.4), Vector3(4.2, 0.8, -8.5)], ["deep", false, Vector3(-0.2, 5.0, 4.8), Vector3(-1.2, 4.2, -2.5)], ["deep", true, Vector3(-5.2, -0.5, 4.6), Vector3(-0.5, -1.5, -1.0)], ["night", false, W.barn(Vector3(-6.0, 4.6, 5.5)), W.barn(Vector3(4.0, 3.2, -4.0))], ["deep", false, W.on(-4.0, -38.0, 1.6), W.on(3.0, -28.0, 1.0)], ["clear", false, W.on(-15.0, 22.0, 2.0), Vector3(0, 2, 0)]]:
+		W.set_tod(v[0]); W.set_power(v[1]); lit.call(v[1]); cam.look_at_from_position(v[2], v[3]); var f := -cam.global_basis.z; var r := cam.global_basis.x
+		for i in cast.size(): cast[i].visible = (i + n) % 3 == 0 or i < 6; cast[i].global_position = v[2] + f * (2.6 + 0.5 * (i % 4)) + r * ((i % 7) - 3) * 0.55 - Vector3(0, 1.5, 0); cast[i].reset_physics_interpolation()
+		P.lamp.global_position = v[2]; n += 1; bar.offset_left = -200 * (1.0 - n / 9.0); bar.offset_right = 200 * (1.0 - n / 9.0)
+		for k in 3: await get_tree().process_frame
+	for k in 8: await get_tree().process_frame
+	for i in cast.size(): cast[i].position = was[i][1]; cast[i].visible = was[i][0]; cast[i].reset_physics_interpolation()
+	her.queue_free(); S.herd.clear(); S.herd.visible = hv; S.crowd.visible = cv; for p in S.crowd.people: p.n.visible = p.act
+	S.coat.stop(); lit.call(false); W.set_power(false); P.light_on = false; P.lamp.visible = false; P.lamp.position = P.lamp.get_meta("home", P.lamp.position); cam.fov = fv; hud.black.color.a = hb; vp.scaling_3d_scale = sc; cam.position = Vector3(0, 300, 0)
 ## Four aerial pictures of the farm on a clear afternoon. The figure is nearer in each one.
 func _photos() -> void:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or Game.has_meta("fast"):
 		for i in 4: W.ptex.append(ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGB8)))
 		W.set_photo(0); return
 	var sv := SubViewport.new(); sv.size = Vector2i(1280, 832) if Game.touch else Vector2i(1600, 1040); sv.render_target_update_mode = SubViewport.UPDATE_DISABLED; sv.msaa_3d = Viewport.MSAA_4X; add_child(sv); var c := Camera3D.new(); sv.add_child(c); sv.world_3d = get_world_3d(); c.fov = 17.3; c.near = 5.0; c.far = 900; c.look_at_from_position(PCAM, PLOOK); c.current = true
-	var l := Label.new(); l.text = "November 8, 2016"; l.add_theme_font_override("font", load("res://assets/fonts/title.ttf")); l.add_theme_font_size_override("font_size", 38); l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8)); l.add_theme_constant_override("outline_size", 5); sv.add_child(l); l.position = Vector2(sv.size.x * 0.375, sv.size.y * 0.933); W.set_tod("clear"); var f: Node3D = load("res://scripts/crowd.gd").make("ruth"); W.add_child(f); var a: AnimationPlayer = f.find_children("*", "AnimationPlayer", true, false)[0]; var spots := [[W.at(44, 27), "stand"], [W.at(26, 18), "stand"], [W.on(3.0, 15.5), "stand_b"], [Vector3(-0.9, 0.48, 5.1), "stare"]]; W.fog.visible = false; W.quality_photo(true); for q in W.sheets: q.visible = true
+	var l := Label.new(); l.text = "November 8, 2016"; l.add_theme_font_override("font", load("res://assets/fonts/title.ttf")); l.add_theme_font_size_override("font_size", 38); l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8)); l.add_theme_constant_override("outline_size", 5); sv.add_child(l); l.position = Vector2(sv.size.x * 0.375, sv.size.y * 0.933); W.set_tod("clear"); var f: Node3D = load("res://scripts/crowd.gd").make("ruth"); W.add_child(f); var a: AnimationPlayer = f.find_children("*", "AnimationPlayer", true, false)[0]; var spots := [[W.at(44, 27), "stand"], [W.at(26, 18), "stand"], [W.on(3.0, 15.5), "stand_b"], [Vector3(-2.8, 0.43, 6.5), "stare"]]; W.fog.visible = false; W.quality_photo(true); for q in W.sheets: q.visible = true
 	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	for i in 14: await get_tree().process_frame
 	for i in 4:
@@ -61,8 +78,21 @@ func _ease(dt: float) -> void:   # a phone that cannot keep up gets lighter grap
 	if Game.cine or Game.busy or Game.player == null or P == null or P.freeze: slow_t = 0.0; return
 	slow_t = slow_t + dt if Engine.get_frames_per_second() < 24.0 else maxf(0.0, slow_t - dt * 2.0)
 	if slow_t > 6.0 and Game.sets.quality > 0: slow_t = -10.0; Game.sets.quality -= 1; W.quality(); Game.toast.emit("Graphics lowered to keep it smooth. You can change it in Settings.")
+## As sharp as the phone can manage at this moment. It lowers the resolution a little before it lets the picture stutter, and puts it back after.
+var res_t := 0.0
+var res_cap := 1.0
+var res_up := false
+func _sharp(dt: float) -> void:
+	res_t += dt; if res_t < 2.0: return
+	res_t = 0.0; var q: int = Game.sets.quality; var vp := get_viewport(); var s := vp.scaling_3d_scale; var f := Engine.get_frames_per_second(); var lo: float = [0.45, 0.55, 0.62, 0.7][q]; var hi: float = minf(res_cap, [0.72, 0.95, 1.0, 1.0][q])
+	if f < 42.0 and s > lo + 0.01:
+		if res_up: res_cap = maxf(lo, s - 0.07)   # that was one step too far
+		s = maxf(lo, s - (0.12 if f < 32.0 else 0.07)); res_up = false
+	elif f > 54.0 and s < hi - 0.03: s = minf(hi, s + 0.06); res_up = true
+	else: res_up = false; return
+	vp.scaling_3d_scale = s; vp.texture_mipmap_bias = clampf(log(s) / log(2.0) * 0.8, -0.8, 0.0)
 func _process(dt: float) -> void:
-	if Game.touch and not Game.test: _ease(dt)
+	if Game.touch and not Game.test: _ease(dt); _sharp(dt)
 	if menu_cam: _title_light(dt)
 	if menu_cam: cam_t += dt; var a := sin(cam_t * 0.05) * 1.3; cam.look_at_from_position(Vector3(2.2 + a, 0.95 + sin(cam_t * 0.09) * 0.2, 20.2), Vector3(-3.4 + a * 0.4, 3.7, 0)); cam.rotation.z = sin(cam_t * 0.21) * 0.004
 func to_title() -> void: again = "menu"; get_tree().paused = false; Game.flags.clear(); Game.inv.clear(); Game.batteries = 1; Game.busy = false; Game.cine = false; Game.player = null; Snd.shut_up(); Snd.hush = 0; Snd.hush_goal = 0; Snd.fear = 0; Snd.still = false; Snd.bed("murmur", -80); get_tree().reload_current_scene()
@@ -89,14 +119,15 @@ func _roam(v: VBoxContainer) -> void:
 	var c := CheckButton.new(); c.text = "With entities"; c.button_pressed = roam_entities; c.toggled.connect(func(x): roam_entities = x); v.add_child(c); var k := Button.new(); k.text = "Back"; k.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(k); k.pressed.connect(func(): _items(v))
 func _credits(v: VBoxContainer) -> void:
 	for c in v.get_children(): c.queue_free()
-	var l := Label.new(); l.text = "A WhitCo Productions game.\n\nMade in Godot. Voices performed with Chatterbox and Kokoro from Hugging Face. People built on MakeHuman. Textures and props from Poly Haven. Field recordings from Freesound.\n\nWild turkey scan: Moore Laboratory of Zoology. Deer skull scan: RISD Nature Lab. The cat is built on Fripouille, by guillaume.bolis.\n\nOther models, CC BY 4.0: ABBAS14, adjective.george, cmp_innovation_studio, FrodoUndead, gozdemrl, hippostance, josebalta, Kenetics, OliverTriplett, sergeilihandristov, sixpence, TomasKiniulis, wolkoed, zachiar. Full list in CREDITS.md."; l.autowrap_mode = TextServer.AUTOWRAP_WORD; l.custom_minimum_size.x = 460; l.add_theme_font_size_override("font_size", 17); v.add_child(l); var k := Button.new(); k.text = "Back"; k.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(k); k.pressed.connect(func(): _items(v)); k.grab_focus.call_deferred()
+	var l := Label.new(); l.text = "A WhitCo Productions game.\n\nMade in Godot. Voices performed with ZONOS3-Mini and Kokoro from Hugging Face. People built on MakeHuman. Textures and props from Poly Haven. Field recordings from Freesound.\n\nWild turkey scan: Moore Laboratory of Zoology. Deer skull scan: RISD Nature Lab. The cat is built on Fripouille, by guillaume.bolis.\n\nOther models, CC BY 4.0: ABBAS14, adjective.george, cmp_innovation_studio, FrodoUndead, gozdemrl, hippostance, josebalta, Kenetics, OliverTriplett, sergeilihandristov, sixpence, TomasKiniulis, wolkoed, zachiar. Full list in CREDITS.md."; l.autowrap_mode = TextServer.AUTOWRAP_WORD; l.custom_minimum_size.x = 460; l.add_theme_font_size_override("font_size", 17); v.add_child(l); var k := Button.new(); k.text = "Back"; k.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(k); k.pressed.connect(func(): _items(v)); k.grab_focus.call_deferred()
 func _leave_menu() -> void:
 	await hud.fade(1.0, 0.9); if menu: menu.queue_free(); menu = null
 	menu_cam = false; if tl: tl.queue_free(); tl = null
 	S.crowd.off(); W.fog_mul = 1.0; W._apply(); W.set_power(false); for k in W.lamps: W.lamps[k].on = false
-	Snd.bed("drone_a", -80.0); Game.flags.clear(); Game.inv.clear(); Game.batteries = 1; Game.tilts = 0; if not Game.touch and not Game.test: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Snd.bed("drone_a", -80.0); Game.flags.clear(); Game.inv.clear(); Game.seen.clear(); Game.batteries = 1; Game.tilts = 0; if not Game.touch and not Game.test: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func start(ch: int, d := {}) -> void:
 	await _leave_menu(); if d.has("inv"): for i in d.inv: if Game.ITEMS.has(i): Game.inv.append(i)
+	if d.has("seen"): Game.seen = d.seen
 	if ch == 0: await intro(); ch = 1
 	P.cam.current = true; P.freeze = false; S.begin(ch)
 func walk(t: String) -> void:
@@ -104,11 +135,11 @@ func walk(t: String) -> void:
 	for i in ["flashlight", "crank", "housekey", "cellarkey"]: Game.inv.append(i)
 	for f in ["gate_ok", "said_f07"]: Game.flags[f] = true
 	W.rear_mode = "open"; W.unbolt(); for k in W.doors: if W.doors[k].lock != "" and not k in ["porch", "stable2"]: W.doors[k].lock = ""
-	Game.batteries = 6; P.cam.current = true; P.freeze = false; P.put(W.at(13.5, 29.5, 0.05), -22.0); Game.cine = false; hud.show_game(true); S.checkpoint(func(): P.put(W.at(13.5, 29.5, 0.05), -22.0); set_roam_entities(roam_entities)); set_roam_entities(roam_entities); if not roam_entities: S.flock.wander(W.on(4, 14))
+	Game.batteries = 6; P.cam.current = true; P.freeze = false; P.put(W.start_at(), -25.0); Game.cine = false; hud.show_game(true); S.checkpoint(func(): P.put(W.start_at(), -25.0); set_roam_entities(roam_entities)); set_roam_entities(roam_entities); if not roam_entities: S.flock.wander(W.on(4, 14))
 	hud.fade(0.0, 2.0); Game.objective.emit("The farm. Pause to change the hour and the fog")
 func set_roam_entities(v: bool) -> void:
 	roam_entities = v; S.hush.stop(); S.crowd.off(); S.rafter.stop(); S.upright.stop(); S.herd.clear(); S.dread.stop()
-	if v: S.crowd.setup(); S._place_field(); S.crowd.mode = "near"; S.crowd.min_d = 0.8; S.crowd.speed = 0.7; S.hush.start(W.at(-6, 21), "yard"); S.rafter.start(); S.upright.show_at(W.at(-33.5, 27)); S.herd.hunt = true; for q in [[30.0, -2.0], [-26.0, 1.0], [-34.0, 6.0]]: S.herd.add(W.woods.along(q[0], q[1]))
+	if v: S.crowd.setup(); S._place_field(); S.crowd.mode = "near"; S.crowd.min_d = 0.8; S.crowd.speed = 0.7; S.hush.start(W.on(-17.9, 9.6), "yard"); S.rafter.start(); S.upright.show_at(W.on(-40.8, -8.0)); S.herd.hunt = true; for q in [[30.0, -2.0], [-26.0, 1.0], [-34.0, 6.0]]: S.herd.add(W.woods.along(q[0], q[1]))
 	if v: S.dread.start()
 	S.flock.scatter(W.on(4, 14))
 # ---------------------------------------------------------------- the opening film
@@ -118,37 +149,8 @@ var ask := 0.0
 func skip_ask() -> void:
 	if Time.get_ticks_msec() * 0.001 - ask < 2.5: skip = true; Snd.shut_up()
 	else: ask = Time.get_ticks_msec() * 0.001; Game.toast.emit("Again to skip"); hud.tst.visible = true
-func _w(s: float) -> void:
-	var t := 0.0; while t < s and not skip: await get_tree().process_frame; t += get_process_delta_time() if not Game.test else 99.0
-func _line(id: String) -> void: if not skip: await Snd.say(id)
 func intro() -> void:
-	Game.chapter = 0; Game.cine = true; skip = false; hud.black.color.a = 1.0; Snd.wind_max = 0.0; Snd.insects = 0.0; Snd.set_space("closet", true); Snd.bed("tape", -26.0); var st := ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/stars.gdshader"); st.material = m; hud._full(st, hud); hud.move_child(st, 1); m.set_shader_parameter("aspect", hud.root.size.x / hud.root.size.y); var clock := {"t": 0.0}; var tk := create_tween().set_loops(); tk.tween_callback(func(): clock.t += 0.016; m.set_shader_parameter("t", clock.t)).set_delay(0.016)
-	hud.tst.visible = true; hud.sub.visible = true; await _w(1.6); Snd.ui("tape_click", -6.0); await _w(1.0); hud.fade(0.0, 5.0); await _line("p01"); await _line("p02"); await _w(0.9); await _line("p03"); await _w(1.6); await _line("p04"); await _w(0.8)
-	m.set_shader_parameter("rad", 0.001); var tw := create_tween().set_parallel(true); tw.tween_method(func(x): m.set_shader_parameter("rad", x), 0.001, 0.17, 5.0).set_trans(Tween.TRANS_SINE); tw.tween_method(func(x): m.set_shader_parameter("hole", x), Vector2(0.18, 0.36), Vector2(0.60, 0.52), 16.0).set_trans(Tween.TRANS_SINE); await _line("p05"); await _w(1.0); var t3 := create_tween(); t3.tween_interval(1.4); t3.tween_method(func(x): m.set_shader_parameter("rad", x), 0.17, 1.6, 5.2).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN); await _line("p06"); await _w(3.4); Snd.bed("tape", -80.0); Snd.ui("tape_click", -2.0); await hud.fade(1.0, 0.1); tk.kill(); st.queue_free()
-	if not skip: await _plane()
-	if not skip: await _lane()
-	Snd.shut_up(); hud.fade(1.0, 0.2); if skip: await get_tree().create_timer(0.3).timeout
-	Snd.wind_max = 1.0; Snd.insects = 0.85; W.things.terrain.set_shader_parameter("tint", Color.WHITE)
-func _plane() -> void:   # a bright afternoon, ten years ago
-	W.set_tod("clear"); W.fog_mul = 1.0; W._apply(); Snd.set_space("yard", true); Snd.wind_max = 0.45; cam.current = true; cam.fov = 22; W.quality_photo(true); hud.post.material.set_shader_parameter("drain", 0.0); var r: Node3D = load("res://scripts/crowd.gd").make("ruth"); W.add_child(r); r.position = W.on(14.0, -2.6); r.rotation.y = 2.6; var a: AnimationPlayer = r.find_children("*", "AnimationPlayer", true, false)[0]; a.play("reach"); var f: Node3D = load("res://scripts/crowd.gd").make("hunter"); W.add_child(f); f.position = W.at(30, 24); f.rotation.y = -2.0; f.find_children("*", "AnimationPlayer", true, false)[0].play("stand")
-	await _w(0.8); hud.title("November 8, 2016", "2:14 in the afternoon", 2.6, 44); var pl := Snd.ui("plane", 0.0, 1.0, "SFX"); hud.fade(0.0, 1.8); var T := 13.0; var t := 0.0
-	while t < T and not skip:
-		t += get_process_delta_time() if not Game.test else 99.0; var k := t / T; var an := lerpf(0.62, -0.727, k); var rad := lerpf(300.0, 222.6, smoothstep(0, 1, k)); var p := PLOOK + Vector3(sin(an) * rad, lerpf(118.0, 92.0, k), cos(an) * rad); cam.look_at_from_position(p + Vector3(sin(t * 7.0), cos(t * 5.3), 0) * 0.08, PLOOK); cam.rotation.z += lerpf(-0.16, -0.02, k) + sin(t * 1.7) * 0.006; await get_tree().process_frame
-	cam.fov = 17.3; Snd.ui("shutter", 2.0); hud.post.material.set_shader_parameter("bleach", 0.9); create_tween().tween_method(func(x): hud.post.material.set_shader_parameter("bleach", x), 0.9, 0.0, 0.5); if is_instance_valid(pl): create_tween().tween_property(pl, "volume_db", -60.0, 0.25)
-	# the picture he took
-	Snd.wind_max = 0.0; var bg := ColorRect.new(); bg.color = Color("0a0908"); hud._full(bg, hud); hud.move_child(bg, 1); var im := TextureRect.new(); im.texture = W.ptex[0] if W.ptex.size() else null; im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; var s: Vector2 = hud.root.size; var h := s.y * 0.86; im.size = Vector2(h * 1.54, h); im.position = (s - im.size) / 2; im.pivot_offset = im.size * first_uv; bg.add_child(im); create_tween().tween_property(im, "scale", Vector2.ONE * 6.0, 9.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT); await _w(6.0); Snd.hush_goal = 0.7; Snd.ui("swell", -4.0); await _w(3.6); Snd.hush_goal = 0.0; Snd.hush = 0.0; await hud.fade(1.0, 0.04); W.quality_photo(false); hud.post.material.set_shader_parameter("drain", 0.22); bg.queue_free(); r.queue_free(); f.queue_free()
-func _lane() -> void:   # headlights, fog, a voicemail
-	await _w(1.2); W.set_tod("dusk"); W.fog_mul = 2.6; W._apply(); Snd.wind_max = 0.8; Snd.bed("tape", -80); cam.fov = 46; var car := Node3D.new(); W.add_child(car); var ls := []
-	for x in [-0.72, 0.72]: var l := SpotLight3D.new(); l.light_color = Color(1.0, 0.94, 0.82); l.light_energy = 12.0; l.spot_range = 42; l.spot_angle = 24; l.spot_attenuation = 0.8; l.light_volumetric_fog_energy = 3.0; l.shadow_enabled = x > 0; l.position = Vector3(x, 0.72, -1.9); l.rotation_degrees.x = -4; car.add_child(l); ls.append(l); var g := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 0.085; sp.height = 0.17; g.mesh = sp; g.material_override = Mats.glow(Color(1, 0.94, 0.8), 14.0); g.position = Vector3(x, 0.72, -1.9); car.add_child(g); ls.append(g)
-	W.things.suv.visible = false; var body: Node3D = load("res://assets/props/suv.glb").instantiate(); car.add_child(body); body.rotation_degrees.y = SUV_YAW; var hum := Snd.loop_at("car", car, 0.0, 16.0); var pts := [Vector2(128, 112), Vector2(104, 92), Vector2(60, 63.2), Vector2(36.5, 47.4)]; var cv := Curve3D.new(); for q in pts: cv.add_point(W.at(q.x, q.y, 0.02))
-	cam.look_at_from_position(W.at(20.4, 34.4, 0.62), W.at(48, 55, 1.0)); cam.current = true; hud.fade(0.0, 3.0); var L := cv.get_baked_length(); var t := 0.0; var T := 15.5; var said := false; var ti := false
-	while t < T and not skip:
-		t += get_process_delta_time() if not Game.test else 99.0; var k := 1.0 - pow(1.0 - clampf(t / T, 0, 1), 1.7); var p := cv.sample_baked(k * L); var q := cv.sample_baked(minf(k * L + 1.5, L)); car.position = p; if p.distance_to(q) > 0.1: car.look_at(Vector3(q.x, q.y, q.z)); cam.look_at_from_position(W.at(20.4, 34.4, 0.62 + t * 0.03), W.at(48, 55, 1.0).lerp(car.position + Vector3(0, 0.8, 0), smoothstep(6.0, 14.0, t)))
-		if t > 1.6 and not said: said = true; Snd.say("p08", null, -2.0)
-		await get_tree().process_frame
-	await _w(1.6); if is_instance_valid(hum): hum.stop()
-	Snd.at("switch", car.position, 0.0); for l in ls: l.visible = false
-	await _w(1.6); Snd.at("car_door", car.position, 0.0, 30.0); await _w(1.6); await hud.fade(1.0, 1.4); Snd.ui("boom", -2.0, 0.6); await hud.title("FERMI", "Where is everybody?", 3.2, 150); W.fog_mul = 1.0; W._apply(); car.queue_free()
+	skip = false; var f := Film.new(self); add_child(f); await f.play(); f.queue_free()
 func finish() -> void:
 	Game.cine = true; Snd.shut_up(); await hud.title("To be continued", "Chapter Five: November 8", 4.0, 60); await hud.title("Fermi", "A WhitCo Productions game", 3.0, 60)
 	if Game.test: return

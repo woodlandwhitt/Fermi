@@ -6,7 +6,7 @@ var wake := 0.0
 var st := "off"
 var spot := 0
 var warned := false
-const SPOTS := [Vector3(2.5, 6.62, 0.6), Vector3(6.4, 6.62, -1.2), Vector3(-2.5, 6.62, -2.0), Vector3(0.0, 6.9, -4.6)]
+const SPOTS := [Vector3(2.6, 6.61, 0.6), Vector3(6.7, 6.61, -1.2), Vector3(-3.0, 6.61, -1.6), Vector3(-3.0, 6.61, -4.9)]
 signal caught
 func _ready() -> void:
 	body = load("res://assets/creatures/rafter.glb").instantiate(); add_child(body); an = body.find_children("*", "AnimationPlayer", true, false)[0]; var mt := Mats.creature("rafter_d.jpg", "rafter_n.jpg", Color(0.95, 0.92, 0.9), 0.55, 0.3, 0.0, 9.0)

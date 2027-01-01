@@ -86,7 +86,8 @@ func stir() -> void:
 	if can_light() and burning < 0.2: Game.set_flag("ring"); W.story.dread.light_ring(); return
 	Snd.at("step_gravel_%d" % (randi() % 5), pit, -4.0, 12.0, 0.8); Game.make_noise(pit, 4.0, "ash")
 	if burning > 0.2: Game.toast.emit("It gives no heat at all."); return
-	if not Game.flag("ash"): Game.set_flag("ash"); Game.toast.emit("Hearing aids. Forty or fifty of them, burned down to the wire."); if Game.lines.has("n130"): W.once("n130")
+	if not Game.flag("ash"):
+		Game.set_flag("ash"); Game.toast.emit("Hearing aids. Forty or fifty of them, burned down to the wire."); if Game.lines.has("n130"): W.once("n130")
 	else: Game.toast.emit(["Warm on the side facing the trees.", "A key. It doesn't fit anything here.", "Teeth of a zipper. A lot of zippers."].pick_random())
 func sit(_p: Vector3, _a: float) -> void: Snd.at("chair", pit, -6.0); Game.toast.emit("You'd have your back to the trees.")
 func light_fire(v: float, now := false) -> void:
@@ -94,7 +95,7 @@ func light_fire(v: float, now := false) -> void:
 	if v > 0.05 and snd == null: snd = Snd.loop_at("fire", fire, -2.0, 16.0)
 ## The chairs face the fire. After dark they face the house.
 func turn_chairs(at_house: bool) -> void:
-	for c in chairs: var p: Vector3 = c[0].position; var t := Vector3(-0.9, 0, -4.0) if at_house else pit; c[0].rotation_degrees.y = rad_to_deg(atan2(t.x - p.x, t.z - p.z))
+	for c in chairs: var p: Vector3 = c[0].position; var t := Vector3(3.2, 0, -4.8) if at_house else pit; c[0].rotation_degrees.y = rad_to_deg(atan2(t.x - p.x, t.z - p.z))
 # ---------------------------------------------------------------- the limb over it, and the lantern
 func _limb() -> void:
 	var o: Array = W.lay.over; var p := Vector3(o[0], o[1] - 0.1, o[2]); W.multi(W.things.pm.overhang, [Transform3D(Basis(), p)], 230.0); var b := StaticBody3D.new(); add_child(b); W._trunk(b, p, 0.52)
@@ -128,13 +129,13 @@ func _stand() -> void:   # it faces the track
 	W.things.tape4 = W.prop("portable_cassette_player", sx * Vector3(0.40, 1.12, 1.33), 270.0, {"pitch": -90.0, "s": 1.25, "prompt": "Tape player", "act": func(): Game.set_flag("play_tape4")}); W.led(sx * Vector3(0.36, 1.27, 1.42))
 	var n: StaticBody3D = W.box_body(sx * Vector3(0, 1.3, 1.52), Vector3(0.5, 1.4, 0.1)); n.collision_layer = 2; W.act_on(n, "Climb", func(): Snd.at("creak_big", stand + Vector3(0, 2, -1), -4.0); Game.toast.emit("The third rung is wet. Somebody has just been up it."))
 	W.note(sx * Vector3(-0.50, 1.45, 0.02), Vector3(0, 90, -3), "Count", "From up here I can see the back door, the fire and both ends of the track.\n\nMonday, two. Tuesday, four.\n\nToday I stopped counting when one of them looked up.\n\nThey are learning stairs.", "")
-func _smoke() -> void:   # the small square building by the big tree
-	smoke_x = Transform3D(Basis(Vector3.UP, 0.0), W.on(22.35, 3.75, 0.16))
+func _smoke() -> void:   # the little red brick smokehouse by the big tree
+	var ls: Dictionary = W.lay.smoke; smoke_x = Transform3D(Basis(Vector3.UP, deg_to_rad(ls.yaw)), Vector3(ls.x, ls.y, ls.z))
 	for c in W.things.outb.find_children("Smoke*", "", true, false): if c.get_parent() == W.things.outb: c.transform = smoke_x
 	var d := Node3D.new(); add_child(d); d.transform = smoke_x; W._door(d, ["smoke", "door_cellar", Vector3(-2.15, 0.06, 0.77), 90, -105, Vector3(1.12, 0.92, 1)]); var cm: Mesh = W.things.pm.hung_coat; var fs := [["denim_fabric", Color(0.34, 0.38, 0.46)], ["knitted_fleece", Color(0.62, 0.30, 0.12)], ["hessian_230", Color(0.46, 0.38, 0.27)], ["denim_fabric", Color(0.16, 0.16, 0.15)], ["knitted_fleece", Color(0.20, 0.25, 0.19)], ["rough_linen", Color(0.62, 0.58, 0.24)]]; var i := 0
 	for z in [-1.25, 0.0, 1.25]:
 		for k in 6:
-			var h := Vector3(-1.66 + k * 0.68, 1.95, z); if absf(z) < 0.1 and k in [0, 1, 2]: continue
+			var h := Vector3(-1.66 + k * 0.68, 2.0, z); if absf(z) < 0.1 and k in [0, 1, 2]: continue
 			if i in [4, 9, 12, 14]: i += 1; continue
 			var c := MeshInstance3D.new(); c.mesh = cm; var q: Array = fs[i % 6]; var m: StandardMaterial3D = W.fabric(q[0], q[1], 1.6); m.cull_mode = BaseMaterial3D.CULL_DISABLED; c.material_override = m; d.add_child(c); c.position = h; c.rotation.y = PI / 2 + sin(i * 2.3) * 0.5; c.scale = Vector3(1.0, 1.0 + 0.06 * sin(i * 1.7), 1.15); c.visibility_range_end = 26.0; hooks.append(smoke_x * h); i += 1
 	W.note(smoke_x * Vector3(2.06, 1.45, 0.72), Vector3(0, -90, 2), "Lost property", "Hunter, November.\nHunter, November.\nThe Amick boy.\nMeter reader, tag says Gloria.\nHunter.\nMr. Amick, looking for his boy.\n\nThey take their coats off before they go and stand. I don't know why. I hang them up so they'll be dry.\n\nRuth's is at the house.", "coats"); W.put_zone(d, "yard")

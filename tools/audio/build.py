@@ -23,21 +23,28 @@ def loop(x,cf=2.):
 def ir(sec,lpf,seed=1): r=np.random.default_rng(seed);n=int(sec*SR);h=r.normal(size=n)*np.exp(-np.arange(n)/SR*6.9/sec);h=lp(h,lpf);return h/np.sqrt((h**2).sum())
 def verb(x,sec,mix,lpf=3500): return np.pad(x,(0,int(sec*SR)))+mix*np.pad(fftconvolve(x,ir(sec,lpf)),(0,1))
 noise=lambda s:R.normal(size=int(s*SR));T=lambda s:np.arange(int(s*SR))/SR
+def raw(i):   # this build's performance of a line, or the last one if there isn't one
+    f=A+f'voice/z3/{i}.wav';return librosa.load(f if os.path.exists(f) else A+f'voice/raw/{i}.wav',sr=SR)[0]
+def level(x,db,ratio=2.2,knee=-26):   # evens a performance out, so a murmur still carries on a phone
+    e=np.sqrt(np.convolve(x**2,np.ones(int(.05*SR))/int(.05*SR),'same')+1e-10);d=20*np.log10(e/(rms(x)+1e-9));g=np.where(d>0,-d*(1-1/ratio),np.clip(-d*.25,0,4));g=np.convolve(g,np.ones(int(.03*SR))/int(.03*SR),'same');return nrm(x*10**(g/20),db)
 def voices(only=None):
     for i,(who,_,_) in L.items():
         if only and i not in only: continue
-        x,_=librosa.load(A+f'voice/raw/{i}.wav',sr=SR);x=fade(hp(x,70),.004,.05)
+        x=fade(hp(raw(i),70),.004,.05)
         if i[0]=='m' and i[1:].isdigit(): save('voice/'+i,mimic(nrm(x,-20),i),.45);continue
-        if who=='walt':
-            x=nrm(x,-18);n=len(x)+int(.35*SR);x=np.pad(x,(int(.12*SR),n-len(x)-int(.12*SR)));t=np.arange(n)/SR
-            w=t+.0011*np.sin(2*np.pi*.7*t)+.00012*np.sin(2*np.pi*9.3*t+1);x=np.interp(w*SR,np.arange(n),x);x=bp(soft(x,2.1),130,5200)*(1-.12*np.clip(np.interp(t,np.arange(0,t[-1]+1,.13),R.normal(size=len(np.arange(0,t[-1]+1,.13)))),0,2))
-            x=nrm(x,-19)+bp(noise(n/SR+.01)[:n],700,7000)*.0055
-        elif who in('dale','carol','mach'): x=nrm(bp(soft(nrm(x,-16),2.6),320,3300),-20);x=x+bp(noise(len(x)/SR+.01)[:len(x)],400,3000)*.004
-        elif who=='nell': x=nrm(x,-20)
-        elif who=='whis': x=nrm(hp(x,140),-24)
+        if who=='walt' and i[0]=='p':   # the opening: in the room with him, with the machine running
+            x=level(np.pad(x,(int(.1*SR),int(.3*SR))),-18);n=len(x);x=nrm(verb(x,.42,.07,5200)[:n],-18)+bp(noise(n/SR+.01)[:n],700,7000)*.0022
+        elif who=='walt':
+            x=level(x,-18);n=len(x)+int(.35*SR);x=np.pad(x,(int(.12*SR),n-len(x)-int(.12*SR)));t=np.arange(n)/SR
+            w=t+.0008*np.sin(2*np.pi*.7*t)+.00008*np.sin(2*np.pi*9.3*t+1);x=np.interp(w*SR,np.arange(n),x);x=bp(soft(x,1.5),95,7600)*(1-.07*np.clip(np.interp(t,np.arange(0,t[-1]+1,.13),R.normal(size=len(np.arange(0,t[-1]+1,.13)))),0,2))
+            x=nrm(x,-18.5)+bp(noise(n/SR+.01)[:n],700,7000)*.0042
+        elif who in('dale','carol','mach'): x=nrm(bp(soft(nrm(x,-16),2.2),300,3500),-19.5);x=x+bp(noise(len(x)/SR+.01)[:len(x)],400,3000)*.0035
+        elif who=='nell': x=level(x,-19.5)
+        elif who=='whis': x=level(hp(x,130),-22.5)
+        elif who=='ruthday': x=nrm(hp(x,110),-20)
         elif who=='ruth':
             y=librosa.effects.pitch_shift(x,sr=SR,n_steps=-3);x=nrm(verb(lp(x+.55*np.pad(y,(300,0))[:len(x)],5200),2.4,.5,2400),-22)
-        save('voice/'+i,x,.45)
+        save('voice/'+i,x,.5)
 def slices(src,name,k,db=-23,mind=.24,ln=.42):
     x=hp(load(src),45);e=librosa.onset.onset_detect(y=x,sr=SR,units='samples',backtrack=True,delta=.06,wait=int(mind*SR/512));c=[]
     for a in e:
@@ -85,6 +92,20 @@ def synth():
     x=sum(np.sin(ph*k+k*.3)*np.exp(-((k*440-280)/520)**2*.5)/k**1.1 for k in range(1,9))+.05*bp(noise(len(t)/SR+.01)[:len(t)],300,1800);x=x*lp(am,14);x=x+.25*bp(x,900,1500);h=nrm(x,-20);save('sfx/hum',h)
     y=verb(lp(h,2300),3.2,.9,2000);save('loop/hum_far',np.stack([y,np.roll(y,1300)],1)*.8,.5);z=bp(soft(nrm(h,-15),2.4),260,2600);save('loop/hum_radio',nrm(z+.10*bp(noise(len(z)/SR+.01)[:len(z)],300,5000)*rms(z)*4,-20))
     t=T(4.2);x=np.sum([np.sin(2*np.pi*f*t*(1+.0008*k))*e(np.abs(t-3.9),.9) for k,f in enumerate((92,97.5,138,146,277,293,415,440,622))],0);save('sfx/swell',nrm(np.stack([x,np.roll(x,700)],1)*np.clip(t/4,0,1)[:,None]**2,-16,.95))
+def farm13():
+    """Build 1.3: a dog that isn't one, a hearing aid that can hear itself, and a clock being wound."""
+    x,_=librosa.load(A+'new/dogs/719810.ogg',sr=SR);x,_=librosa.effects.trim(x,top_db=38);x=fade(x,.002,.05);y=verb(x,1.5,.16,2600)   # one bark, and the yard it was let go in. Always the same one
+    save('sfx/bark',nrm(y,-15,.94))
+    t=T(2.6);k=np.clip(t/.5,0,1)**2*np.clip((2.6-t)/.3,0,1);f=2760+34*np.sin(2*np.pi*.9*t)+160*np.clip((t-1.3)/.4,0,1);ph=2*np.pi*np.cumsum(f)/SR;x=np.sin(ph)*k*(1+.16*np.sin(2*np.pi*6.3*t))+.16*np.sin(2*ph+1)*k+.05*bp(noise(2.61)[:len(t)],1500,6000)*k
+    save('sfx/squeal',nrm(soft(x,1.4),-21,.8));one('wind_key_0','wind_key',-22,0,2.6)
+def farm14():
+    """The cat who waits at the porch door, and the one who only looks like her."""
+    c=lambda n,a=0,b=None:(lambda x:x[int(a*SR):int(b*SR) if b else None])(librosa.load(A+f'new/cats/{n}.ogg',sr=SR)[0]);tr=lambda x:librosa.effects.trim(x,top_db=36)[0]
+    for i,x in enumerate((c('meow2_0'),c('meow2_1'),c('meow2_2',.38,1.6))): save(f'sfx/meow_{i}',fade(nrm(tr(x),-20,.9),.003,.06))
+    for i,(a,b) in enumerate(((.5,1.75),(2.25,3.45),(4.5,6.0))): save(f'sfx/scratch_{i}',fade(nrm(hp(c('meow_0',a,b),420),-21,.9),.01,.08))
+    save('sfx/growl',fade(nrm(tr(c('growl_0',0,2.6)),-21,.9),.02,.25))
+    x=tr(c('meow2_0'));n=len(x);k=int(.11*SR);a=int(n*.30);st=x[a:a+k]*np.hanning(k)**.25;y=np.concatenate([x[:a],st,st,st,st*.9,x[a:]]);y=librosa.effects.pitch_shift(y,sr=SR,n_steps=-3.4);t=np.arange(len(y))/SR
+    w=np.cumsum(1-.34*np.clip((t-t[-1]*.45)/(t[-1]*.55),0,1));m=int(len(y)*1.22);z=np.interp(np.linspace(0,len(y)-1,m)**1.0*1.0,w,y);lo=librosa.effects.pitch_shift(z,sr=SR,n_steps=-12);z=z+.8*lp(lo,1900);save('sfx/meow_wrong',fade(nrm(verb(soft(nrm(z,-18),1.6),1.2,.12,2600),-18,.9),.004,.2))
 def mimic(x,i):
     """A voice put together by something that has only heard it: each piece at its own pitch, a stuck syllable, and another throat underneath."""
     r=np.random.default_rng(sum(map(ord,i)));e=lp(np.abs(x),18);q=max(.02,np.quantile(e,.35));cuts=[0];k=int(.16*SR)

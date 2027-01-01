@@ -48,12 +48,17 @@ jobs:
       - name: Import
         run: godot --headless --path game --import
 
-      - name: Walk every route
+      - name: Walk every route and spring every scare
         run: |
+          python3 tools/check_nesting.py
           timeout 900 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/walk.tscn 2>&1 | grep -E "^(OK|STUCK|WALKED)|SCRIPT ERROR" | tee walk.txt
           grep -q WALKED walk.txt && ! grep -qE "STUCK|SCRIPT ERROR" walk.txt
           timeout 600 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/extras.tscn 2>&1 | grep -E "^(OK|FAIL|EXTRAS)|SCRIPT ERROR" | tee extras.txt
           grep -q "EXTRAS OK" extras.txt && ! grep -q "SCRIPT ERROR" extras.txt
+          timeout 900 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/tricks.tscn 2>&1 | grep -E "^(OK|FAIL|TRICKS)|SCRIPT ERROR" | tee tricks.txt
+          grep -q "TRICKS OK" tricks.txt && ! grep -q "SCRIPT ERROR" tricks.txt
+          timeout 120 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/paws.tscn 2>&1 | grep -E "^(OK|FAIL|PAWS)|SCRIPT ERROR" | tee paws.txt
+          grep -q "PAWS OK" paws.txt && ! grep -q "SCRIPT ERROR" paws.txt
 
       - name: Export
         env:

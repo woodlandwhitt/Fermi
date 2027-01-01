@@ -56,6 +56,9 @@ Nine feet tall. Skin like wet limestone, arms to its shins. It has no face. Wher
 - **Tell:** the world goes silent in layers. Insects first, then wind, then your own steps. The recorder needle falls *below* zero.
 - **Survive:** stop moving, hold your breath, hide, move under gusts, or throw a noise somewhere else.
 - **Fails you when:** you run, slam a door, knock something over, or panic-breathe after holding too long.
+- **How it thinks:** see section 5. It is a real neural network, it is never told where you are, and it remembers where you like to hide.
+- **Body language:** its head goes where its thoughts are. Watch the head, and you will know before the rest of it moves.
+- **If it puts its ear to the wardrobe you are in,** do not breathe.
 
 ### Everybody
 
@@ -65,6 +68,7 @@ The people in the field. Work clothes, a blouse and skirt, a hunter's coat, all 
 - **Tell:** the count is wrong. There were eleven. Now there are twelve.
 - **Survive:** keep them lit and keep them in sight. Walk backwards. Save your battery.
 - **Fails you when:** the light dies, or you turn around for too long.
+- **How they think:** each one runs its own copy of one small network. They notice which way you never look, and that is the way they come.
 
 ### The Rafter
 
@@ -76,12 +80,13 @@ It lives folded up in the barn roof like a hung harness. Too many joints. Milk-w
 
 ### The Uprights
 
-White-tailed deer, standing at the tree line on their hind legs, the way a person would stand if they had only had it described to them. Down on all fours, in fog, you would take one for a deer. Its front legs are a little too long, and they end in hands.
+White-tailed deer, standing at the tree line on their hind legs, the way a person would stand if they had only had it described to them. Down on all fours, in fog, you would take one for a deer. Its front legs are a little too long, and they end in hands. On all fours they stand on hands. Each one lifts limp, swings forward, and is put down flat with the fingers spread.
 
 - **Rule:** they do what you do. Stand and they stand. Walk and they walk, toward you. Run and they run, and they are faster.
 - **Tell:** antlers in the fog at the height of a man's hat.
 - **Survive:** get down on the ground. They get down too, and after a while they remember what they are and wander off.
 - **Fails you when:** you stand up in the middle of them. They all stand up at once.
+- **How they think:** the same network as the people in the field, with a different rule. When there are three or more, some of them walk to where you are going to be.
 
 ### The one in the blanket
 
@@ -99,7 +104,7 @@ Wild turkeys. They were here first and they are not on anyone's side.
 - **Rule:** harmless. They are the farm's warning system.
 - **Tell:** they gather in a ring around something. When all of them face the same way, that is where the Hush is.
 
-### The cat
+### The cats
 
 A cream cat with a black mask, a black tail and white toes. She was Ruth's. She lives in the back room, on the rug, with a blue feather toy.
 
@@ -108,29 +113,81 @@ A cream cat with a black mask, a black tail and white toes. She was Ruth's. She 
 - **Fetch:** throw her feather and she brings it back to your feet. Throw it out of the room, into the dark, and she won't go after it. It comes back anyway.
 - **Seen elsewhere:** sitting in the dark end window of the cottage, up the lane, looking at you. Walk up to it and the window is empty.
 
-### The vultures
+**The grey one** isn't theirs. Taupe grey, white bib, white feet. She waits on the porch among the rugs and the steel bowls. When she sees you in the back room she comes to the storm door and puts her feet on the glass. Let her in and she goes straight to the fire.
 
-Six black vultures in a dead tree by the cottage lane. They do not leave and they do not open their wings.
+Walter's note is on the wall beside that door: *Let her in. She only wants the fire. Count the cats first. If there is a grey one in here already, leave the door shut.*
 
-- **Rule:** harmless. They watch you.
-- **Tell:** when they all turn away from you at once, look where they are looking.
+- **The other one.** Some time after she is in, there is scratching at the glass again. The same cat, the same white feet. The one by the fire is growling at it. Look at it for long enough and it speaks, in Ruth's voice, and then it stands up, and goes on standing up, until its face is level with yours. Afterwards there are two long smears down the glass.
+- **If you open the door to it,** there is nothing on the mat. The door shuts itself. The bolt goes across by itself. "Found you."
+
+### The buzzards
+
+Six black vultures. There are no songbirds left on the farm, no crows and no hens. Buzzards have no voice box. They can't make a sound, and that is why they are still here.
+
+- **Rule:** harmless. They only move when you aren't looking, and each time they have moved they are nearer: the dead tree by the cottage lane, then the barn roof, then the house, then the porch rail beside the way you came out.
+- **Tell:** all six face the same way. That is where it is.
+- **Gift:** they like shiny things. Look on the ground under where they were sitting.
+
+### Biscuit
+
+The dog. Her shed, her chain and her dish are still in the white shed's yard. Something in there barks. It is always the same bark.
+
+- **Rule:** pull the chain, if you want to know how long it is.
 
 ### Whoever is in the cottage
 
 Nobody has lived there since Nell was six. The porch light is on its own meter and has never been off.
 
-- **Rule:** it answers a knock with the same number of knocks, from the other door, close to the floor.
-- **Tell:** now and then a light comes on behind the third blind. Somebody is standing there. Then their head tips over to one side.
+- **Rule:** every knock gets a different answer, and there are five of them. After that it doesn't answer any more.
+- **Tell:** now and then a light comes on behind the third blind. Somebody is standing there. There are four different people, one time each.
 
 ### Ruth
 
 One of Everybody, and the only one who moves toward you slowly. She hums. She is the last thing in the game that is loud.
 
-## 5. Chapters
+## 5. How they think
+
+Three small neural networks run on the phone while you play. None of them uses the internet, and none of them is ever told anything it couldn't know.
+
+### The hunter
+
+It is blind, so it has to work out where you are from what it hears. Two networks do that, twice a second:
+
+1. **Belief.** For every room, doorway and hiding place on the floor plan, how likely is it that somebody is there right now? A sound on the stairs pushes the number up there. Standing in an empty room pushes it down. Silence lets it spread out through the doors, the way a person could have walked.
+2. **Will.** Given all those numbers: go where, and should it walk, run, or stand still and listen?
+
+They were trained on many thousands of simulated hunts through the real floor plan, against people who creep, people who run, people who hide and people who throw things. The only reward was finding somebody. `tools/mind/train.py` is the whole of it.
+
+**It goes on learning while you play.** Each time a hunt ends it finds out where you really were, and it shifts its own weights towards having known. Hiding places you use a lot get checked first. This is saved between games. Settings has a button that makes it forget you.
+
+**It learns your tricks.** Throw a can down the hall and it will go and look. But it keeps count of how often a noise like that was really you. By the fourth one it stops where it is and listens the other way.
+
+**It eases off.** Each time it gets you in the same chapter it hears about a tenth less, four times at most. It never stops being dangerous.
+
+**What it heard.** After it has had you, the screen shows the floor plan, every noise it picked up, what it made of them and the way it came. None of that is made up for show. There is also a switch in Settings that puts its thoughts in the corner of the screen while it is still looking for you.
+
+### The people in the field, and the deer
+
+One network, 592 numbers, shared by all of them. Each one runs it for itself, four times a second, and gets only what somebody standing there could see: where you are, which way you are facing, who is next to it, and which directions you have a habit of not checking. It answers with one step. Nobody is in charge and nobody told them to surround you. `tools/mind/pack.cpp` is the training. Only three may come right up to you at a time. The rest wait their turn, all the way round. Look at one and it stops, and it takes most of a second to dare again, so looking behind you is worth doing.
+
+Measured in the real field, sixty different walks of each kind. Before the network, somebody who hurried across was caught 17% of the time and somebody who kept checking behind was caught 25%, so being careful didn't help. Now it is 57% for the one who hurries and 20% for the one who checks (give or take about ten). If they catch you twice, they ease off a little.
+
+### The director
+
+A third network learns what makes you jump. After every fright it watches what you do for two seconds: how fast you look round, whether you run or freeze, whether the light comes on, how hard you breathe. Then it learns from that, there and then, and uses it to choose the next one. People who hate things behind them get things behind them. Nothing it does is ever repeated.
+
+## 6. Chapters
 
 ### Prologue: Where Is Everybody
 
-*Cinematic. Two minutes.* Tape hiss. Walter tells the Fermi story over a field of stars. A patch of them goes dark, and the dark patch moves. A bright November afternoon in 2016, from a small plane: the red roofs, the barn, the lane, washing on a line. A camera shutter. The picture freezes, and we push in on one figure in the field. Black. Headlights come up a lane in fog. Title.
+*Cinematic. Two minutes, filmed on the real farm inside the game.*
+
+1. **The cellar.** Tape reels turning under one bulb. An old man in headphones, from behind, telling the Fermi story to a microphone. Then from the front. "Where is everybody?" The bulb flickers, and somebody is standing behind him. It flickers again, and nobody is.
+2. **The years.** Up past the dishes and over the lit house until there is nothing but stars. Then one corner of the yard, over and over: a man, a woman and a child. A man and a woman. A man. Nobody.
+3. **The quiet.** "And then it came to me to wonder what they were all being so quiet about." The windows go out one at a time. So do the stars.
+4. **November 8, 2016.** A bright afternoon. Ruth is a shape behind a sheet on the line, humming. She stops. The humming doesn't. "Walt?" The shadow of a small plane goes across the washing, and when it has passed there is only the washing.
+5. **The photograph.** A shutter. The picture, and the figure in the far field.
+6. **Ten years later.** Tail lights in fog, and Dale's message. The headlights go by from the far side of a row of people standing in the corn. Then from an upstairs window, over somebody's shoulder, two lights coming through the fog. Then the house, from the same spot as all those years ago. The engine stops and the headlights go out. The power has been off for nine days. A light comes on downstairs, and somebody is standing in front of it. It goes off. It comes on again, and they are at the glass. Title.
 
 ### Chapter 1: The Ninth Day
 
@@ -138,8 +195,11 @@ One of Everybody, and the only one who moves toward you slowly. She hums. She is
 
 - Find the spare key under the geraniums. Let yourself in. Everything is where it was ten years ago.
 - **The barn.** Stand under the overhang and somebody starts to walk in the loft. The steps come across the boards until they are over her head, and then they follow her.
-- **The spring house.** There is a small window in the middle of the lane gable. Somebody is standing behind it with their back to the glass. Walk up and look, and the head comes round. Only the head.
+- **The spring house.** There is a small window in the middle of the lane gable. Somebody is standing behind it with their back to the glass. Walk up and look, and the head comes round. Only the head. On the far side is a deep plank door, nailed up and packed with felt, and an iron hand pump. It is dry for three strokes. On the fourth, something comes up the pipe, and it is Ruth's voice.
 - **The fire pit.** Behind the house, at the edge of the trees, a lantern is burning over a cold fire. Three kitchen chairs have been carried out. The ashes are full of hearing aids.
+- **The attic.** Up the narrow stairs by the landing. There is a chair, and a listening horn as long as a man. It is pointed at the floor.
+- **The wall by the kitchen door** has pencil marks on it. Nell, 4. Nell, 5. They stop at twelve. Above them is one at six foot four, in the same hand, for every year since 2016.
+- **The white shed** was the dog's. Her chain is still staked down in the yard.
 - **The woods** are open from the start, for anyone who wants to. Whoever walks there does not walk alone.
 - The answering machine has three messages. The third is nine minutes of wind. Then the wind stops, and the message keeps going.
 - The power is out. A fuse is missing. There are spares in the spring house.
@@ -153,11 +213,12 @@ One of Everybody, and the only one who moves toward you slowly. She hums. She is
 *Night. The house, with something in it.*
 
 - The Hush comes in by the front door. The player learns to hide, to hold their breath and to use the wind.
+- There are fifteen places to hide. Something different is waiting in every one of them.
 - The cellar key is in the grandfather clock. The clock chimes when it is opened.
 - A wind-up alarm clock can be set and left somewhere else.
 - **The listening room.** Walter's receiver, his tapes, his tally: eleven names, then his own handwriting, very neat: *12. Me.*
 - **Set piece:** the cellar phone rings. Every ring is a dinner bell. It is Dale. He can see her lights from his kitchen. He wants to know who all those people are in her field.
-- The low door out of the listening room opens under the porch, into the dark space below the house.
+- The low door out of the listening room opens under the porch, into the dark space below the house. Its panes have been painted black from the inside.
 - To hear what Walter heard, both dishes have to be turned toward the tree. The crank is in the barn.
 
 ### Chapter 3: Everybody
@@ -205,11 +266,11 @@ One of Everybody, and the only one who moves toward you slowly. She hums. She is
 
 There is a fourth ending for players who never once let the needle touch red.
 
-## 6. Features
+## 7. Features
 
 | Feature | How it works | Build 1 |
 |---|---|---|
-| Flashlight | Drains, flickers near entities, can be shaken back to life, takes batteries | Yes |
+| Flashlight | Drains, flickers near entities, can be shaken back to life, takes batteries. Reload from the bag, with R, or with the button that appears when it runs low | Yes |
 | Inventory | Keys, fuses, batteries, tapes, clock, crank. Inspect and use | Yes |
 | Recorder meter | A needle shows your noise. It falls below zero near the Hush | Yes |
 | Hold breath | Quiet for a few seconds, then a loud gasp | Yes |
@@ -218,9 +279,12 @@ There is a fourth ending for players who never once let the needle touch red.
 | Touch almost anything | Doors, drawers, taps, switches, clocks, phones, chairs. Loose things can be picked up and thrown | Yes |
 | The photograph | Rendered from the real game world, and it changes | Yes |
 | Free roam | Walk the farm by day, dusk or night, with a fog control, with or without entities | Yes |
-| Hiding | Wardrobes, the closet, the pantry, under the listening-room desk | Yes |
-| The cat | Watches the Hush through walls. Can be petted, if she'll have you, and plays fetch | Yes |
+| Hiding | Fifteen places: beds, wardrobes, the bath, behind the coats, under the kitchen table, the eaves | Yes |
+| The neural networks | The hunter, the people in the field and the director. See section 5 | Yes |
+| What it heard | After it gets you, the floor plan, your noises and the way it came | Yes |
+| The cats | One watches the Hush through walls. One wants to be let in. Can be petted, if she'll have you, and plays fetch | Yes |
 | The cottage | A porch light that never goes off, two doors to knock on, a blind that lights up | Yes, from outside |
+| The tree house | Up a climbing wall on the tree side, with a swing set against it | Yes |
 | The woods | The real track behind the house, a footpath, a deer stand, a fallen tree, about a thousand trunks you can walk between | Yes |
 | The fire pit | Stones, chairs, a lantern you can put out. After dark it can be lit, once | Yes |
 | The Uprights | Copy your legs. Stand, walk, run or get down, and so do they | Yes |
@@ -229,30 +293,36 @@ There is a fourth ending for players who never once let the needle touch red.
 | Tapes | Found through the house, replayable from the bag | Yes |
 | Chapters 5 to 7 | Written above | Next builds |
 
-## 7. The farm
+## 8. The farm
 
 The game world follows the real place it is based on, from satellite measurements, an aerial photograph and video taken on foot. Every building stands where the real one stands, at the angle it really stands at.
 
-- **The house.** White painted brick with a small red star on the lane gable, red metal roof with red edges, white chimneys at both ends and a small brick one on the low wing behind. The double porch is as long as the rest of the front and is closed at its far end by a solid wall with a black twig wreath on it. The ground falls away under the porch and leaves a dark open space.
+- **The house.** White painted brick with a small red star on the lane gable, red metal roof with red edges, white chimneys at both ends and a small brick one on the low wing behind. The double porch is as long as the rest of the front and is closed at its far end by a solid wall with a black twig wreath on it. The porch door is the left-hand opening, a metal storm door with a bar across the middle, a kick board, an alarm company's sticker, a small window over it and a wreath each side. The opening beside it is a window with black shutters. The floor is narrow bare boards, bleached tan, running out from the wall. On them: a long red rug, two blue floral mats, a black rocker, a couch and the cat's bowls. The ground falls away under the porch and leaves a dark open space.
 - **The front steps.** Seven risers of dark red brick from a basket-weave landing down to flagstones, with geraniums, a holly and a rose bush. A second flight goes up to the porch beside a mossy handrail. A narrow stone path runs from the flagstones to the spring house.
 - **The barn.** A white bank barn, parallel to the house and off to one side. Wide painted boards, two tall doors outlined in dark red with rounded panels, one small dark red window at each side, a thin red line along the eave and the lower edge. The lane-end corner is cut up over an open bay, with white posts. Red doors and posts underneath, whitewashed stone at the ends, a red finial on the ridge.
 - **The spring house.** Brick, by the lane. A small two-over-two window sits in the middle of the lane gable in a pale peeling frame, over a strip of white stone. There is a corner re-pointed in cream mortar, and a crack running down from under the window. The other half is an open bay with a riding mower, a bicycle, a crate and a bin of white bags, under a grey board gable.
-- **The small shed.** Square and white with a red gable roof, by the big cottonwood. It is in every aerial picture of the place.
-- **The back of the house.** A back door at the end of the hall with a concrete stoop, a walled patio, a low wing with a brick chimney, and a stretch of pale dead grass running back to the trees.
+- **The smokehouse.** Small, square and red brick under a red gable roof, out past the end of the porch.
+- **The kitchen wing.** Long and low, behind the right-hand half of the house, with its door on the side that faces the patio. A side entry with its own small gabled roof and steps joins it to the house. Its door has glass in the top and two little curtains, tied back.
+- **The patio.** A wide apron of pale concrete filling the corner between the house and the kitchen, with two round iron tables and a parasol. It has no walls.
+- **The shelter.** A long open shed on posts beyond the kitchen, for firewood, with the washing line behind it.
+- **The path.** Flagstones from the front steps along the right-hand side of the house to the side door and the kitchen.
+- **The tree house.** On four posts against a big spruce behind the patio, with a climbing wall on the tree side and a swing set fixed to the left of it.
+- **The barn hill.** A grass ramp up to the big doors, held in on both sides by low walls of the same grey limestone that comes up everywhere else here.
 - **The fire pit.** At the tree line, straight back from the middle of the house, under one long low limb.
 - **The woods and the track.** The tree line is traced from winter aerial photographs, and the ground is laser survey. An old wide track runs through the trees about sixty metres behind the house, on a slightly raised bed with two ruts, with limestone breaking the surface in rows beside it.
 - **The cottage.** At the end of the lane, past the barn: long, low and white, with a lower wing on the right. One porch runs across the front on three dark posts. Under it, from left to right: a nine-pane window, a red board with a yellow star, a louvred shutter, a half-glass door, another window, a second door, the lamp, and a third window. A red stepladder, a yellow watering can, buckets, a heap of tarps, a rusted plant cone and a heater have collected along the wall. A big iron ball sits at one end, and a tyre and tall red grasses at the other.
-- **The white shed.** Across the yard. Peeling clapboard gable with three tall nine-over-nine windows in grey-green casings, the middle sash missing, and round bales stacked beside it.
+- **The white shed.** Across the yard. Peeling clapboard gable with three tall nine-over-nine windows in grey-green casings, the middle sash missing, and round bales stacked beside it. The yard side has a second window, a door up two steps and a dog run in chain link.
 - **The lane.** A white pickup stands near the cottage. There is a utility pole with wires to both houses, a tall blue spruce that leans and is bare low down, a treehouse on posts behind it, a chain-link fence with a gap in it, a picnic table, a pale blue bench, and a dead tree full of vultures.
 - **The front room.** Sage green walls, fluted white door casings with corner blocks, a wide pine floor, a black turned floor lamp, a green and gold oriental rug, a burgundy sofa with orange pillows, and a long dark console with a red top. A white baby gate closes off the back room, where a striped blanket hangs over the armchair.
 - **The land.** Real elevation. An enormous cottonwood with ivy up the trunk, twin dishes in front of a clipped hedge with a gap in it, a row of small cedars, and one red maple halfway down the lane. Limestone country like this is full of sinkholes, which is where Chapter 6 goes.
 
 The game never names the road, the town or the address.
 
-## 8. Build plan
+## 9. Build plan
 
 1. **Build 1:** prologue, Chapters 1 to 3, free roam.
 2. **Build 1.2:** the barn and spring house corrected, the woods, the track and the fire pit, Chapter 4, and the director.
-3. **Next:** Chapter 5, the cottage and the daytime farm as Ruth.
-4. **Then:** Chapter 6, the cave.
-5. **Last:** Chapter 7, four endings and a harder "Noise Floor" mode.
+3. **Build 1.3:** the house, patio, kitchen wing, attic, cellar, barn hill, tree house and sheds rebuilt from aerial photographs, laser survey and video. The neural networks. A new opening. New voices.
+4. **Next:** Chapter 5, the cottage and the daytime farm as Ruth.
+5. **Then:** Chapter 6, the cave.
+6. **Last:** Chapter 7, four endings and a harder "Noise Floor" mode.

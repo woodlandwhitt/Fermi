@@ -18,7 +18,7 @@ func setup(mesh: Mesh, scl: Vector3, yaw: float, sw: float) -> void:
 	base = yaw; swing = sw; rotation_degrees.y = yaw; leaf = AnimatableBody3D.new(); leaf.sync_to_physics = false; add_child(leaf)
 	var m := MeshInstance3D.new(); m.mesh = mesh; m.scale = scl; leaf.add_child(m)
 	for i in mesh.get_surface_count(): m.set_surface_override_material(i, Mats.surface(mesh.surface_get_material(i).resource_name))
-	var b := mesh.get_aabb(); size = Vector2(b.size.x * scl.x, b.size.y * scl.y); var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = Vector3(size.x, size.y, 0.05); c.shape = s; c.position = Vector3(size.x / 2, size.y / 2, 0); leaf.add_child(c)
+	Mats.shadow(m); var b := mesh.get_aabb(); size = Vector2(b.size.x * scl.x, b.size.y * scl.y); var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = Vector3(size.x, size.y, 0.05); c.shape = s; c.position = Vector3(size.x / 2, size.y / 2, 0); leaf.add_child(c)
 	leaf.collision_layer = 1 | 2; leaf.set_meta("prompt", func(): return ("Close" if is_open else ("Unlock" if lock != "" and Game.has(lock) else "Open"))); leaf.set_meta("act", use)
 func middle() -> Vector3: return to_global(Vector3(size.x / 2, 1.0, 0))
 func use() -> void:

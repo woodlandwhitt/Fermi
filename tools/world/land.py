@@ -1,16 +1,18 @@
-"""Terrain from real elevation data, trees, corn, hedges and the scatter layout. Units are metres, origin at the house."""
+"""Terrain from laser-measured ground, trees, corn, hedges and the scatter layout. Units are metres. The game frame is square to the house: x right, z toward the front."""
 from kit import *
 import json,os
 from PIL import Image,ImageDraw,ImageFilter
 OUT='/home/claude/fermi/game/assets/world/';TX='/home/claude/fermi/game/assets/tex/';os.makedirs(TX,exist_ok=True);rng=np.random.default_rng(8)
-e=np.load('/home/claude/ref/elev.npz');H,mpp,cx,cy=e['H'],float(e['mpp']),float(e['cx']),float(e['cy']);HX,HY=cx+(-50+18)/mpp*1.0,cy-(205-35*-1*-1)/mpp   # the house, from the aerial
-def raw(x,z):
-    u=HX+x/mpp;v=HY+z/mpp;i=np.floor(u).astype(int);j=np.floor(v).astype(int);fu=u-i;fv=v-j;fu=fu*fu*(3-2*fu);fv=fv*fv*(3-2*fv);return (H[j,i]*(1-fu)+H[j,i+1]*fu)*(1-fv)+(H[j+1,i]*(1-fu)+H[j+1,i+1]*fu)*fv
 sm=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
+# ---- the map frame is metres east and south, read off the satellite picture; the game frame is turned to sit square to the house
+TH=math.radians(48);CT,ST=math.cos(TH),math.sin(TH);OX=1.7;BASE=169.55
+fwd=lambda x,z:(x*CT-z*ST+OX,x*ST+z*CT)
+inv=lambda x,z:((x-OX)*CT+z*ST,-(x-OX)*ST+z*CT)
 SV=np.array(Image.open('/home/claude/ref/survey/dem.tif')).astype(float)   # laser-measured bare ground, half a metre a cell
-for _ in range(2): SV=(SV+np.roll(SV,1,0)+np.roll(SV,-1,0)+np.roll(SV,1,1)+np.roll(SV,-1,1))/5
-def lid(x,z):
-    u=np.clip((x-.8+230)/.5,0,797.9);v=np.clip((z-2.+240)/.5,0,797.9);i=np.floor(u).astype(int);j=np.floor(v).astype(int);a=u-i;b=v-j;return (SV[j,i]*(1-a)+SV[j,i+1]*a)*(1-b)+(SV[j+1,i]*(1-a)+SV[j+1,i+1]*a)*b
+SV=(SV*2+np.roll(SV,1,0)+np.roll(SV,-1,0)+np.roll(SV,1,1)+np.roll(SV,-1,1))/6
+def dem(x,z):
+    x=np.asarray(x,float);z=np.asarray(z,float);E,S=inv(x,z);u=np.clip((E-.8+230)/.5,2,796.9);v=np.clip((S-2.+240)/.5,2,796.9);i=np.floor(u).astype(int);j=np.floor(v).astype(int);a=u-i;b=v-j
+    return (SV[j,i]*(1-a)+SV[j,i+1]*a)*(1-b)+(SV[j+1,i]*(1-a)+SV[j+1,i+1]*a)*b-BASE
 def segd(x,z,P):
     d=np.full(np.shape(x),1e9)
     for (ax,az),(bx,bz) in zip(P[:-1],P[1:]): t=np.clip(((x-ax)*(bx-ax)+(z-az)*(bz-az))/((bx-ax)**2+(bz-az)**2),0,1);d=np.minimum(d,np.hypot(x-ax-t*(bx-ax),z-az-t*(bz-az)))
@@ -20,58 +22,64 @@ def inside(x,z,P):
     for i in range(n):
         (ax,az),(bx,bz)=P[i],P[(i+1)%n];k=((az>z)!=(bz>z))&(x<(bx-ax)*(z-az)/((bz-az) or 1e-9)+ax);c^=k
     return c
-# ---- the map frame is metres east and south of the house, read off the satellite picture; the game frame is square to the house
-TH=math.radians(48);CT,ST=math.cos(TH),math.sin(TH);OX=1.7;Y0=-.75;YP=-1.5
-fwd=lambda x,z:(x*CT-z*ST+OX,x*ST+z*CT)
-inv=lambda x,z:((x-OX)*CT+z*ST,-(x-OX)*ST+z*CT)
-LANE=[(-28.3,.9),(-22.7,6.5),(-17.7,10.5),(-13.1,15),(-6.1,20.6),(1,24.4),(8.1,27.7),(14.1,30.7),(22.2,37.3),(30.3,43.3),(39.4,49.4),(49.5,56),(60,63.2),(104,92),(140,122),(176,150)]
-BARN=dict(x=-19.,z=34.4,yaw=48.);SHED=dict(x=5.3,z=17.9,yaw=-117.);WAGON=dict(x=31.9,z=-1.3,yaw=-34.6);COT=dict(x=-36.4,z=4.5,yaw=67.)
-CORN=[(-54,58),(-27,91),(20,48.5),(7,36.5),(-2,40.5),(-12,51),(-21,60),(-36,51)];WOODL=[inv(*q) for q in((133,-68),(100,-61),(85,-58),(70,-53.5),(60,-49.5),(50,-43),(40,-40),(30,-39),(20,-36.8),(14,-35.6),(8,-34.8),(0,-33.2),(-10,-31.5),(-16,-31.5),(-21,-34.5),(-35,-33.5),(-39,-24.5),(-43,-17.5),(-53.5,-16.5),(-65.8,-12.2),(-84,-2.5),(-99,3.1),(-150,40))];TREE=(16.5,-4.5);DISH=[(21.5,7.0),(23.0,6.1)]
 def spline(P,st=1.5):   # smooth a list of points
     P=[np.array(p,float) for p in P];P=[2*P[0]-P[1]]+P+[2*P[-1]-P[-2]];o=[]
     for a,b,c,d in zip(P[:-3],P[1:-2],P[2:-1],P[3:]):
         n=max(2,int(np.linalg.norm(c-b)/st))
         for k in range(n): t=k/n;o.append(tuple(.5*((2*b)+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3)))
     return o+[tuple(P[-2])]
-TRAIL=spline([(133,-91),(117,-86),(106,-80),(90,-75),(72,-71),(52,-71),(35,-69),(18,-65.5),(3,-60.5),(-12,-57),(-25,-54),(-43,-49),(-61,-37),(-78,-25.5),(-96,-20),(-114,-16)]);PIT=(1.7,-29.6);FOOT=spline([(1.2,-32.4),(-1.6,-36.0),(-4.6,-40.5),(-4.0,-46.0),(-6.6,-51.0),(-8.4,-57.6)],1.)
 def sdist(x,z,P):   # signed distance to a line: negative on the house side
     x=np.asarray(x,float);z=np.asarray(z,float);best=np.full(x.shape,1e9);sg=np.ones(x.shape)
     for (ax,az),(bx,bz) in zip(P[:-1],P[1:]):
         t=np.clip(((x-ax)*(bx-ax)+(z-az)*(bz-az))/((bx-ax)**2+(bz-az)**2),0,1);d=np.hypot(x-ax-t*(bx-ax),z-az-t*(bz-az));k=d<best;best=np.where(k,d,best);sg=np.where(k,np.sign((bx-ax)*(z-az)-(bz-az)*(x-ax)),sg)
     return best*sg
-by=math.radians(BARN['yaw']);bl=lambda x,z:((x-BARN['x'])*math.cos(by)-(z-BARN['z'])*math.sin(by),(x-BARN['x'])*math.sin(by)+(z-BARN['z'])*math.cos(by))
-def wood(x,z): # map frame: signed distance into the woods (positive = inside)
-    d=segd(x,z,WOODL);P=WOODL+[(-400,170),(-400,-150)];return np.where(inside(x,z,P),d,-d)
-base=float(raw(np.array(0.),np.array(0.)));lbase=float(lid(np.array(0.),np.array(0.)))
-def rel(x,z):   # height against the house: coarse map in the yard and the fields, survey ground behind the house
-    x=np.asarray(x,float);z=np.asarray(z,float);X,Z=fwd(x,z);k=sm(20,70,X);a=-11+17*k;b=-26-26*k;w=sm(a,b,Z);y=(sum(raw(x+p,z+q) for p in(-7,0,7) for q in(-7,0,7))/9-base)*.95;return y*(1-w)+(lid(x,z)-lbase)*w
-def heightm(x,z):
-    x=np.asarray(x,float);z=np.asarray(z,float);y=rel(x,z);X,Z=fwd(x,z)
-    t=np.abs(sdist(X,Z,TRAIL));y=y-.14*np.exp(-((t-3.9)/.9)**2)+.05*np.exp(-(t/1.1)**2)-.05*np.exp(-((t-.8)/.3)**2);y=y-.05*np.exp(-(sdist(X,Z,FOOT)/.45)**2)-.10*np.exp(-(np.hypot(X-PIT[0],Z-PIT[1])/2.3)**4)
-    n=.05*np.sin(x*.61+1.3*np.sin(z*.37))*np.cos(z*.53)+.09*np.sin(x*.13+z*.09)
-    y=y+n;r=np.hypot(x-2,z-4);y=y*sm(15,34,r)
-    X,Z=bl(x,z);dx=np.maximum(np.abs(X)-11.5,0);dz=np.maximum(np.abs(Z)-8,0);d=np.hypot(dx,dz);y=y*sm(1,15,d)+BY*(1-sm(1,15,d))
-    b=sm(13.5,.2,-6.3-Z)*(Z<-6.2)*sm(7.5,3.6,np.abs(X));y=y+(BY+2.72-y)*b   # the bank up to the loft doors
-    for S,a_,b_ in((WAGON,6,16),(COT,9.5,20)): d=np.hypot(x-S['x'],z-S['z']);y=y*sm(a_,b_,d)+S['y']*(1-sm(a_,b_,d))
-    d=np.hypot(x-TREE[0],z-TREE[1]);y=y+.42*np.exp(-(d/3.2)**2);l=segd(x,z,LANE);y=y-.07*sm(2.4,1.2,l)+.05*np.exp(-(l/.5)**2)
+# ---- where everything stands, all of it measured
+LANE=spline([(-20.6,-20.5),(-20.5,-12),(-20.4,-6),(-20.2,-1),(-19.7,4),(-19.0,9),(-18.3,13),(-17.6,17.5),(-16.6,22),(-15.6,26),(-14.7,30),(-13.7,40),(-12.3,50),(-11.2,60),(-9.9,70),(-8.8,80),(-7.2,90),(-5.8,100),(-4.2,110),(-2.6,120),(-.9,130),(.2,140),(1.5,150),(5,172),(12,210)],3.)
+PAD=[(-27.0,15.4),(-20.5,14.6),(-16.9,15.4),(-15.0,20),(-13.0,26),(-11.4,30.5),(-11.6,33.5),(-15.6,33),(-18.2,27.5),(-20.3,23.6),(-23,21.2),(-27.4,20.2)]   # the turning space between the barn and the yard
+BARN=dict(x=-38.55,y=-1.0,z=8.75,yaw=0.);SHED=dict(x=-8.6,z=16.5,yaw=-163.5);WAGON=dict(x=24.75,z=22.45,yaw=-83.);COT=dict(x=-28.66,z=-25.88,yaw=13.5);SMOKE=dict(x=23.35,z=3.2,yaw=-6.)
+SHELT=dict(x=13.25,z=-6.75,yaw=0.,y=-.62);DOGH=dict(x=24.9,z=13.4,yaw=-118.);FLOOR={}
+TREE=(10.7,10.9);DISH=[(6.3,16.4),(8.1,15.7)];SPRUCE=(-9.7,-7.9);HOUSEC=(.35,.9);THOUSE=dict(x=-12.0,z=-10.6,yaw=-14.)
+BANK=(-44.0,-34.5,-13.6,1.75);BK=([-13.6,-10.6,-7.6,-4.6,-1.6,1.75],[-.26,.28,.58,.97,1.40,1.73])   # the earth ramp to the loft, and how high it is along its length
+PITX=(4.1,6.3,5.5,6.62)   # the steps down under the porch
+PATIO=(-8.3,3.2,-9.5,-3.85)
+CORN=[fwd(*q) for q in((-54,58),(-27,91),(20,48.5),(7,36.5),(-2,40.5),(-12,51),(-21,60),(-36,51))];CORN2=[(-6.2,32.2),(38,31.6),(41,46),(-4.2,47)]
+WOODL=[(133,-68),(100,-61),(85,-58),(70,-53.5),(60,-49.5),(50,-43),(40,-40),(30,-39),(20,-36.8),(14,-35.6),(8,-34.8),(0,-33.2),(-10,-31.5),(-16,-31.5),(-21,-34.5),(-35,-36.5),(-41,-31.5),(-46,-26.0),(-54.5,-20.5),(-65.8,-14.2),(-84,-2.5),(-99,3.1),(-150,40)]
+TRAIL=spline([(133,-91),(117,-86),(106,-80),(90,-75),(72,-71),(52,-71),(35,-69),(18,-65.5),(3,-60.5),(-12,-57),(-25,-54),(-43,-49),(-61,-37),(-78,-25.5),(-96,-20),(-114,-16)]);PIT=(1.7,-29.6);FOOT=spline([(1.2,-32.4),(-1.6,-36.0),(-4.6,-40.5),(-4.0,-46.0),(-6.6,-51.0),(-8.4,-57.6)],1.)
+POOL=(-4.,-21.5)   # a round pool stood here once
+def wood(x,z): d=segd(x,z,WOODL);P=WOODL+[(-400,40),(-400,-400),(400,-400),(400,-68)];return np.where(inside(x,z,P),d,-d)   # signed distance into the woods
+def height(x,z):
+    x=np.asarray(x,float);z=np.asarray(z,float);y=np.clip(dem(x,z),-7,14)
+    t=np.abs(sdist(x,z,TRAIL));y=y-.14*np.exp(-((t-3.9)/.9)**2)+.05*np.exp(-(t/1.1)**2)-.05*np.exp(-((t-.8)/.3)**2);y=y-.05*np.exp(-(sdist(x,z,FOOT)/.45)**2)-.10*np.exp(-(np.hypot(x-PIT[0],z-PIT[1])/2.3)**4)
+    n=.05*np.sin(x*.61+1.3*np.sin(z*.37))*np.cos(z*.53);hx=np.maximum(np.abs(x-.35)-7.5,0);hz=np.maximum(np.abs(z-.5)-8,0);y=y+n*sm(2,14,np.hypot(hx,hz))
+    # the steps under the porch and what the laser saw of them are built by hand
+    k=sm(2.6,3.6,x)*sm(8.3,7.2,x)*sm(8.2,7.0,z)*(z>4.2);y=y*(1-k)+k*(-.87-.03*(x-5.2));k=(x>PITX[0]-.01)&(x<PITX[1]+.01)&(z<PITX[3]+.01)&(z>4.9);y=np.where(k,-1.62,y)
+    # patio: flat and level with the grass
+    dx=np.maximum(np.maximum(PATIO[0]-x,x-PATIO[1]),0);dz=np.maximum(np.maximum(PATIO[2]-z,z-PATIO[3]),0);w=sm(1.6,.15,np.hypot(dx,dz));y=y*(1-w)+w*.055
+    # round the barn: level in front, the natural slope behind
+    k=sm(-54,-51,x)*sm(-25.0,-27.2,x)*sm(14.0,15.6,z)*sm(21.5,18.7,z);y=y*(1-k)+k*(-1.05)
+    a,b,c,d=BANK;r=np.interp(z,*BK);m=(x>a+.2)&(x<b-.2)&(z>c)&(z<d+.15);cr=.05*np.cos((x-(a+b)/2)/(b-a)*math.pi);rt=np.maximum(r+cr,y);q=sm(c-2.6,c,z);toe=(x>a-.2)&(x<b+.2)&(z<=c)&(z>c-2.6);y=np.where((x>-49.95)&(x<-27.15)&(z>d+.12)&(z<15.05),-1.05,y);y=np.where(m,rt,np.where(toe,y*(1-q)+np.maximum(y,BK[1][0]-.02)*q,y))
+    for S,(X_,Z_,f) in FLOOR.items():   # the ground never comes up through a floor
+        q=PLACED[S];cs,sn=math.cos(math.radians(q['yaw'])),math.sin(math.radians(q['yaw']));u=(x-q['x'])*cs-(z-q['z'])*sn;v=(x-q['x'])*sn+(z-q['z'])*cs;e=np.hypot(np.maximum(np.abs(u)-X_,0),np.maximum(np.abs(v)-Z_,0));w=sm(1.1,.12,e);y=y*(1-w)+w*np.minimum(y,f-.08)
+    d=np.hypot(x-TREE[0],z-TREE[1]);y=y+.34*np.exp(-(d/2.6)**2);l=segd(x,z,LANE);y=y-.07*sm(2.4,1.2,l)+.05*np.exp(-(l/.5)**2)-.10*np.exp(-(np.hypot(x-POOL[0],z-POOL[1])/2.9)**8)
     return y
-def height(x,z):   # game frame: the lawn is well below the ground floor, and drops again in front of the open porch
-    x=np.asarray(x,float);z=np.asarray(z,float);y=heightm(*inv(x,z))+Y0
-    h=sm(3.35,3.95,x)*sm(12.5,9.6,x)*np.where(z>4.2,sm(7.3,4.9,z),sm(-5.5,.5,z));return y+(YP-Y0)*h
-BY=0;WAGON['y']=COT['y']=0
-for S in(WAGON,COT): S['y']=float(sum(rel(np.array(S['x']+a),np.array(S['z']+b)) for a in(-4,0,4) for b in(-4,0,4))/9)
-BY=round(float(raw(np.array(BARN['x']),np.array(BARN['z']))-base)*.5,2);BARN['y']=BY;SHED['y']=0;print('barn y',BY,'wagon',WAGON['y'],'cottage',COT['y'])
-PAD=[(-8.2,17.6),(-8,28.5),(-5.8,32.2),(-1,29.6),(4,27.5),(10,27.2),(3,23.2)]   # the turning space between the barn and the yard
+PLACED=dict(wagon=WAGON,cottage=COT,smoke=SMOKE,shed=SHED)
+WAGON['y']=-1.85;COT['y']=.10;SMOKE['y']=-1.42;SHED['y']=-1.12   # each building's own floor level, read off the slope it stands on
+FLOOR.update(wagon=(4.7,3.5,-1.85),smoke=(2.15,2.1,-1.36),shed=(3.7,2.4,-1.04),cottage=(8.8,2.4,-.15));DOGH['y']=round(float(height(DOGH['x'],DOGH['z'])),3)
 def masks(x,z):
-    gx,gz=np.asarray(x,float),np.asarray(z,float);x,z=inv(gx,gz);l=segd(x,z,LANE);w=np.sin(x*1.7+z*.9)*.25+np.sin(x*.45-z*1.3)*.3;lane=sm(2.3,1.3,l+w*.45);X,Z=bl(x,z);lane=np.maximum(lane,.9*sm(1.5,-.5,np.hypot(np.maximum(np.abs(X)-10,0),np.maximum(np.abs(Z-9.5),0)-2.5)))
-    pd=segd(x,z,PAD+PAD[:1]);pd=np.where(inside(x,z,PAD),pd,-pd);lane=np.maximum(lane,sm(-.9,.5,pd+w));lane=lane*np.where(X<-13,1,1)
-    corn=np.where(inside(x,z,CORN),1.,0.);wd=sm(-3.5,3,wood(x,z)+w*3);tr=np.exp(-(np.hypot(x-TREE[0],z-TREE[1])/5.5)**2);lit=np.maximum(wd,tr*.95)
-    lawn=np.maximum(sm(36,27,np.hypot(x-2,z-2)+w*2),sm(15,10,np.hypot(x-COT['x']-3,z-COT['z']-5)+w))*(1-wd);south=(segd(x,z,[(200,166),(60,63.2),(22,37.3)])>0)&(((z-51)*(-50)-(x-22)*44)*-1>0);past=np.where(((x-22)*44+(z-51)*50>0)&((z-37.3)*37.8-(x-22.2)*25.9>0),.43,.24)*(1-corn)*(1-wd);lawn=np.maximum(lawn,past)
+    gx=x=np.asarray(x,float);gz=z=np.asarray(z,float);l=segd(x,z,LANE);w=np.sin(x*1.7+z*.9)*.25+np.sin(x*.45-z*1.3)*.3;lane=sm(2.25,1.45,l+w*.4)
+    lane=np.maximum(lane,.95*sm(-53,-51.0,x)*sm(-26.0,-28,x)*sm(14,15.5,z)*sm(20.6,18.6,z+w*.8));pd=segd(x,z,PAD+PAD[:1]);pd=np.where(inside(x,z,PAD),pd,-pd);lane=np.maximum(lane,sm(-.9,.5,pd+w))
+    corn=np.where(inside(x,z,CORN)|inside(x,z,CORN2),1.,0.);wd=sm(-3.5,3,wood(x,z)+w*3);tr=np.exp(-(np.hypot(x-TREE[0],z-TREE[1])/5.)**2);lit=np.maximum(wd,tr*.9)
+    hd=np.hypot(np.maximum(np.abs(x-6)-15,0),np.maximum(np.abs(z-6)-16,0));cd=np.hypot(x-COT['x']-1,z-COT['z']-6);lawn=np.maximum(sm(17,5,hd+w*2),sm(17,10,cd+w))*(1-wd);lawn=np.maximum(lawn,.24*(1-corn)*(1-wd));lawn=np.where((z>31)&(x>-14),np.minimum(lawn,.22),lawn);lawn=np.where((x<-22)&(z>21.5),np.minimum(lawn,.34),lawn)
     tr=np.abs(sdist(gx,gz,TRAIL));lit=lit*(1-.42*sm(2.2,1.0,tr));fp=np.abs(sdist(gx,gz,FOOT));lit=lit*(1-.35*sm(.9,.35,fp));pit=np.hypot(gx-PIT[0],gz-PIT[1]);lit=np.maximum(lit,.62*sm(6.5,3.2,pit))*(1-.9*sm(2.4,1.5,pit));corn=np.maximum(corn,.46*sm(2.5,1.6,pit))
     pale=sm(-20.5,-23.5,gz+w*3)*sm(-8,-3.5,gx+w*2)*sm(23,19,gx+w*2)*(1-wd);lawn=lawn*(1-.93*pale)   # the dead pale grass in front of the trees
+    pl=np.hypot(gx-POOL[0],gz-POOL[1]);k=sm(3.05,2.75,pl+w*.12);lawn=lawn*(1-k);lit=lit*(1-k);corn=np.maximum(corn,.60*k)   # nothing has grown where the pool stood
+    a,b,c,d=BANK;k=(x>a)&(x<b)&(z>c)&(z<d);lawn=np.where(k,.62,lawn);lit=np.where(k,np.maximum(lit*.0,.34*sm(-7,1.5,z)),lit);lane=np.where(k,.30*np.exp(-((np.abs(x-(a+b)/2-.3)-1.0)/.42)**2),lane)   # two worn tracks up to the doors
     return lane,corn,lit,lawn
+XL=[-49.9,-44.02,-43.60,-34.90,-34.48,-27.2,-6.0,4.1,6.3,6.7];ZL=[-3.75,1.85,5.5,6.62,15.0]
+HOLES=[(-6.0,6.7,-3.75,5.5),(4.1,6.3,5.5,6.62),(-49.9,-27.2,1.85,15.0)]   # the cellar, the steps down to it, and the floor of the barn
 def terrain():
-    clear();o=[]
+    clear();o=[];cut=lambda a,b:any(a[0]>=h[0]-1e-6 and b[0]<=h[1]+1e-6 and a[1]>=h[2]-1e-6 and b[1]<=h[3]+1e-6 for h in HOLES);S=24;tiles=set()
+    FI=(-3,-2,-1,0);FJ=(-1,0)
     def grid(n,xs,zs,hole,edge=()):
         X,Z=np.meshgrid(xs,zs);Y=height(X,Z)
         for sd,st_ in edge:   # match the coarser neighbour exactly, so there is no crack to see the sky through
@@ -82,38 +90,35 @@ def terrain():
             for i in range(nx-1):
                 if hole((xs[i],zs[j]),(xs[i+1],zs[j+1])): continue
                 a=j*nx+i;F.append((a,a+nx,a+nx+1,a+1))
+        if not F: return
         me=bpy.data.meshes.new(n);me.from_pydata([(x,-z,y) for x,y,z in zip(X.ravel(),Y.ravel(),Z.ravel())],[],F);me.materials.append(bpy.data.materials.new('terrain'));me.shade_smooth()
         ca=me.color_attributes.new('Color','FLOAT_COLOR','POINT');ca.data.foreach_set('color',np.stack([L,C,W,A],-1).reshape(-1,4).astype(np.float32).ravel());uv=me.uv_layers.new(name='UVMap');li=np.empty(len(me.loops),np.int32);me.loops.foreach_get('vertex_index',li);uv.data.foreach_set('uv',np.stack([X.ravel(),Z.ravel()],1)[li].astype(np.float32).ravel())
         ob=bpy.data.objects.new(n,me);bpy.context.collection.objects.link(ob);o.append(ob);print(n,len(F))
-    HX_=[(-5.4,5.5,-4.1,1.3),(-5.4,1.95,1.3,4.1),(1.95,8.85,1.3,4.3)]   # where the cellar and the space under the porch cut the ground
-    ex=[-5.4,1.95,5.5,8.85];ez=[-4.1,1.3,4.1,4.3];cut=lambda a,b:any(a[0]>=h[0]-1e-6 and b[0]<=h[1]+1e-6 and a[1]>=h[2]-1e-6 and b[1]<=h[3]+1e-6 for h in HX_);S=24;tiles=set()
     for i in range(-7,7):
         for j in range(-6,8):
             mx,mz=inv(i*S+S/2,j*S+S/2)
             if -74<mx<92 and -62<mz<108 or abs(float(sdist(np.array(i*S+S/2.),np.array(j*S+S/2.),[q for q in TRAIL if -84<q[0]<86])))<38: tiles.add((i,j))
     for i,j in sorted(tiles):
-        near=i in(-1,0) and j in(-1,0);st=.5 if near else 1.;X_=np.arange(i*S,i*S+S+.01,st);Z_=np.arange(j*S,j*S+S+.01,st)
-        if near: X_=np.unique(np.concatenate([X_[[k for k,v in enumerate(X_) if all(abs(v-e)>.12 for e in ex) or v%24==0]],[e for e in ex if i*S<=e<=i*S+S]]));Z_=np.unique(np.concatenate([Z_[[k for k,v in enumerate(Z_) if all(abs(v-e)>.08 for e in ez) or v%24==0]],[e for e in ez if j*S<=e<=j*S+S]]))
-        if j==0 and i==-2: Z_=np.unique(np.concatenate([Z_,[2.6]]))   # the bank has to reach the loft doors
-        nb=lambda a,b:a in(-1,0) and b in(-1,0);E=[(sd,6. if q not in tiles else 1.) for sd,q in(('w',(i-1,j)),('e',(i+1,j)),('n',(i,j-1)),('s',(i,j+1))) if q not in tiles or near and not nb(*q)];grid(f'T_{i+9}_{j+9}',X_,Z_,cut,E)
+        near=i in FI and j in FJ;st=.5 if near else 1.;X_=np.arange(i*S,i*S+S+.01,st);Z_=np.arange(j*S,j*S+S+.01,st)
+        if near:
+            ex=[e for e in XL if i*S<e<i*S+S];ez=[e for e in ZL if j*S<e<j*S+S]
+            X_=np.unique(np.concatenate([[v for v in X_ if v%24==0 or all(abs(v-e)>.14 for e in ex)],ex]));Z_=np.unique(np.concatenate([[v for v in Z_ if v%24==0 or all(abs(v-e)>.14 for e in ez)],ez]))
+        nb=lambda a,b:a in FI and b in FJ;E=[(sd,6. if q not in tiles else 1.) for sd,q in(('w',(i-1,j)),('e',(i+1,j)),('n',(i,j-1)),('s',(i,j+1))) if q not in tiles or near and not nb(*q)];grid(f'T_{i+9}_{j+9}',X_,Z_,cut,E)
     grid('TFar',np.arange(-240,240.1,6.),np.arange(-240,300.1,6.),lambda a,b:(int(np.floor((a[0]+.1)/S)),int(np.floor((a[1]+.1)/S))) in tiles)
     export(OUT+'terrain.glb',o)
-    N=321;xs=np.linspace(-160,160,N);X,Z=np.meshgrid(xs,np.linspace(-140,180,N));height(X,Z).astype('<f4').tofile(OUT+'heights.bin');L,C,W,A=masks(X,Z);m=np.stack([L,C,W,A],-1);(np.clip(m,0,1)*255).astype(np.uint8).tofile(OUT+'mask.bin');np.stack([np.clip(sdist(X,Z,TRAIL),-9,9),np.clip(sdist(X,Z,FOOT),-9,9)],-1).astype('<f2').tofile(OUT+'paths.bin')
+    xs=np.linspace(-160,160,641);X,Z=np.meshgrid(xs,np.linspace(-140,180,641));height(X,Z).astype('<f4').tofile(OUT+'heights.bin');L,C,W,A=masks(X,Z);m=np.stack([L,C,W,A],-1);(np.clip(m,0,1)*255).astype(np.uint8).tofile(OUT+'mask.bin')
+    X,Z=np.meshgrid(np.linspace(-160,160,321),np.linspace(-140,180,321));np.stack([np.clip(sdist(X,Z,TRAIL),-9,9),np.clip(sdist(X,Z,FOOT),-9,9)],-1).astype('<f2').tofile(OUT+'paths.bin')
 def layout():
-    T=[];P=[];gy=lambda x,z:float(height(*fwd(x,z)));g2=lambda x,z:[round(float(v),2) for v in fwd(x,z)]
-    def far(x,z,d): return all((x-a)**2+(z-b)**2>d*d for a,b,*_ in P)
-    def put(x,z,k,s=1.):
-        P.append((x,z));X,Z=fwd(x,z)
-        if k!='cedar' and np.hypot(x,z-20)>74: k+='_lo'
-        T.append([round(float(X),2),round(gy(x,z)-.06,2),round(float(Z),2),k,round(float(s*rng.uniform(.82,1.2)),2),round(float(rng.uniform(0,6.28)),2)])
-    def putg(X,Z,k,s=1.,tilt=0.): P.append(inv(X,Z));T.append([round(float(X),2),round(float(height(X,Z))-.08,2),round(float(Z),2),k,round(float(s*rng.uniform(.86,1.16)),2),round(float(rng.uniform(0,6.28)),2),round(float(tilt),3)])
+    T=[];P=[];gy=lambda x,z:float(height(x,z))
+    def putg(X,Z,k,s=1.,tilt=0.,j=.13): P.append((X,Z));T.append([round(float(X),2),round(float(height(X,Z))-.08,2),round(float(Z),2),k,round(float(s*rng.uniform(1-j,1+j)),2),round(float(rng.uniform(0,6.28)),2),round(float(tilt),3)])
     G=[];near=lambda X,Z,d:any((X-a)**2+(Z-b)**2<d*d for a,b in G);SKIP=[(PIT[0],PIT[1],4.4),(-25.,-13.,4.),(-33.,-10.,4.),(OVER[0],OVER[1],3.6),(STAND[0],STAND[1],3.4)]
-    T.append([STAND[0],round(float(height(*STAND))-.08,2),STAND[1],'wood_b',1.05,.6,0.]);P.append(inv(*STAND));G.append(STAND)
+    T.append([STAND[0],round(float(height(*STAND))-.08,2),STAND[1],'wood_b',1.05,.6,0.]);P.append(STAND);G.append(STAND);cx,cz=COT['x'],COT['z']
     for i in range(26000):   # the woods: tall trunks by the trail, thinner and cheaper the further off they are
-        X,Z=rng.uniform(-128,128),rng.uniform(-128,18);w=float(wood(*inv(X,Z)))
+        X,Z=rng.uniform(-128,128),rng.uniform(-128,18);w=float(wood(X,Z))
         if w<.8: continue
-        t=float(sdist(X,Z,TRAIL));f=abs(float(sdist(X,Z,FOOT)));cx,cz=fwd(COT['x'],COT['z'])
-        if abs(t)<2.9 or f<1.35 or np.hypot(X-cx,Z-cz)<11.5 or any(np.hypot(X-a,Z-b)<r for a,b,r in SKIP): continue
+        t=float(sdist(X,Z,TRAIL));f=abs(float(sdist(X,Z,FOOT)))
+        if abs(t)<2.9 or f<1.35 or np.hypot((X-cx)/1.25,Z-cz)<9.5 or any(np.hypot(X-a,Z-b)<r for a,b,r in SKIP): continue
+        if X<-26 and Z>-19 and X>-56: continue   # nothing by the barn
         inner=-84<X<86 and t<24 and (t>-44);d=(2.9 if i<14000 else 2.1) if inner else 5.2
         if t>52 or near(X,Z,d): continue
         G.append((X,Z));q=rng.random()
@@ -122,22 +127,23 @@ def layout():
         k='stub_a' if q<.022 else 'stub_b' if q<.040 else 'wood_a' if q<.30 else 'wood_b' if q<.58 else 'wood_c' if q<.80 else 'oak_a' if q<.86 else 'cedar' if q<.90 else 'dead' if q<.96 else 'oak_c'
         if w<4 and q<.5: k=('oak_a','oak_b','oak_c')[int(q*6)]   # the edge keeps its low branches
         putg(X,Z,k,1.,rng.normal()*.03 if k!='dead' else rng.normal()*.10)
-    n=len(T)
-    # the trees you can count from the air: evergreens west of the house, the cedar row on the field side, the yard oaks to the north
-    for x,z,k,s in((*inv(-7.4,-12.6),'cedar',.95),(-13.4,7.4,'cedar',.55),(*inv(-13.4,-27.4),'cedar',1.15),(*inv(-10.6,-23.2),'cedar',1.05),(*inv(-12.2,-18.6),'cedar',1.),(*inv(-15.4,-22.6),'cedar',.9),(*inv(21.6,-23.4),'cedar',1.1),(-25,19.4,'oak_b',.55),(-27.6,41.6,'cedar',.55),(-32,36,'oak_c',.5),(-36,33,'oak_a',.5),
-        (21.6,15.2,'cedar',.5),(23.2,13.4,'cedar',.62),(24.6,11.9,'cedar',.7),(26.2,10.2,'cedar',.66),(27.8,8.4,'cedar',.74),(29.4,6.6,'cedar',.6),(31.2,4.6,'cedar',.7),(18.8,18.6,'cedar',.55),(34.,-13.8,'cedar',.8),(28,-16.5,'oak_b',.95),
-        (6,-17,'oak_a',1.1),(13,-22,'oak_b',1.),(*inv(17.5,-15.5),'oak_c',.6),(20,-25,'oak_a',1.15),(30,-29,'oak_c',1.),(9,-33,'oak_b',1.1),(40,-24,'oak_a',.9),(47,-38,'oak_b',1.),(*inv(21.5,-34.5),'oak_a',1.),(64,8,'oak_b',.85),(80,46,'oak_c',.9),(95,20,'oak_a',.9),(-52,72,'oak_b',.9),(12,82,'oak_c',.8),(58,-52,'oak_a',1),(74,-20,'oak_c',.95),(100,66,'oak_b',.9),(-25,99,'oak_a',.9),(4,98,'oak_c',.9)): put(x,z,k,s)
+    n=len(T);HT=dict(cedar=7.5,oak_a=13.,oak_b=11.5,oak_c=12.)
+    # every tree the laser saw in the yard, where it stands and as tall as it is
+    for x,z,k,h in((-14.8,-24.6,'cedar',13),(-12.1,-25.6,'cedar',12),(-17.3,-27.8,'cedar',10.5),(-11.6,-29.3,'cedar',11),(-14.1,-17.4,'cedar',7.4),(-16.3,-14.0,'cedar',9.5),(-17.4,-22.3,'cedar',8.2),(-14.9,-1.8,'cedar',9.6),(-16.6,-.3,'cedar',7.4),(-30.8,-18.4,'oak_c',7.6),
+        (17.6,-9.0,'oak_a',13),(15.2,-13.6,'oak_b',12),(20.7,-11.8,'oak_c',9),(10.6,-12.4,'oak_c',11.5),(19.6,-26.5,'oak_b',6.2),(22.6,-24.6,'cedar',9),(25.6,-2.6,'oak_c',7),(30.2,-1.0,'oak_a',16),(33.4,-1.3,'oak_b',17),(40.1,-5.8,'oak_a',18),(42.,-1.6,'oak_c',20),(34.4,6.2,'oak_b',14),(29.9,11.4,'oak_c',14),(31.9,15.4,'oak_a',15),(30.4,19.6,'oak_b',15),
+        (41.,25.3,'oak_c',10),(37.,30.6,'oak_a',15),(40.2,33.9,'oak_b',14),(17.9,26.6,'cedar',8),(-2.6,54.,'oak_c',9),(-17.6,43.0,'oak_b',5.5),(-55.,83.,'oak_a',9),(48,40,'oak_b',12),(56,12,'oak_a',14),(62,28,'oak_c',13),(54,-12,'oak_b',15),(66,-4,'oak_a',15),(74,16,'oak_c',14),(80,46,'oak_b',12),(-60,-6,'oak_a',12),(-66,4,'oak_c',11),(-74,18,'oak_b',12),(30,92,'oak_a',13),(44,78,'oak_c',12),(-34,98,'oak_b',12),(12,118,'oak_a',12)): putg(x,z,k,h/HT[k],0.,.04)
+    for a,b,n_,s in((2.0,20.6,11,.52),(-5.4,-1.2,3,.42)):   # the evergreen row at the front edge of the yard, with a gap in it
+        for i in range(n_): x=a+(b-a)*(i+.5)/n_+rng.normal()*.2;z=29.2-(x-2)*.1 if a>0 else 29.9-(x+5.4)*.28;putg(x,z+rng.normal()*.15,'cedar',s,0.,.16)
     UG=[]
     def grow(k,n,d,ok,s0=.8,s1=1.25):
         Q=[];i=0
         while len(Q)<n and i<n*60:
             i+=1;X,Z=rng.uniform(-84,86),rng.uniform(-100,-14)
-            w=float(wood(*inv(X,Z)))
-            if w<-9 or w>62: continue
+            w=float(wood(X,Z))
+            if w<-9 or w>62 or X<-26 and Z>-19 and X>-56: continue
             t=float(sdist(X,Z,TRAIL))
             if t>19 or not ok(X,Z,w,abs(t),abs(float(sdist(X,Z,FOOT)))) or np.hypot(X-PIT[0],Z-PIT[1])<3.6 or any((X-a)**2+(Z-b)**2<d*d for a,b in Q): continue
-            cx,cz=fwd(COT['x'],COT['z'])
-            if np.hypot(X-cx,Z-cz)<9.5: continue
+            if np.hypot((X-cx)/1.25,Z-cz)<8.5: continue
             Q.append((X,Z));UG.append([k,round(float(X),2),round(float(height(X,Z)),2),round(float(Z),2),round(float(rng.uniform(s0,s1)),2),round(float(rng.uniform(0,6.28)),2)])
     grow('bramble',330,1.5,lambda X,Z,w,t,f:-2.2<w<3.2 and f>1.3 and rng.random()<.9 or w>=3.2 and t>2.6 and f>1.3 and rng.random()<.16);grow('fern',420,.8,lambda X,Z,w,t,f:w>1 and 1.9<t and f>.7 and rng.random()<(.85 if t<5 else .25));grow('sapling',380,1.5,lambda X,Z,w,t,f:w>-.5 and t>2.2 and f>1.0)
     grow('stick',150,2.4,lambda X,Z,w,t,f:w>1 and t>1.3);grow('rock',90,2.5,lambda X,Z,w,t,f:w>2 and t>2.3 and f>1.);grow('vine',70,5.,lambda X,Z,w,t,f:w>5 and 2.5<t<20 and f>1.4,.85,1.2)
@@ -149,19 +155,23 @@ def layout():
                 X,Z=a+(b-a)*(j+rng.uniform(-.3,.3))/m+rng.normal(size=2)*.35
                 if abs(float(sdist(X,Z,TRAIL)))<2.2 or abs(float(sdist(X,Z,FOOT)))<1.2: continue
                 UG.append(['ledge' if rng.random()<.6 else 'rock',round(float(X),2),round(float(height(X,Z))-.10,2),round(float(Z),2),round(float(rng.uniform(.7,1.35)),2),round(math.atan2(-(b-a)[1],(b-a)[0])+float(rng.normal()*.2),2)])
-    C=[]
-    a=math.radians(41);
+    C=[];a=math.radians(41);pa=[fwd(*q) for q in PATH]
     for i in range(-90,90):
         for j in range(-220,220):
-            u,v=i*.92,j*.42;x=-18+u*math.cos(a)-v*math.sin(a)+rng.normal()*.05;z=62+u*math.sin(a)+v*math.cos(a)+rng.normal()*.07
-            if inside(np.array(x),np.array(z),CORN) and rng.random()>.16:
-                path=float(segd(np.array(x),np.array(z),PATH))
-                if path<1.25+.35*math.sin(x*.8): continue
-                q=g2(x,z);C.append([q[0],round(gy(x,z),2),q[1],round(rng.uniform(.8,1.12),2),round(rng.uniform(0,6.28),2)])
-    pl=lambda L:[g2(*p) for p in L];pb=lambda S:dict(x=g2(S['x'],S['z'])[0],z=g2(S['x'],S['z'])[1],y=round(S['y']+Y0,3),yaw=S['yaw']-48.)
-    F=dict(rail=[[inv(-24.9,20.3),inv(-20.8,22.2)],[inv(-19.6,23.4),inv(-18.0,26.6)],[(12,33.4),(15.2,35.2)],[(21.6,39.6),(33,48.8),(58,66),(101,96)]],wire=[[(15.8,26.8),(19.4,22.6)],[(15.8,26.8),(25.5,34.2),(36,41.2),(61,58),(105,87.5)],[(-60,56),(-28,95),(22,51)],[(39.6,-3.6),(36,1.6),(24.5,14.6),(19.4,22.6)],[(39.6,-3.6),(56,-22),(76,-46)],[inv(*q) for q in((20.3,-29.5),(20.8,-20),(21,-10.5))],[inv(*q) for q in spline([(82,-91),(66,-89.5),(50,-88),(33,-85.5),(15,-81),(0,-76.5),(-16,-72.5),(-30,-69),(-48,-62),(-66,-50),(-82,-40)],9.)]])
-    TP=[[round(float(a),2),round(float(height(a,b)),2),round(float(b),2)] for a,b in TRAIL if -86<a<88];json.dump(dict(trees=T,corn=C,under=UG,trail=TP,foot=[[round(float(a),2),round(float(height(a,b)),2),round(float(b),2)] for a,b in FOOT],pit=[PIT[0],round(float(height(*PIT)),2),PIT[1]],over=[OVER[0],round(float(height(*OVER)),2),OVER[1]],stand=[STAND[0],round(float(height(*STAND)),2),STAND[1]],lane=pl(LANE),path=pl(PATH),corn_poly=pl(CORN),barn=pb(BARN),shed=pb(SHED),wagon=pb(WAGON),cottage=pb(COT),cottonwood=[*[g2(*TREE)[0]],gy(*TREE)-.4,g2(*TREE)[1]],dishes=[[g2(x,z)[0],gy(x,z),g2(x,z)[1]] for x,z in DISH],
-      rail=[pl(f) for f in F['rail']],wire=[pl(f) for f in F['wire']],spruce=[-11.5,round(float(height(-11.5,-6.8)),2),-6.8],snag=[-33.,round(float(height(-33.,-10.)),2),-10.],leaner=[-2.8,round(float(height(-2.8,21.6)),2),21.6],hedges=[[*g2(a,b),*g2(c,d),h] for a,b,c,d,h in((*inv(.7,21.2),23.6,9.4,1.4),(25.8,7.4,31.6,3.0,1.4))]),open(OUT+'layout.json','w'));print('trees',len(T),'woods',n,'corn',len(C))
+            u,v=i*.92,j*.42;x=-18+u*math.cos(a)-v*math.sin(a)+rng.normal()*.05;z=62+u*math.sin(a)+v*math.cos(a)+rng.normal()*.07;X,Z=fwd(x,z)
+            if inside(np.array(X),np.array(Z),CORN) and rng.random()>.16:
+                if float(segd(np.array(X),np.array(Z),pa))<1.25+.35*math.sin(x*.8): continue
+                C.append([round(float(X),2),round(gy(X,Z),2),round(float(Z),2),round(rng.uniform(.8,1.12),2),round(rng.uniform(0,6.28),2)])
+    for i in range(17):   # the field in front of the house, beyond the evergreens
+        for j in range(120):
+            X=-6.+j*.43+rng.normal()*.06;Z=32.6+i*.92+rng.normal()*.05
+            if inside(np.array(X),np.array(Z),CORN2) and rng.random()>.22: C.append([round(X,2),round(gy(X,Z),2),round(Z,2),round(rng.uniform(.72,1.02),2),round(rng.uniform(0,6.28),2)])
+    R=lambda L:[[round(float(a),2),round(float(b),2)] for a,b in L];pb=lambda S:dict(x=S['x'],z=S['z'],y=S['y'],yaw=S['yaw'],lo=S.get('lo',S['y']),hi=S.get('hi',S['y']))
+    rail=[[(-31.2,18.9),(-28.9,21.1),(-24.6,22.5),(-20.9,24.2)],[(-19.5,26.0),(-18.6,28.8),(-17.8,31.0),(-16.9,34.9)],[(-9.4,31.2),(-9.1,38.6),(-7.4,46.8)]]
+    wire=[[(-15.9,40.2),(-15.1,47.4),(-13.9,57),(-12.6,68),(-11.3,80),(-9.7,92),(-8.1,104),(-6.4,116),(-4.5,128)],[(-15.1,47.4),(-40,46.6),(-84,41.6)],[(-7.4,46.8),(-5.,58),(-1.6,78),(1.4,98),(4.4,118)],[(-9.4,31.2),(8,31.0),(24.4,30.5),(33,30.8),(46,30)],[(28.2,26.9),(29.4,30.5)],[(28.4,17.6),(28.9,8),(27.2,-1),(24.9,-8),(23.4,-15),(22.6,-22),(22.2,-30)],spline([(82,-91),(66,-89.5),(50,-88),(33,-85.5),(15,-81),(0,-76.5),(-16,-72.5),(-30,-69),(-48,-62),(-66,-50),(-82,-40)],9.)]
+    at=lambda p:[round(float(p[0]),2),round(gy(*p),2),round(float(p[1]),2)];TP=[at(q) for q in TRAIL if -86<q[0]<88]
+    json.dump(dict(trees=T,corn=C,under=UG,trail=TP,foot=[at(q) for q in FOOT],pit=at(PIT),over=at(OVER),stand=at(STAND),lane=R(LANE),path=R(pa),corn_poly=R(CORN),barn=pb(BARN),shed=pb(SHED),wagon=pb(WAGON),cottage=pb(COT),smoke=pb(SMOKE),shelter=pb(SHELT),doghouse=pb(DOGH),thouse=dict(x=THOUSE['x'],z=THOUSE['z'],y=round(gy(THOUSE['x'],THOUSE['z']),3),yaw=THOUSE['yaw']),cottonwood=[TREE[0],round(gy(*TREE)-.4,2),TREE[1]],dishes=[at(q) for q in DISH],bank=[*BANK],bank_y=BK,pool=at(POOL),patio=[*PATIO],
+      rail=[R(f) for f in rail],wire=[R(f) for f in wire],spruce=at(SPRUCE),snag=at((-33.,-10.)) if 0 else at((-37.5,-19.2)),leaner=at((-1.7,19.4)),hedges=[]),open(OUT+'layout.json','w'));print('trees',len(T),'woods',n,'corn',len(C))
 OVER=(3.9,-34.0);STAND=(22.5,-60.8);LEDGE=[[(58,-62),(47,-60),(36,-57.5),(26,-52)],[(14,-49),(4,-45.5),(-9,-43.5),(-18,-43)],[(62,-82),(44,-80.5),(28,-78)],[(-24,-63),(-40,-58.5),(-52,-51)]]   # the overhanging tree, the deer stand, the rock that breaks the surface
 PATH=[(18.5,37),(13,45),(4,49),(-2,57),(-12,60),(-17,68),(-26,66),(-27,56),(-22,50),(-15,46)]
 # ---- plants

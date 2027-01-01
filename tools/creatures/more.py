@@ -6,8 +6,8 @@ def mix(a,b,t): return {k:tuple(x+(y-x)*t for x,y in zip(a.get(k,(0,0,0)),b.get(
 STAND=add({'upperarm01.L':(-34,40,0),'upperarm01.R':(-34,-40,0),'lowerarm01.L':(-62,8,0),'lowerarm01.R':(-68,-8,0),'wrist.L':(96,0,0),'wrist.R':(98,0,0),'spine05':(10,0,0),'spine03':(12,0,0),'neck01':(6,0,0),'neck03':(-14,0,0),'head':(-10,0,0),'upperleg01.L':(-26,5,0),'upperleg01.R':(-26,-5,0),'lowerleg01.L':(52,0,0),'lowerleg01.R':(52,0,0),'foot.L':(-16,0,0),'foot.R':(-16,0,0)})
 FOUR={'root':(78,0,0),'spine05':(3,0,0),'spine03':(3,0,0),'spine01':(-4,0,0),'neck01':(-16,0,0),'neck02':(-16,0,0),'neck03':(-12,0,0),'head':(-34,0,0),'upperarm01.L':(-64,0,-34),'upperarm01.R':(-64,0,34),'lowerarm01.L':(-10,0,0),'lowerarm01.R':(-10,0,0),'wrist.L':(-8,0,0),'wrist.R':(-8,0,0)}
 ARMS=['upperarm01.L','upperarm01.R','lowerarm01.L','lowerarm01.R']
-def reach(A,f,s=1.):   # on all fours its arms are as long as its legs
-    for b in ARMS: q=A.a.pose.bones[b];k=1+(s-1)*(1. if b[0]=='u' else 1.25);q.scale=(1,k,1);q.keyframe_insert('scale',frame=f)
+def reach(A,f,s=1.,side=''):   # on all fours its arms are as long as its legs
+    for b in [b for b in ARMS if b.endswith(side)]: q=A.a.pose.bones[b];k=1+(s-1)*(1. if b[0]=='u' else 1.25);q.scale=(1,k,1);q.keyframe_insert('scale',frame=f)
 def legs(c): return {**{f'upperleg01.{s}':(-78-24-c,4*g,0) for s,g in(('L',1),('R',-1))},**{f'lowerleg01.{s}':(44+c*1.55,0,0) for s in 'LR'},**{f'foot.{s}':(-6-c*.45,0,0) for s in 'LR'}}
 def level(A,pose):
     """Settles a four-legged pose: bends the hind legs until hands and feet are on the same ground."""
@@ -17,6 +17,46 @@ def level(A,pose):
         if e<0: h=c
         else: l=c
     print('crouch',round(c,1),'gap',round(e,3),'hip',round(P['upperleg01.L'].head.z-(lo('foot.L')),2));return {**pose,**legs(c)}
+PALM,BIG=.041,1.3      # wrist joint to the underside of the palm, and how much larger the hands are once they are feet
+def _R(e): return Euler([math.radians(x) for x in e],'XYZ').to_matrix()
+def _ups(A,b): return [q.name for q in reversed(A.a.data.bones[b].parent_recursive)]
+def flat(A,p,s):
+    """The wrist angles that lay a hand on the ground: palm down, thumb in, fingers forward and a little out."""
+    g=1 if s=='L' else -1;f0=Vector((.52*g,-.47,-.71)).normalized();u0=Vector((-.52*g,-.84,.18));u0=(u0-f0*u0.dot(f0)).normalized();n0=f0.cross(u0)*g
+    f1=Vector((.20*g,-1,-.05)).normalized();u1=Vector((-g,-.20,0));u1=(u1-f1*u1.dot(f1)).normalized();n1=f1.cross(u1)*g
+    D=Matrix((f1,u1,n1)).transposed()@Matrix((f0,u0,n0));Q=Matrix.Identity(3)
+    for b in _ups(A,'wrist.'+s): Q=Q@_R(p.get(b,(0,0,0)))
+    return Q.transposed()@D
+def plant(A,f,p,lift=(0.,0.)):
+    """Keys a four-legged pose with both hands on the ground, or one hanging limp as it comes forward."""
+    A.key(f,p,ground=0);P=A.a.pose.bones;zt=-A.a.location.z+PALM*BIG-.006
+    for s,l in zip('LR',lift):
+        a,b=1.1,2.1
+        for _ in range(13):
+            m=(a+b)/2;reach(A,f,m,s);bpy.context.view_layer.update()
+            if P['wrist.'+s].head.z>zt: a=m
+            else: b=m
+        reach(A,f,m+(1.5-m)*min(1,l*1.6),s);r=A.rest['wrist.'+s].to_quaternion();q=flat(A,p,s).to_quaternion().slerp(_R((52,0,0)).to_quaternion(),min(1,l*1.5));w=P['wrist.'+s];w.rotation_quaternion=r.inverted()@q@r;w.keyframe_insert('rotation_quaternion',frame=f)
+def freehands(A):
+    """The arms stretch and the hands must not, so each hand is taken off the arm and carried along at the end of it instead."""
+    arm=A.a;P=arm.pose.bones;sc=bpy.context.scene;rec={}
+    for ac in bpy.data.actions:
+        arm.animation_data.action=ac
+        for f in range(int(ac.frame_range[0]),int(ac.frame_range[1])+1):
+            sc.frame_set(f)
+            for s in 'LR':
+                Q=Quaternion()
+                for b in _ups(A,'wrist.'+s)+['wrist.'+s]: r=A.rest[b].to_quaternion();Q=Q@(r@P[b].rotation_quaternion@r.inverted())
+                rec[ac.name,f,s]=(P['wrist.'+s].head.copy(),Q,1+(BIG-1)*min(1,max(0,(P['upperarm01.'+s].scale.y-1)/.45)))
+    bpy.context.view_layer.objects.active=arm;bpy.ops.object.mode_set(mode='EDIT')
+    for s in 'LR': e=arm.data.edit_bones['wrist.'+s];e.use_connect=False;e.parent=arm.data.edit_bones['root']
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for ac in bpy.data.actions:
+        arm.animation_data.action=ac
+        for f in range(int(ac.frame_range[0]),int(ac.frame_range[1])+1):
+            sc.frame_set(f)
+            for s in 'LR':
+                h,Q,k=rec[ac.name,f,s];M=(Q.to_matrix()@A.rest['wrist.'+s]).to_4x4()@Matrix.Scale(k,4);M.translation=h;w=P['wrist.'+s];w.matrix=M;[w.keyframe_insert(c,frame=f) for c in('location','rotation_quaternion','scale')]
 def walk4(base,t,am=1.):
     p={}
     for s,ph in(('L',0.),('R',math.pi)):
@@ -28,22 +68,22 @@ def run2(base,t,lean=14.):
         q=t+ph;c=math.cos(q);l=max(0,-math.sin(q));p=add(p,{f'upperleg01.{s}':(-36*c-26*l-lean,0,0),f'lowerleg01.{s}':(22+62*l,0,0),f'foot.{s}':(14*c,0,0),f'upperarm01.{s}':(26*c,0,0)})
     return add(base,p)
 def upright():
-    bpy.ops.wm.open_mainfile(filepath=C_+'upright.blend');arm=bpy.data.objects['Rig'];A=Anim(arm);A.start('tmp');four=level(A,FOUR);graze=add(four,{'neck01':(30,0,0),'neck02':(30,0,0),'neck03':(22,0,0),'head':(26,0,0),'spine02':(5,0,0)});bpy.data.actions.remove(bpy.data.actions['tmp']);d=STAND
+    bpy.ops.wm.open_mainfile(filepath=C_+'upright.blend');arm=bpy.data.objects['Rig'];A=Anim(arm);A.start('tmp');four=level(A,FOUR);four.update({'wrist.'+s:tuple(math.degrees(x) for x in flat(A,four,s).to_euler('XYZ')) for s in 'LR'});graze=add(four,{'neck01':(30,0,0),'neck02':(30,0,0),'neck03':(22,0,0),'head':(26,0,0),'spine02':(5,0,0)});bpy.data.actions.remove(bpy.data.actions['tmp']);d=STAND
     def K(f,p,s=1.): A.key(f,p,ground=0);reach(A,f,s)
     A.start('four')
-    for f in range(0,121,12): t=f/120*2*math.pi;K(f+1,add(four,{'spine03':(1.2*math.sin(2*t),0,0),'neck02':(3*math.sin(t),0,0),'head':(0,6*math.sin(t*2),10*math.sin(t))}),1.5)
+    for f in range(0,121,12): t=f/120*2*math.pi;plant(A,f+1,add(four,{'spine03':(1.2*math.sin(2*t),0,0),'neck02':(3*math.sin(t),0,0),'head':(0,6*math.sin(t*2),10*math.sin(t))}))
     A.start('graze')
-    for f in range(0,151,10): t=f/150*2*math.pi;K(f+1,add(graze,{'neck02':(4*math.sin(t*3),0,0),'neck01':(0,0,8*math.sin(t)),'head':(5*math.sin(t*6),0,0)}),1.5)
+    for f in range(0,151,10): t=f/150*2*math.pi;plant(A,f+1,add(graze,{'neck02':(4*math.sin(t*3),0,0),'neck01':(0,0,8*math.sin(t)),'head':(5*math.sin(t*6),0,0)}))
     A.start('walk4')
-    for k in range(13): K(1+k*3.5,walk4(add(four,{'neck01':(8,0,0)}),k/12*2*math.pi),1.5)
+    for k in range(25): t=k/24*2*math.pi;plant(A,1+k*1.75,walk4(add(four,{'neck01':(8,0,0)}),t),(max(0,-math.cos(t)),max(0,math.cos(t))))
     A.start('rise')
-    up=mix(four,d,.62);K(1,graze,1.5);K(9,add(four,{'neck02':(-8,0,0),'head':(0,0,8)}),1.5);K(16,add(four,{'neck02':(-8,0,0),'head':(0,20,8)}),1.5);K(27,mix(four,d,.38),1.35);K(30,add(mix(four,d,.45),{'head':(0,-26,0)}),1.3);K(42,add(up,{'upperarm01.L':(-20,0,0),'head':(18,0,0)}),1.1);K(45,add(up,{'upperarm01.L':(-20,0,0),'head':(18,24,0)}));K(56,add(d,{'spine03':(-9,0,0),'neck02':(-10,0,0),'head':(0,24,0)}));K(68,d)
-    A.start('drop');K(1,d);K(7,add(d,{'upperleg01.L':(-22,0,0),'upperleg01.R':(-22,0,0),'lowerleg01.L':(44,0,0),'lowerleg01.R':(44,0,0),'spine03':(12,0,0),'head':(10,14,0)}));K(15,mix(d,four,.6),1.25);K(21,add(four,{'lowerarm01.L':(-34,0,0),'lowerarm01.R':(-34,0,0),'upperarm01.L':(22,0,0),'upperarm01.R':(22,0,0),'neck01':(14,0,0)}),1.45);K(30,four,1.5);K(48,graze,1.5)
+    up=mix(four,d,.62);plant(A,1,graze);plant(A,9,add(four,{'neck02':(-8,0,0),'head':(0,0,8)}));plant(A,16,add(four,{'neck02':(-8,0,0),'head':(0,20,8)}));K(27,mix(four,d,.38),1.35);K(30,add(mix(four,d,.45),{'head':(0,-26,0)}),1.3);K(42,add(up,{'upperarm01.L':(-20,0,0),'head':(18,0,0)}),1.1);K(45,add(up,{'upperarm01.L':(-20,0,0),'head':(18,24,0)}));K(56,add(d,{'spine03':(-9,0,0),'neck02':(-10,0,0),'head':(0,24,0)}));K(68,d)
+    A.start('drop');K(1,d);K(7,add(d,{'upperleg01.L':(-22,0,0),'upperleg01.R':(-22,0,0),'lowerleg01.L':(44,0,0),'lowerleg01.R':(44,0,0),'spine03':(12,0,0),'head':(10,14,0)}));K(15,mix(d,four,.6),1.25);K(21,add(four,{'lowerarm01.L':(-34,0,0),'lowerarm01.R':(-34,0,0),'upperarm01.L':(22,0,0),'upperarm01.R':(22,0,0),'neck01':(14,0,0)}),1.45);plant(A,30,four);plant(A,48,graze)
     A.start('run')
     for k in range(13): K(1+k*1.5,run2(add(d,{'upperarm01.L':(-20,0,0),'upperarm01.R':(-20,0,0)}),k/12*2*math.pi))
     A.start('grab');hit=add(d,{'root':(16,0,0),'spine03':(10,0,0),'neck01':(8,0,0),'neck02':(10,0,0),'neck03':(6,0,0),'head':(-22,0,0),'upperarm01.L':(-62,0,-16),'upperarm01.R':(-58,0,16),'lowerarm01.L':(24,0,0),'lowerarm01.R':(30,0,0),'wrist.L':(-40,0,0),'wrist.R':(-44,0,0)});K(1,d);K(5,hit)
     for i in range(8): K(7+i*3,add(hit,{'head':(9*(-1)**i,17*(-1)**(i//2),12*(-1)**i),'neck02':(7*(-1)**i,0,0)}))
-    bpy.ops.wm.save_as_mainfile(filepath=C_+'upright2.blend');export(G+'upright.glb',[arm,bpy.data.objects['Upright'],bpy.data.objects['Skull']]);print([a.name for a in bpy.data.actions])
+    freehands(A);bpy.ops.wm.save_as_mainfile(filepath=C_+'upright2.blend');export(G+'upright.glb',[arm,bpy.data.objects['Upright'],bpy.data.objects['Skull']]);print([a.name for a in bpy.data.actions])
 def sitter():
     """One of Everybody, sitting in the deer stand with his hands on his knees."""
     bpy.ops.wm.open_mainfile(filepath=C_+'p_hunter.blend');arm=[o for o in bpy.data.objects if o.type=='ARMATURE'][0];body=bpy.data.objects['Body'];A=Anim(arm);curl={f'finger{i}-1.{s}':(-24-6*i,0,0) for s in 'LR' for i in range(2,6)}

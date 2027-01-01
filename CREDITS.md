@@ -36,7 +36,7 @@ Bodies and clothes are built on the CC0 base assets from [MakeHuman](http://www.
 
 ## Voices
 
-Every voice is synthetic. Each was designed with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and performed with [Chatterbox Turbo](https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX), both from Hugging Face. No real person was recorded or imitated.
+Every voice is synthetic. The parts are performed by [ZONOS3-Mini](https://huggingface.co/Zyphra/ZONOS3-Mini) (Zyphra, Apache 2.0), using the voices that come with the model, made older or rougher with its own controls. The answering machine is [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M). Both are from Hugging Face. No real person was recorded or imitated.
 
 ## Terrain
 
@@ -149,3 +149,9 @@ Cormorant SC, Barlow Semi Condensed and Reenie Beanie.
 | [Wildlife Creature Warning Howl](https://freesound.org/s/743078/) | qubodup |
 | [Demonic Creature Bellowing Sound Effect #1](https://freesound.org/s/769934/) | Mastersoundboy2005 |
 | [Piglet_Squeal_01.flac](https://freesound.org/s/618483/) | wwstudioswastaken |
+| [Large dog barking](https://freesound.org/s/719810/) | JoMungus |
+| [cat meow short](https://freesound.org/s/412017/) | skymary |
+| [Cat Call (Meow)](https://freesound.org/s/362953/) | Jofae |
+| [Cat.wav](https://freesound.org/s/173117/) | Dimares121287 |
+| [Cats scratching door](https://freesound.org/s/473923/) | VoxHumanaMusiCurators |
+| [elaine-growl.wav](https://freesound.org/s/63668/) | Miselaineous |

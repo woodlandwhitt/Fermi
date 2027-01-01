@@ -1,5 +1,6 @@
 extends Node
 ## Everything you hear. The wind breathes in gusts, rooms have their own reverb, and the Hush takes it all away.
+var mute := false         # for tests that run forty times too fast for the mixer to keep up with
 var beds := {}
 var cache := {}
 var space := "yard"
@@ -25,7 +26,7 @@ var vrev: AudioEffectReverb
 var creak_t := 9.0
 const ROOMS := {  # size, damping, wet, how much outdoor sound gets in (dB), how muffled it is (Hz)
 	"yard": [0.5, 0.9, 0.05, 0.0, 20000.0], "field": [0.4, 0.95, 0.03, 0.0, 20000.0], "woods": [0.6, 0.85, 0.09, -1.0, 20000.0], "porch": [0.3, 0.7, 0.10, -2.0, 14000.0],
-	"room": [0.36, 0.62, 0.15, -11.0, 1100.0], "hall": [0.52, 0.45, 0.22, -11.0, 1200.0], "bath": [0.3, 0.12, 0.34, -12.0, 1000.0], "closet": [0.1, 0.9, 0.08, -17.0, 600.0],
+	"room": [0.36, 0.62, 0.15, -11.0, 1100.0], "hall": [0.52, 0.45, 0.22, -11.0, 1200.0], "bath": [0.3, 0.12, 0.34, -12.0, 1000.0], "closet": [0.1, 0.9, 0.08, -17.0, 600.0], "attic": [0.5, 0.75, 0.16, -6.0, 2600.0],
 	"crawl": [0.4, 0.6, 0.2, -5.0, 2400.0], "cellar": [0.62, 0.3, 0.36, -20.0, 380.0], "barn": [0.88, 0.5, 0.33, -4.0, 5200.0], "stable": [0.6, 0.45, 0.26, -7.0, 2600.0], "shed": [0.4, 0.5, 0.2, -5.0, 3200.0]}
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -62,7 +63,8 @@ func _process(dt: float) -> void:
 	var g := (0.86 if gusting else 0.08) * wind_max
 	if still: g = 0.02
 	wind = move_toward(wind, g, dt * (0.42 if gusting else 0.34)); wind_t += dt * (0.5 + wind * 1.6)
-	RenderingServer.global_shader_parameter_set("wind", wind); RenderingServer.global_shader_parameter_set("wind_t", wind_t)
+	var wv: float = Game.world.wind_hold if Game.world and Game.world.wind_hold >= 0.0 else wind
+	RenderingServer.global_shader_parameter_set("wind", wv); RenderingServer.global_shader_parameter_set("wind_t", wind_t)
 	hush = move_toward(hush, hush_goal, dt * (0.55 if hush_goal > hush else 0.3))
 	var r: Array = ROOMS[space]; var ins: float = r[3]; cover = clampf(wind * (1.0 if outdoors() else 0.8) * (1.0 - hush), 0.0, 1.0)
 	# the world goes quiet in layers: insects, then wind, then you
@@ -77,27 +79,31 @@ func _process(dt: float) -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(Game.sets.master, 0.0001))); AudioServer.set_bus_volume_db(3, linear_to_db(maxf(Game.sets.voice, 0.0001)))
 	for k in beds:
 		var e: Array = beds[k]; e[2] = lerpf(e[2], maxf(e[1], -80.0), 1.0 - exp(-dt * 3.2)); e[0].volume_db = e[2]
-		if e[2] > -62.0 and not e[0].playing: e[0].play(randf() * 8.0)
+		if e[2] > -62.0 and not mute and not e[0].playing: e[0].play(randf() * 8.0)
 		elif e[2] < -70.0 and e[0].playing: e[0].stop()
 	if talking > 0.0: talking -= dt
 	creak_t -= dt
 	if creak_t < 0.0 and Game.player and not Game.cine:
 		creak_t = randf_range(9.0, 24.0) / (0.6 + wind); var p: Vector3 = Game.player.global_position + Vector3(randf_range(-6, 6), randf_range(1, 4), randf_range(-6, 6))
-		if space in ["room", "hall", "bath", "cellar", "closet"]: at(["creak_%d" % randi_range(0, 5), "creak_big", "creak_long"].pick_random(), p, -13.0, 18.0, randf_range(0.8, 1.05))
+		if space in ["room", "hall", "bath", "cellar", "closet", "attic"]: at(["creak_%d" % randi_range(0, 5), "creak_big", "creak_long"].pick_random(), p, -13.0, 18.0, randf_range(0.8, 1.05))
 		elif space in ["barn", "stable"]: at(["barn_creak", "rope", "creak_long", "chain"].pick_random(), p, -10.0, 26.0, randf_range(0.7, 1.0))
 		elif space == "woods" or space == "yard" or space == "field":
 			if hush < 0.2 and day < 0.5 and randf() < 0.35: at(["owl", "shriek_far"].pick_random(), p + Vector3(randf_range(-40, 40), 6, randf_range(-40, 40)), -16.0, 120.0)
 ## One sound at a place. Returns the player so callers can follow or stop it.
+func _go(p: Node) -> void:
+	if mute: get_tree().create_timer(0.4).timeout.connect(p.queue_free)
+	else: p.play(); p.finished.connect(p.queue_free)
 func at(n: String, pos: Vector3, db := 0.0, reach := 22.0, pitch := 1.0, bus := "SFX") -> AudioStreamPlayer3D:
 	var s := _load(n if n.begins_with("voice/") else "sfx/" + n); if s == null: return null
 	var p := AudioStreamPlayer3D.new(); p.stream = s; p.volume_db = db; p.max_distance = reach * 2.2; p.unit_size = clampf(reach * 0.16, 1.5, 14.0); p.pitch_scale = pitch; p.bus = bus; p.panning_strength = 1.35; p.attenuation_filter_cutoff_hz = 6500; p.max_db = 4.0
 	var w: Node = Game.world if Game.world else self
-	w.add_child(p); p.global_position = pos; p.play(); p.finished.connect(p.queue_free); return p
+	w.add_child(p); p.global_position = pos; _go(p); return p
 func loop_at(n: String, node: Node3D, db := 0.0, reach := 12.0, bus := "SFX") -> AudioStreamPlayer3D:
-	var p := AudioStreamPlayer3D.new(); p.stream = _load("loop/" + n, true); p.volume_db = db; p.max_distance = reach * 2.0; p.unit_size = clampf(reach * 0.14, 0.8, 12.0); p.bus = bus; p.panning_strength = 1.35; node.add_child(p); p.play(); return p
+	var p := AudioStreamPlayer3D.new(); p.stream = _load("loop/" + n, true); p.volume_db = db; p.max_distance = reach * 2.0; p.unit_size = clampf(reach * 0.14, 0.8, 12.0); p.bus = bus; p.panning_strength = 1.35; node.add_child(p); if not mute: p.play()
+	return p
 func ui(n: String, db := 0.0, pitch := 1.0, bus := "UI") -> AudioStreamPlayer:
 	var s := _load("sfx/" + n); if s == null: return null
-	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = db; p.pitch_scale = pitch; p.bus = bus; add_child(p); p.play(); p.finished.connect(p.queue_free); return p
+	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = db; p.pitch_scale = pitch; p.bus = bus; add_child(p); _go(p); return p
 func step(surface: String, pos: Vector3, loud: float) -> void:
 	var k: int = {"leaves": 7, "grass": 6, "wood": 7, "stone": 7, "gravel": 7, "hay": 6, "corn": 7}[surface]
 	at("%s_%d" % ["corn" if surface == "corn" else "step_" + surface, randi() % k], pos, linear_to_db(loud) - 1.0, 14.0, randf_range(0.9, 1.08))
@@ -107,8 +113,8 @@ func say(id: String, from: Node3D = null, db := 0.0) -> void:
 	if Game.test: d = 0.05
 	if from:
 		if is_instance_valid(voice3): voice3.queue_free()
-		voice3 = AudioStreamPlayer3D.new(); voice3.stream = s; voice3.bus = "SFX"; voice3.unit_size = 4.0; voice3.max_distance = 40; voice3.volume_db = db + 4.0; from.add_child(voice3); voice3.play()
-	else: voice.stream = s; voice.volume_db = db + (3.0 if l[0] == "nell" else 1.0); voice.play()
+		voice3 = AudioStreamPlayer3D.new(); voice3.stream = s; voice3.bus = "SFX"; voice3.unit_size = 4.0; voice3.max_distance = 40; voice3.volume_db = db + 4.0; from.add_child(voice3); if not mute: voice3.play()
+	else: voice.stream = s; voice.volume_db = db + (3.0 if l[0] == "nell" else 1.0); if not mute: voice.play()
 	talking = d; Game.subtitle.emit(Game.NAMES[l[0]], l[1], d + 0.5)
 	if from and Game.world and l[0] == "walt": Game.make_noise(from.global_position, 5.0, "tape")
 	await get_tree().create_timer(d + (0.0 if Game.test else 0.25), false).timeout

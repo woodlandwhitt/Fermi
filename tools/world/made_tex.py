@@ -138,6 +138,113 @@ def spring_brick():
     crack([(1.02,1.12),(1.24,.94),(1.22,.86),(1.22,.80),(1.43,.74)],1.6);crack([(1.68,.88),(1.90,.84),(2.00,.78),(2.01,.72),(2.20,.60),(2.20,.50),(1.98,.45),(2.0,.36),(1.97,.28)],1.8);crack([(1.36,.62),(1.56,.49),(1.66,.42),(1.94,.30)],3.)
     low=np.exp(-Y/.22);d*=(1-.20*low)[...,None];wet=sm(.4,1.8,damp)*np.exp(-Y/.9);d*=(1-.16*wet)[...,None];wt=noise(S,S,20,26,4);d=d*(1-.10*sm(.9,2.2,wt)[...,None])+np.array([176,150,130])*.10*sm(.9,2.2,wt)[...,None]
     save('spring_brick',d[::-1],H[::-1],2.0,rough[::-1],(.72+.28*sm(0,.8,H))[::-1])
+def paint():
+    """Woodwork that has been painted by hand every few years for a century: brush lines along the length, drips, chips down to older paint and wood."""
+    S=1024;br=noise(S,S,210,3,4,.6);fine=noise(S,S,420,40,2);lump=noise(S,S,14,9,4);yel=noise(S,S,3,3,3);col=np.stack([222+3.2*br+2*fine,217+3.2*br+2*fine,203+3*br+2*fine],-1);col-=(7*sm(.2,2.,yel))[...,None]*np.array([.6,1.,1.9]);dirt=noise(S,S,34,20,4);col-=(13*sm(.9,2.4,dirt))[...,None]*np.array([1,1.06,1.18])
+    c=noise(S,S,46,20,5,.68)+.35*noise(S,S,170,70,3);chip=sm(2.62,2.80,c);old=sm(2.30,2.48,c)*(1-chip);wood=np.stack([104+10*fine+8*br,84+9*fine+7*br,62+7*fine+6*br],-1);under=np.stack([176+4*fine,181+4*fine,160+4*fine],-1)
+    col=col*(1-old)[...,None]+under*old[...,None];col=col*(1-chip)[...,None]+wood*chip[...,None];hair=(noise(S,S,240,9,3)>2.55);col[hair]*=.72;edge=np.hypot(*np.gradient(chip+.6*old))*6;col*=(1-.4*np.clip(edge,0,1))[...,None]
+    H=(1-chip)*.55+(1-old)*.22+.10*br+.05*lump;save('paint',col,H,1.5,.50+.30*chip+.10*old+.03*br)
+def quilt():
+    """A patchwork quilt somebody made by hand and washed a few hundred times."""
+    S=2048;N=8;c=S//N;d=np.zeros((S,S,3));H=np.zeros((S,S));yy,xx=np.mgrid[0:S,0:S];P=[(154,44,38),(58,74,104),(196,176,138),(86,100,70),(178,120,52),(112,62,70),(210,200,178),(70,62,60),(140,128,112),(126,152,158)];wv=noise(S,S,500,500,1)*.5+noise(S,S,256,256,1)*.5
+    def cloth(k,x,y):
+        a=np.array(P[k%len(P)],float);t=(k*7)%6
+        if t==0: m=((x//22+y//22)%2)*.20-.10
+        elif t==1: m=((x//13)%3==0)*.22-.07
+        elif t==2: m=((np.hypot((x%46)-23,(y%46)-23))<8)*.42-.05
+        elif t==3: m=((((x+y)//17)%4)==0)*.20-.05
+        elif t==4: m=(((x%64)<6)|((y%64)<6)|(((x+32)%64)<2))*(-.22)+.03
+        else: m=np.zeros_like(x,float)
+        return a[None,None]*(1+m[...,None])
+    for j in range(N):
+        for i in range(N):
+            sl=(slice(j*c,(j+1)*c),slice(i*c,(i+1)*c));x,y=xx[sl]-i*c,yy[sl]-j*c;k=int(g.integers(0,10));A=cloth(k,x,y);B=cloth(k+int(g.integers(1,9)),x,y);C_=cloth(6,x,y);u,v=x/c-.5,y/c-.5;q=(i+j)%2
+            if q==0: m=(np.abs(u)+np.abs(v)<.5);o=np.where(m[...,None],A,C_);s_=np.abs(np.abs(u)+np.abs(v)-.5)
+            else: m=((np.abs(u)<.17)|(np.abs(v)<.17));m2=(np.abs(u)<.17)&(np.abs(v)<.17);o=np.where(m2[...,None],B,np.where(m[...,None],A,C_));s_=np.minimum(np.abs(np.abs(u)-.17),np.abs(np.abs(v)-.17))
+            e=np.minimum(.5-np.abs(u),.5-np.abs(v));s_=np.minimum(s_,e);d[sl]=o;H[sl]=np.clip(s_/.10,0,1)**.5
+    st=np.minimum(np.abs(((xx+yy)%128)-64),np.abs(((xx-yy)%128)-64))/64.;puff=np.clip(st*1.9,0,1)**.55;H=H*.6+puff*.55+.05*wv+.10*noise(S,S,9,9,3);d=d*(.80+.20*puff)[...,None]*(1+.055*wv)[...,None];f=noise(S,S,5,5,4);d=d*(.90+.05*f)[...,None];gr=d.mean(-1,keepdims=True);d=gr+(d-gr)*.66+10;stain=sm(1.3,2.5,noise(S,S,4,4,5));d-=(26*stain)[...,None]*np.array([.7,1.,1.5])
+    im=Image.fromarray(np.clip(d,0,255).astype('uint8')).resize((1024,1024),Image.LANCZOS);h=np.asarray(Image.fromarray(H.astype('float32'),'F').resize((1024,1024),Image.BICUBIC));save('quilt',np.asarray(im).astype(float),h,6.,np.full((1024,1024),.96))
+def ticking():
+    """Mattress and pillow cloth: cream with narrow blue stripes, gone yellow in the middle."""
+    S=1024;yy,xx=np.mgrid[0:S,0:S];p=xx%128;b=((p>20)&(p<34))|((p>40)&(p<44))|((p>10)&(p<14));wv=noise(S,S,500,500,1);d=np.where(b[...,None],np.array([96,108,132.]),np.array([206,198,178.]))*(1+.05*wv)[...,None];st=noise(S,S,3,3,5);d-=(34*sm(.5,2.2,st))[...,None]*np.array([.55,.95,1.7]);ring=np.exp(-((st-.9)/.10)**2);d-=(22*ring)[...,None]*np.array([.6,1,1.5]);save('ticking',d,.06*wv+.12*noise(S,S,10,10,4),2.2,np.full((S,S),.95))
+def porch_boards():
+    """Narrow porch boards running out from the wall, bare, bleached and worn. Made from a CC0 plank scan, faded to the colour of his."""
+    P=lambda q:np.asarray(Image.open(O+'weathered_brown_planks_'+q+'.jpg').convert('RGB')).astype(float)
+    d,n,a=P('d').copy(),P('n'),P('arm');S=d.shape[0];g=d.mean(-1,keepdims=True);d=g+(d-g)*.80;d=255*(np.clip(d,0,255)/255)**.60;d*=np.array([172,150,131.])/d.reshape(-1,3).mean(0);w=noise(S,S,5,3,4);f=noise(S,S,260,7,3);d*=(1+.05*w+.05*f)[...,None];old=sm(.5,1.7,noise(S,S,9,3,5));d=d*(1-.30*old[...,None])+np.array([176,172,166.])*.30*old[...,None]
+    for q,x in(('d',d),('n',n),('arm',a)): Image.fromarray(x.clip(0,255).astype('uint8')).save(O+'porch_boards_'+q+'.jpg',quality=92)
+    print('porch_boards',d.reshape(-1,3).mean(0).round())
+def porch_rugs():
+    """What is on the porch: a navy mat with a cream vine on it, and a long red one. The patterns are made up, the colours aren't."""
+    def wear(im,W,H,n,dirt):
+        im=im.resize((W,H),Image.LANCZOS);a=np.asarray(im).astype(float);f=noise(H,W,180,240,3,.8);w=noise(H,W,4,6,5);yy,xx=np.mgrid[:H,:W];pile=np.sin(xx*1.5)*np.sin(yy*1.5)*.5;a*=(.90+.07*f+.07*w+.04*pile)[...,None];st=sm(.9,2.1,noise(H,W,3,5,4));a=a*(1-.28*st[...,None])+np.array(dirt)*.16
+        Image.fromarray(a.clip(0,255).astype('uint8')).save(O+n+'_d.jpg',quality=92);Image.fromarray(nrm(.4*f+.6*pile,1.2)).save(O+n+'_n.jpg',quality=92);print(n)
+    W,H=1024,660;s=2;X,Y=W*s,H*s;navy,cream,gold,peach,rust,dark=(56,52,74),(214,200,170),(184,158,108),(196,140,100),(128,72,58),(44,38,50);r=np.random.default_rng(5)
+    def bloom(d,x,y,q,c1,c2,k=6,a0=0.):
+        for i in range(k): a=a0+i*2*np.pi/k;px,py=x+np.cos(a)*q*.58,y+np.sin(a)*q*.58;d.ellipse((px-q*.36,py-q*.36,px+q*.36,py+q*.36),fill=c1,outline=dark,width=3)
+        d.ellipse((x-q*.30,y-q*.30,x+q*.30,y+q*.30),fill=c2,outline=dark,width=3)
+    def curl(d,x,y,a,n,st,tw,c,w=7):   # one tendril, rolling up as it goes
+        P=[(x,y)]
+        for i in range(n): a+=tw*(1+i*.09);x+=np.cos(a)*st;y+=np.sin(a)*st;P.append((x,y))
+        d.line(P,fill=c,width=w,joint='curve');return P[-1]
+    im=Image.new('RGB',(X,Y),cream);d=ImageDraw.Draw(im);d.rectangle((0,0,X,Y),outline=dark,width=34);d.rectangle((40,40,X-40,Y-40),outline=gold,width=10);B=190
+    for y in(112,Y-112): d.line([(x,y+24*np.sin((x-130)/(X-260)*14*np.pi)) for x in range(100,X-99,6)],fill=(122,104,78),width=6,joint='curve')
+    for x in(112,X-112): d.line([(x+24*np.sin((y-112)/(Y-224)*9*np.pi),y) for y in range(100,Y-99,6)],fill=(122,104,78),width=6,joint='curve')
+    for i in range(15):
+        x=130+(X-260)*i/14
+        for y in(112,Y-112): bloom(d,x,y,26,(peach,rust)[i%2],gold,5,i);pass
+    for j in range(1,9):
+        y=112+(Y-224)*j/9
+        for x in(112,X-112): bloom(d,x,y,26,(rust,peach)[j%2],gold,5,j);pass
+    F=Image.new('RGB',(X,Y),navy);e=ImageDraw.Draw(F);N={}
+    for i in range(-1,11):
+        for j in range(-1,8): N[i,j]=np.array([B+30+i*182+(91 if j%2 else 0),B+24+j*150],float)+r.uniform(-20,20,2)
+    def vine(a,b,bow,c=cream,w=8):   # an S from one flower to the next, with a leaf or two and a bud on it
+        u=b-a;L=np.linalg.norm(u);v=np.array([-u[1],u[0]])/L;p1=a+u*.30+v*bow;p2=a+u*.70-v*bow;t=np.linspace(0,1,26)[:,None];P=(1-t)**3*a+3*(1-t)**2*t*p1+3*(1-t)*t*t*p2+t**3*b;e.line([tuple(q) for q in P],fill=c,width=w,joint='curve')
+        for k,sg in((8,1),(17,-1)):
+            q=P[k];g=P[k+1]-P[k-1];a0=np.arctan2(g[1],g[0])+sg*.9;z=np.array([np.cos(a0),np.sin(a0)]);n_=np.array([-z[1],z[0]]);e.polygon([tuple(q),tuple(q+z*17+n_*9),tuple(q+z*36),tuple(q+z*17-n_*9)],fill=(cream,tan_)[sg>0])
+    tan_=(176,146,98)
+    for (i,j),a in N.items():
+        for k,(di,dj) in enumerate(((1,0),(0 if j%2==0 else 1,1),(-1 if j%2==0 else 0,1))):
+            b=N.get((i+di,j+dj))
+            if b is not None and (i*3+j*5+k*2)%5!=0: vine(a,b,(46 if (i+j+k)%2 else -46))
+    for (i,j),a in N.items():
+        big=(i+2*j)%3==0;c1,c2=((cream,rust),(tan_,cream),(peach,cream))[(i*2+j)%3];q=46 if big else 27
+        if big: bloom(e,*a,q*1.22,tan_ if c1!=tan_ else cream,c2,8,i*.4)
+        bloom(e,*a,q,c1,c2,7 if big else 5,i*.7+j)
+    d.rectangle((B-14,B-14,X-B+14,Y-B+14),fill=dark);im.paste(F.crop((B,B,X-B,Y-B)),(B,B));wear(im,W,H,'porch_blue',(70,62,52))
+    W,H=1536,960;X,Y=W*s,H*s;wine,brick,ivory,sand,pink=(112,34,46),(134,50,44),(206,186,146),(184,156,110),(172,86,78);im=Image.new('RGB',(X,Y),wine);d=ImageDraw.Draw(im);d.rectangle((28,28,X-28,Y-28),fill=ivory);B=330
+    for q,c,w in((28,brick,22),(74,sand,10),(92,brick,26),(B-60,brick,26),(B-22,sand,12)): d.rectangle((q,q,X-q,Y-q),outline=c,width=w)
+    for k in range(110):   # the small running chain on both guard stripes
+        x=100+(X-200)*k/109
+        for y in(105,Y-105): d.polygon([(x-9,y),(x,y-9),(x+9,y),(x,y+9)],fill=ivory)
+    def border(P0,P1,n,flip):
+        L=np.array(P1,float)-P0;u=L/np.linalg.norm(L);v=np.array([-u[1],u[0]])*flip;Q=[]
+        for i in range(n*14+1): t=i/(n*14);Q.append(tuple(np.array(P0)+L*t+v*26*np.sin(t*n*np.pi)))
+        d.line(Q,fill=sand,width=9,joint='curve')
+        for i in range(n): c=np.array(P0)+L*(i+.5)/n+v*(26 if i%2==0 else -26);bloom(d,*c,46,(wine,brick)[i%2],(ivory,sand)[i%2],7,i);e_=c+u*70+v*(-34 if i%2==0 else 34);bloom(d,*e_,20,pink,ivory,5,i)
+    m=185;border((m+40,m),(X-m-40,m),18,1);border((m+40,Y-m),(X-m-40,Y-m),18,-1);border((m,m+40),(m,Y-m-40),10,-1);border((X-m,m+40),(X-m,Y-m-40),10,1)
+    F=Image.new('RGB',(X,Y),wine);e=ImageDraw.Draw(F)
+    for i in range(-5,6):
+        for j in range(-3,4):
+            x,y=X/2+i*250+(125 if j%2 else 0),Y/2+j*190
+            if abs(i)<2 and abs(j)<2 and (i or j): continue
+            bloom(e,x,y,26,ivory,brick,6,i);[bloom(e,x+np.cos(a)*62,y+np.sin(a)*62,13,sand,ivory,5,j) for a in(.6,2.5,4.4)];[curl(e,x+np.cos(a)*24,y+np.sin(a)*24,a,7,13,.16,sand,5) for a in(1.5,3.5,5.4)]
+    for q,c in((250,ivory),(224,brick),(200,sand),(186,wine)): e.polygon([(X/2+np.cos(a)*q*1.45*(1+.07*np.cos(8*a)),Y/2+np.sin(a)*q*(1+.07*np.cos(8*a))) for a in np.linspace(0,2*np.pi,160)],fill=c)
+    bloom(e,X/2,Y/2,104,ivory,brick,8);bloom(e,X/2,Y/2,48,pink,sand,8,.4);im.paste(F.crop((B,B,X-B,Y-B)),(B,B));wear(im,W,H,'porch_red',(74,62,52))
+    # an alarm company's sticker, gone yellow. There is no such company
+    S=512;im=Image.new('RGBA',(S,S),(0,0,0,0));d=ImageDraw.Draw(im);from PIL import ImageFont;f=lambda n,z:ImageFont.truetype('/home/claude/fermi/game/assets/fonts/'+n,z);cx=S/2
+    d.ellipse((8,8,S-8,S-8),fill=(222,212,184,255));d.ellipse((20,20,S-20,S-20),outline=(84,30,40,255),width=9)
+    for k,(q,w) in enumerate(((100,9),(74,9),(48,9))): d.arc((cx-q-6,178-q,cx+q-6,178+q),-58,58,fill=(84,30,40,255),width=w)
+    d.pieslice((cx-50,154,cx-6,202),90,270,fill=(84,30,40,255));d.rectangle((cx-30,154,cx-22,202),fill=(84,30,40,255))
+    for t,y,z,n in(('STILLHOUSE',300,58,'uib.ttf'),('SOUND ALARMS',356,34,'uib.ttf'),("we're always listening",402,27,'ui.ttf')): ft=f(n,z);w=d.textlength(t,font=ft);d.text((cx-w/2,y-z/2),t,font=ft,fill=(70,26,34,255))
+    a=np.asarray(im).astype(float);w_=noise(S,S,5,5,4);a[...,:3]*=(1-.07*sm(.2,1.8,w_))[...,None];Image.fromarray(a.clip(0,255).astype('uint8')).save(O+'alarm_sticker.png')
+    # and what her feet leave on the glass
+    S=512;im=Image.new('L',(S,S*2),0);d=ImageDraw.Draw(im)
+    for c,o in((170,0),(340,60)):
+        for k,(x,q) in enumerate(((-34,13),(-12,15),(12,15),(34,13))): d.ellipse((c+x-q,120+o-abs(x)*-.5-q,c+x+q,120+o+abs(x)*.5+q),fill=210)
+        d.ellipse((c-30,160+o,c+30,206+o),fill=200)
+        for x in range(-38,39,3): l=r.uniform(300,780);d.line([(c+x+r.normal()*1.5,190+o),(c+x*1.12+r.normal()*5,190+o+l)],fill=int(r.uniform(28,92)),width=3)
+    im=im.filter(ImageFilter.GaussianBlur(2.2));a=np.asarray(im).astype(float)*(0.72+.28*np.clip(noise(S*2,S,40,40,3),-1,1));o=np.zeros((S*2,S,4),'uint8');o[...,:3]=(206,204,192);o[...,3]=a.clip(0,255);Image.fromarray(o).save(O+'paw_smear.png');print('sticker, smear')
 if __name__=='__main__':
     import sys
-    for f in(sys.argv[1:] or['clap','weave','bond','flag','rug','oriental','serape','chainlink','barn_board','spring_brick']): dict(weave=lambda:brick('brick_weave',True),bond=lambda:brick('brick_bond',False)).get(f,globals().get(f))()
+    for f in(sys.argv[1:] or['clap','weave','bond','flag','rug','oriental','serape','chainlink','barn_board','spring_brick','paint','quilt','ticking','porch_boards','porch_rugs']): dict(weave=lambda:brick('brick_weave',True),bond=lambda:brick('brick_bond',False)).get(f,globals().get(f))()

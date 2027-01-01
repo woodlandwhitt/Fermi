@@ -2,6 +2,7 @@
 import bpy,math,numpy as np,sys
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+LAID={'chimney','brick_wall','brick_floor','ext_brick','stone_wall','white_stone','dry_stone','red_brick','spring_brick','concrete','patio','flag'}   # courses always run level, whatever shape the block is
 class Kit:
     def __init__(s): s.q=[];s.col=[]
     def quad(s,m,a,b,c,d,n=None,uv=None,col=True,cut=.55):
@@ -18,7 +19,9 @@ class Kit:
         L=along or 'xyz'[int(np.argmax([x1-x0,y1-y0,z1-z0]))]
         for k,(i,n) in {'b':((0,1,2,3),(0,-1,0)),'t':((4,5,6,7),(0,1,0)),'n':((0,1,5,4),(0,0,-1)),'s':((3,2,6,7),(0,0,1)),'w':((0,3,7,4),(-1,0,0)),'e':((1,2,6,5),(1,0,0))}.items():
             if k in skip: continue
-            P=[X[j] for j in i];ax='xyz'.index(L);o=[a for a in(0,1,2) if a!=ax and n[a]==0]
+            P=[X[j] for j in i]
+            if m in LAID: s.quad(m,*P,n=n,uv=None,col=False,cut=cut);continue
+            ax='xyz'.index(L);o=[a for a in(0,1,2) if a!=ax and n[a]==0]
             uv=[((p[ax] if n[ax]==0 else p[o[0]]),(p[o[0]] if n[ax]==0 else p[[a for a in(0,1,2) if a not in(o[0],) and n[a]==0][-1]])) for p in P] if L!='y' or n[1]!=0 else [(p[1],p[o[0]]) for p in P]
             s.quad(m,*P,n=n,uv=uv,col=False,cut=cut)
         if col:
@@ -44,10 +47,11 @@ class Kit:
     def tb(s,ax,m,a0,a1,y0,y1,d0,d1,col=False): (s.box(m,a0,y0,d0,a1,y1,d1,col=col) if ax=='x' else s.box(m,d0,y0,a0,d1,y1,a1,col=col))
     def window(s,ax,at,t,c,w,y0,y1,out=1,bars=(2,3),shut=None,sill='trim'):
         a0,a1=c-w/2,c+w/2;f=.05;g=at+out*(t/2-.10)
-        for q in((a0,a0+f,y0,y1),(a1-f,a1,y0,y1),(a0,a1,y0,y0+f),(a0,a1,y1-f,y1),(a0,a1,(y0+y1)/2-.022,(y0+y1)/2+.022)): s.tb(ax,'trim',*q,g-.03,g+.03)
+        one=len(bars)>2;nb=bars[1] if one else bars[1]*2
+        for q in((a0,a0+f,y0,y1),(a1-f,a1,y0,y1),(a0,a1,y0,y0+f),(a0,a1,y1-f,y1))+(() if one else ((a0,a1,(y0+y1)/2-.022,(y0+y1)/2+.022),)): s.tb(ax,'trim',*q,g-.03,g+.03)
         for i in range(1,bars[0]): x=a0+(a1-a0)*i/bars[0];s.tb(ax,'trim',x-.011,x+.011,y0,y1,g-.014,g+.014)
-        for j in range(1,bars[1]*2):
-            if j!=bars[1]: y=y0+(y1-y0)*j/bars[1]/2;s.tb(ax,'trim',a0,a1,y-.011,y+.011,g-.014,g+.014)
+        for j in range(1,nb):
+            if one or j!=bars[1]: y=y0+(y1-y0)*j/nb;s.tb(ax,'trim',a0,a1,y-.011,y+.011,g-.014,g+.014)
         s.tb(ax,sill,a0-.1,a1+.1,y0-.06,y0,*sorted((at+out*(t/2-.03),at+out*(t/2+.08))))
         i=at-out*t/2
         for q in((a0-.09,a0,y0-.09,y1+.09),(a1,a1+.09,y0-.09,y1+.09),(a0-.09,a1+.09,y1,y1+.11),(a0-.12,a1+.12,y0-.12,y0)): s.tb(ax,'trim',*q,*sorted((i,i-out*.025)))

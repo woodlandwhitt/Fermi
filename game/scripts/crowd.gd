@@ -1,5 +1,6 @@
 extends Node3D
 ## Everybody. They only move when nobody is looking.
+var nerve := 0.8          # look at one and it stops. When you look away, it takes about this long to dare
 const KIND := ["hunter", "farmer", "meter", "boy", "hunter", "farmer", "meter", "boy", "hunter", "farmer", "boy", "walt", "dale"]
 var people: Array = []
 var mode := "off"        # still, near, turned, ring, off
@@ -8,6 +9,10 @@ var speed := 0.5
 var on := false
 var seen := 0
 var whisper_t := 6.0
+var pack := Pack.new()
+var tokens := 3          # how many of them may come right up to you at once. The rest wait their turn, all round you
+var first: Array = []
+var first_t := 0.0
 signal caught
 func _ready() -> void: visible = false
 static func make(k: String) -> Node3D:
@@ -24,7 +29,7 @@ static func make(k: String) -> Node3D:
 	return m
 func setup() -> void:
 	if not people.is_empty(): return
-	for i in KIND.size(): var m := make(KIND[i]); add_child(m); var a: AnimationPlayer = m.find_children("*", "AnimationPlayer", true, false)[0]; a.play(["stand", "stand_b", "stand_c"][i % 3]); m.scale = Vector3.ONE * randf_range(0.96, 1.04); people.append({"n": m, "a": a, "p": Vector3.ZERO, "y": 0.0, "k": KIND[i], "act": true, "t": randf() * 3.0, "s": randf_range(0.8, 1.25)})
+	for i in KIND.size(): var m := make(KIND[i]); add_child(m); var a: AnimationPlayer = m.find_children("*", "AnimationPlayer", true, false)[0]; a.play(["stand", "stand_b", "stand_c"][i % 3]); m.scale = Vector3.ONE * randf_range(0.96, 1.04); people.append({"n": m, "a": a, "p": Vector3.ZERO, "y": 0.0, "k": KIND[i], "act": true, "t": randf() * 3.0, "s": randf_range(0.8, 1.25), "mv": Vector3.ZERO, "since": 3.0, "th": randf() * 0.25})
 func place(i: int, x: float, z: float, y: float, act := true) -> void: var q: Dictionary = people[i]; q.p = Game.world.on(x, z); q.y = y; q.act = act; q.n.position = q.p; q.n.rotation.y = y; q.n.visible = act; q.n.reset_physics_interpolation()
 func pose(i: int, a: String) -> void: people[i].a.play(a, 0.0)
 func lit(p: Vector3) -> bool:   # is this one being looked at?
@@ -37,17 +42,25 @@ func count(within: float) -> int:
 	return k
 func _physics_process(dt: float) -> void:
 	if mode == "off": return
-	var pp: Vector3 = Game.player.global_position; var near := 99.0; seen = 0; whisper_t -= dt
+	var pp: Vector3 = Game.player.global_position; var near := 99.0; seen = 0; whisper_t -= dt; pack.study(dt); var at: PackedVector3Array = []; var ix := {}; for i in people.size(): if people[i].act: ix[i] = at.size(); at.append(people[i].p)
+	first_t -= dt; if first_t < 0.0:
+		first_t = 0.5; var L: Array = range(people.size()).filter(func(k): return people[k].act and not k in first); L.sort_custom(func(a, b): return people[a].p.distance_squared_to(pp) < people[b].p.distance_squared_to(pp))
+		first = first.filter(func(k): return people[k].act and people[k].p.distance_to(pp) < 7.0 and people[k].since > 0.0).slice(0, tokens)   # whoever you are looking at loses their turn to somebody you aren't
+		for k in L: if first.size() < tokens and people[k].since > 0.0: first.append(k)
 	for i in people.size():
 		var q: Dictionary = people[i]; if not q.act: continue
 		var d: float = Vector2(pp.x - q.p.x, pp.z - q.p.z).length(); near = minf(near, d)
-		if lit(q.p): seen += 1; continue
+		if lit(q.p): seen += 1; q.since = 0.0; continue
+		q.since += dt
 		if d > 60.0: continue
 		q.t -= dt
-		if mode in ["near", "turned", "ring"]:
-			if d > min_d: var v := Vector3(pp.x - q.p.x, 0, pp.z - q.p.z) / d * minf(speed * q.s * dt * (2.0 if d > 16.0 else 1.0), d - min_d); var np: Vector3 = q.p + v; if not Game.world.inside(np + Vector3(0, 0.8, 0)) and not Game.world.space_at(np + Vector3(0, 0.8, 0)) in ["stable", "shed", "barn"]: q.p = Game.world.on(np.x, np.z)
+		if mode in ["near", "turned", "ring"] and q.since > nerve * (1.6 - 0.6 * q.s):
+			q.th -= dt; if q.th < 0.0: q.th = 0.25; q.mv = pack.step(at, ix[i], pp, q.since, q.s, false)   # each of them thinks for itself
+			var fwd := Vector3(pp.x - q.p.x, 0, pp.z - q.p.z) / maxf(d, 0.05); var mv: Vector3 = q.mv; var inw := mv.dot(fwd); var lim := min_d if i in first else maxf(min_d, 3.1); if lim > 1.0 and d < lim + 0.5 and inw > 0.0: mv -= fwd * inw * clampf((lim + 0.5 - d) / 0.5, 0.0, 1.0)   # as near as they are allowed. They can still go round you
+			if mv.length() > 0.05: var np: Vector3 = q.p + mv * speed * q.s * dt * (2.0 if d > 16.0 else 1.0); if not Game.world.inside(np + Vector3(0, 0.8, 0)) and not Game.world.space_at(np + Vector3(0, 0.8, 0)) in ["stable", "shed", "barn"]: q.p = Game.world.on(np.x, np.z)
 			for j in people.size(): if j != i and people[j].act: var o: Vector3 = q.p - people[j].p; o.y = 0; var l := o.length(); if l < 0.95 and l > 0.01: q.p += o / l * (0.95 - l) * 0.5
-		if mode == "watch": if q.t < 0.0: q.y = atan2(pp.x - q.p.x, pp.z - q.p.z); q.a.play(["stare", "stare", "stand"].pick_random(), 0.0)
+		if mode == "watch":
+			if q.t < 0.0: q.y = atan2(pp.x - q.p.x, pp.z - q.p.z); q.a.play(["stare", "stare", "stand"].pick_random(), 0.0)
 		elif mode in ["turned", "ring"] or (mode == "near" and d < 7.0 and q.t < 0.0 and randf() < 0.4): q.y = atan2(pp.x - q.p.x, pp.z - q.p.z) + (0.0 if mode != "near" else PI)
 		if q.t < 0.0 and mode == "watch": q.t = randf_range(0.5, 1.6)
 		elif q.t < 0.0:
@@ -57,7 +70,7 @@ func _physics_process(dt: float) -> void:
 			if d < 2.6 and mode != "ring": a = "reach"
 			q.a.play(a, 0.0); if d < 14.0: Snd.at("corn_%d" % (randi() % 7) if Game.world.mask(q.p.x, q.p.z).g > 0.5 else "step_leaves_%d" % (randi() % 7), q.p, -8.0, 16.0, 0.8)
 		q.n.position = q.p; q.n.rotation.y = q.y; q.n.reset_physics_interpolation()
-		if d < 1.05 and mode != "ring" and min_d < 1.0: mode = "off"; Game.set_flag("crowd_got"); caught.emit(); return
+		if d < 1.05 and q.since > 0.5 and mode != "ring" and min_d < 1.0: mode = "off"; Game.set_flag("crowd_got"); caught.emit(); return
 	Snd.bed("murmur", lerpf(-52.0, -13.0, smoothstep(16.0, 2.5, near))); if Snd.hush_goal < 0.05: Snd.fear = smoothstep(7.0, 1.5, near)
 func off() -> void: mode = "off"; visible = false; Snd.bed("murmur", -80.0); for q in people: q.act = false; q.n.visible = false
 func grab(cam: Camera3D) -> void:   # hands and faces out of the dark

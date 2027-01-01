@@ -9,6 +9,7 @@ var high_t := 0.0        # how long you have been up
 var hunt := true         # false: they only watch
 var near_d := 99.0
 var rising := 0          # how many are standing
+var pack := Pack.new()
 signal caught
 signal stood
 signal left
@@ -36,6 +37,7 @@ func _leave(q: Dictionary, wait := 0.0) -> void:
 func _physics_process(dt: float) -> void:
 	if not on or L.is_empty(): return
 	var P: Node = Game.player; var pp: Vector3 = P.global_position; var v: float = Vector2(P.velocity.x, P.velocity.z).length(); var low: bool = P.crouching or P.hidden; low_t = low_t + dt if low else 0.0; high_t = high_t + dt if not low else 0.0; near_d = 99.0; rising = 0; var w: Node = Game.world
+	pack.study(dt); var at: PackedVector3Array = []; var who: Array = []; for q in L: if q.st in [RISE, UP]: at.append(q.p); who.append(q)
 	for q in L.duplicate():
 		var to: Vector3 = pp - q.p; to.y = 0; var d := to.length(); var face := atan2(to.x, to.z); q.t += dt
 		if q.st != GONE: near_d = minf(near_d, d)
@@ -55,7 +57,7 @@ func _physics_process(dt: float) -> void:
 				var sp := 0.0
 				if hunt and not low: sp = v * (1.5 if v > 3.4 else 1.08) * q.s if v > 0.35 else 0.0
 				q.spd = lerpf(q.spd, sp, dt * 4.0)
-				if q.spd > 0.25: play(q, "run" if q.spd > 3.2 else "walk", clampf(q.spd / (5.2 if q.spd > 3.2 else 1.35), 0.5, 1.5)); q.p = _go(q.p, to / maxf(d, 0.01) * q.spd * dt); _tread(q, dt)
+				if q.spd > 0.25: play(q, "run" if q.spd > 3.2 else "walk", clampf(q.spd / (5.2 if q.spd > 3.2 else 1.35), 0.5, 1.5)); q.p = _go(q.p, _way(q, at, who, pp, to / maxf(d, 0.01), d, dt) * q.spd * dt); _tread(q, dt)
 				else: play(q, "tilt" if d < 7.0 and q.t > 4.0 and fmod(q.t, 7.0) > 4.0 else "stand")
 				if d < 1.5 and not low: q.st = KILL; caught.emit(); return
 			DROP:
@@ -66,6 +68,11 @@ func _physics_process(dt: float) -> void:
 				if d > 40.0 or q.t > 9.0: q.n.queue_free(); L.erase(q); left.emit(); continue
 		q.p.y = w.ground(q.p.x, q.p.z); q.n.position = q.p; q.n.rotation.y = q.y
 	if Snd.hush_goal < 0.05: Snd.fear = maxf(Snd.fear - dt * 0.2, smoothstep(13.0, 3.0, near_d) * (1.0 if rising > 0 else 0.35))
+## When there are a few of them they don't all come straight at you. Some of them go where you are going to be.
+func _way(q: Dictionary, at: PackedVector3Array, who: Array, pp: Vector3, straight: Vector3, d: float, dt: float) -> Vector3:
+	if who.size() < 3 or d < 2.6: return straight
+	q.th = q.get("th", 0.0) - dt; if q.th <= 0.0: q.th = 0.25; var i := who.find(q); q.mv = pack.step(at, i, pp, 3.0, q.s, true) if i >= 0 else straight
+	var m: Vector3 = q.get("mv", straight); return m.normalized() if m.length() > 0.2 else straight
 func _go(p: Vector3, v: Vector3) -> Vector3: return Game.world.woods.clear_of(p + v, 0.35)
 func _tread(q: Dictionary, dt: float, every := 0.95) -> void:
 	q.step += q.spd * dt if q.st != GONE else 5.2 * dt
