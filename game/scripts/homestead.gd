@@ -1,7 +1,7 @@
 class_name Homestead
 extends Node3D
 ## The parts of the farm that came from its own photographs: the cottage and its porch light, the lane,
-## the vultures' tree, the yard clutter, and somebody's drone.
+## the vultures' tree and the yard clutter.
 const LAMP := 6.5
 var W: Node3D
 var cot: Transform3D
@@ -20,17 +20,11 @@ var show_len := 0.0
 var next_show := 35.0
 var knocks := 0
 var knocking := false
-var drone: StaticBody3D
-var dhum: AudioStreamPlayer3D
-var dl: Array = []
-var hover := Vector3.ZERO
-var flying := false
-var dt_t := 0.0
 func c(x: float, y: float, z: float) -> Vector3: return cot * Vector3(x, y, z)
 func lawn(x: float, z: float, up := 0.0) -> Vector3: var p := c(x, 0, z); return W.on(p.x, p.z, up)
 func setup(w: Node3D) -> void:
 	W = w; cot = W.things.cottage.transform; cy = W.lay.cottage.yaw
-	_porch(); _window(); _lane(); _fences(); _snag(); _trees(); _drone()
+	_porch(); _window(); _lane(); _fences(); _snag(); _trees()
 func say(t: String) -> Callable: return func(): Game.toast.emit(t)
 # ---------------------------------------------------------------- the cottage
 func _porch() -> void:
@@ -127,7 +121,7 @@ func _fences() -> void:
 # ---------------------------------------------------------------- trees
 func _trees() -> void:
 	var ms: Dictionary = W.things.pm; var b := StaticBody3D.new(); add_child(b); var s: Array = W.lay.spruce; var sp := Vector3(s[0], s[1], s[2]); W.multi(ms.spruce, [Transform3D(Basis(Vector3.UP, 2.214), sp)], 260.0); W._trunk(b, sp, 0.32)
-	var l: Array = W.lay.leaner; var lp := Vector3(l[0], l[1], l[2]); var y: Mesh = ms.maple.duplicate(); var lm: ShaderMaterial = Mats.surface("leaf_yellow").duplicate(); lm.set_shader_parameter("tint", Color(0.72, 0.86, 0.42))   # the one beside the brick shed, three trunks, all leaning the same way
+	var l: Array = W.lay.leaner; var lp := Vector3(l[0], l[1], l[2]); var y: Mesh = ms.maple.duplicate(); var lm: ShaderMaterial = Mats.surface("leaf_yellow").duplicate(); lm.set_shader_parameter("tint", Color(0.72, 0.86, 0.42))   # the one beside the spring house, three trunks, all leaning the same way
 	for i in y.get_surface_count(): if y.surface_get_material(i) == Mats.surface("leaf_red"): y.surface_set_material(i, lm)
 	var xs := []; for q in [[0.30, 0.2, 1.0, 0.0], [0.16, 1.3, 0.88, 0.32]]: xs.append(Transform3D(Basis(Vector3(cos(q[1]), 0, sin(q[1])), q[0]) * Basis(Vector3.UP, q[1] * 3.0) * Basis().scaled(Vector3.ONE * q[2]), lp + Vector3(q[3], -0.1, q[3] * 0.5)))
 	W.multi(y, xs, 160.0); W._trunk(b, lp, 0.38)
@@ -145,31 +139,6 @@ func _watch(dt: float) -> void:   # they turn all at once, and it is not always 
 		if v.t < 0.0:
 			v.t = randf_range(0.25, 0.9) if hot or d < 24.0 else randf_range(1.5, 6.0); var q: Vector3 = tgt - v.n.global_position; var a: float = rad_to_deg(atan2(q.x, q.z)) if hot or d < 45.0 else v.y + randf_range(-50, 50); v.y = v.n.rotation_degrees.y + clampf(wrapf(a - v.n.rotation_degrees.y, -180, 180), -42, 42)
 		v.n.rotation_degrees.y = lerpf(v.n.rotation_degrees.y, v.y, 1.0 - exp(-dt * 16.0))
-# ---------------------------------------------------------------- somebody's drone
-func _drone() -> void:
-	hover = W.on(-6.2, 21.2, 2.75); drone = W.prop("drone", W.on(-6.2, 21.2, 0.0), 150.0, {"s": 1.25, "loose": false, "roll": 0.0, "prompt": "Drone", "act": look_drone})
-	for q in [[Vector3(-0.17, 0.05, -0.17), Color(1.0, 0.05, 0.02)], [Vector3(0.17, 0.05, -0.17), Color(1.0, 0.05, 0.02)], [Vector3(-0.17, 0.05, 0.17), Color(0.05, 1.0, 0.25)], [Vector3(0.17, 0.05, 0.17), Color(0.05, 1.0, 0.25)]]:
-		var m := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 0.016; s.height = 0.032; m.mesh = s; m.material_override = Mats.glow(q[1], 9.0); drone.add_child(m); m.position = q[0]; m.visible = false; dl.append(m)
-	for q in [[Color(1.0, 0.07, 0.04), 5.5, 2.6, Vector3(0, -0.12, -0.1)], [Color(0.06, 1.0, 0.25), 3.6, 0.9, Vector3(0, 0.12, 0.22)]]: var o := OmniLight3D.new(); o.light_color = q[0]; o.omni_range = q[1]; o.light_energy = q[2]; o.light_volumetric_fog_energy = 2.5; drone.add_child(o); o.position = q[3]; o.visible = false; dl.append(o)
-func fly() -> void:
-	flying = true; drone.position = hover; drone.collision_layer = 0; for m in dl: m.visible = true
-	dhum = Snd.loop_at("drone_air", drone, 3.0, 20.0)
-func grounded() -> void:
-	flying = false; if is_instance_valid(dhum): dhum.queue_free()
-	drone.position = W.on(hover.x, hover.z, 0.02); drone.rotation_degrees = Vector3(-14, 40, 9); drone.collision_layer = 3; for m in dl: m.visible = false
-func fall() -> void:   # the sound stops first
-	if not flying: return
-	var tw := create_tween(); if is_instance_valid(dhum): tw.tween_property(dhum, "volume_db", -70.0, 0.45)
-	else: tw.tween_interval(0.1)
-	await tw.finished; if not flying: return
-	if is_instance_valid(dhum): dhum.queue_free()
-	await get_tree().create_timer(0.02 if Game.test else 1.5, false).timeout; flying = false; for m in dl: m.visible = false
-	var g: Vector3 = W.on(hover.x, hover.z, 0.02); var t2 := create_tween().set_parallel(true); t2.tween_property(drone, "position", g, 0.72).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN); t2.tween_property(drone, "rotation_degrees", Vector3(-14, drone.rotation_degrees.y + 130.0, 9), 0.72); await t2.finished; drone.collision_layer = 3; Snd.at("drop_metal_1", g, -7.0, 16.0, 0.75)
-func look_drone() -> void:
-	Snd.at("pickup", drone.global_position, -6.0)
-	if W.things.get("drone_tex") and Game.hud: Game.hud.show_photo(W.things.drone_tex)
-	if not Game.flag("drone_seen"): Game.set_flag("drone_seen"); await get_tree().create_timer(0.8, false).timeout; Game.toast.emit("Still warm. That's where you're standing. That isn't you.")
-# ---------------------------------------------------------------- every frame
 func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d(); if cam == null: return
 	var p := cam.global_position; var dc := p.distance_to(lamp.position); var day: float = W.cur.get("day", 0.0); var near := dc < 120.0
@@ -183,5 +152,3 @@ func _process(dt: float) -> void:
 			next_show -= dt
 			if next_show < 0.0 and dc > 13.0 and dc < 62.0: next_show = randf_range(55.0, 120.0) if cam.is_position_in_frustum(pane.global_position) else 2.0; if next_show > 3.0: window_show(4.6)
 	if vult.size() and p.distance_to(vult[0].n.global_position) < 120.0: _watch(dt)
-	if flying:
-		dt_t += dt; var to := p - drone.position; drone.position = hover + Vector3(sin(dt_t * 0.7) * 0.16, sin(dt_t * 1.1) * 0.10, cos(dt_t * 0.53) * 0.16); drone.rotation_degrees = Vector3(sin(dt_t * 1.7) * 2.0, lerp_angle(drone.rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-dt * 0.9)) * 57.29578, sin(dt_t * 1.3) * 2.0); for i in 6: dl[i].visible = fmod(dt_t, 1.1) < 0.9 or i in [2, 3, 5]

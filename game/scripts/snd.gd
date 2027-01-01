@@ -89,7 +89,7 @@ func _process(dt: float) -> void:
 			if hush < 0.2 and day < 0.5 and randf() < 0.35: at(["owl", "shriek_far"].pick_random(), p + Vector3(randf_range(-40, 40), 6, randf_range(-40, 40)), -16.0, 120.0)
 ## One sound at a place. Returns the player so callers can follow or stop it.
 func at(n: String, pos: Vector3, db := 0.0, reach := 22.0, pitch := 1.0, bus := "SFX") -> AudioStreamPlayer3D:
-	var s := _load("sfx/" + n); if s == null: return null
+	var s := _load(n if n.begins_with("voice/") else "sfx/" + n); if s == null: return null
 	var p := AudioStreamPlayer3D.new(); p.stream = s; p.volume_db = db; p.max_distance = reach * 2.2; p.unit_size = clampf(reach * 0.16, 1.5, 14.0); p.pitch_scale = pitch; p.bus = bus; p.panning_strength = 1.35; p.attenuation_filter_cutoff_hz = 6500; p.max_db = 4.0
 	var w: Node = Game.world if Game.world else self
 	w.add_child(p); p.global_position = pos; p.play(); p.finished.connect(p.queue_free); return p

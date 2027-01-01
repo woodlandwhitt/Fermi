@@ -6,7 +6,7 @@ signal noise(pos: Vector3, reach: float, what: String)
 signal subtitle(who: String, text: String, secs: float)
 signal toast(text: String)
 signal objective(text: String)
-const VERSION := "Build 1.1"
+const VERSION := "Build 1.2"
 const ITEMS := {
 	"flashlight": ["Flashlight", "Dad's. The switch sticks. Shake it when it dies.", "flashlight"],
 	"battery": ["Batteries", "Two D cells. Reload the flashlight from the bag.", "battery"],
@@ -19,8 +19,9 @@ const ITEMS := {
 	"tape1": ["Tape: The Wind", "Dad's handwriting. Play it again from here.", "tape"],
 	"tape2": ["Tape: One Star Over", "June 1994.", "tape"],
 	"tape3": ["Tape: November 8", "The label has been rubbed almost blank.", "tape"],
+	"tape4": ["Tape: The Doe", "From the deer stand. He is whispering.", "tape"],
 }
-const TAPES := {"tape1": ["t11", "t12", "t13"], "tape2": ["t21", "t22", "t23"], "tape3": ["t31", "t32", "t33"]}
+const TAPES := {"tape1": ["t11", "t12", "t13"], "tape2": ["t21", "t22", "t23"], "tape3": ["t31", "t32", "t33"], "tape4": ["t61", "t62", "t63", "t64", "t65"]}
 const NAMES := {"nell": "Nell", "whis": "Nell", "walt": "Dad", "dale": "Dale", "carol": "Pharmacy", "mach": "", "ruth": "Mom"}
 var flags := {}
 var inv: Array = []

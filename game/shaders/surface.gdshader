@@ -11,8 +11,9 @@ uniform float normal_amt = 1.0;
 uniform float grime = 0.5;
 uniform float spec = 0.35;
 uniform float paint = 0.0;
-varying vec3 wp;
-void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz; }
+// Bends a normal by a normal map, and gives the plain normal back if anything about the mesh is pinched or broken there.
+vec3 bump(vec3 n, vec3 t, vec3 b, vec3 m, float k){ vec2 d = (m.xy*2.0-1.0)*k; vec3 q = n + t*d.x + b*d.y; float l = dot(q,q); return (l > 0.04 && l < 25.0) ? q/sqrt(l) : n; }
+vec3 sane(vec3 n, vec3 v){ float l = dot(n,n); return (l > 0.25 && l < 4.0) ? n/sqrt(l) : v; }
 void fragment(){
 	vec2 uv = UV * scale;
 	vec3 a = texture(albedo_tex, uv).rgb;
@@ -24,7 +25,7 @@ void fragment(){
 	a *= mix(vec3(1.0), mix(vec3(0.30,0.25,0.19), vec3(1.0), smoothstep(0.1,0.85,ao)), grime);
 	vec3 arm = texture(arm_tex, uv).rgb;
 	ALBEDO = a;
-	NORMAL_MAP = texture(normal_tex, uv).rgb; NORMAL_MAP_DEPTH = normal_amt;
+	NORMAL = bump(sane(NORMAL, VIEW), TANGENT, BINORMAL, texture(normal_tex, uv).rgb, normal_amt);
 	ROUGHNESS = clamp(arm.g * rough_mul, 0.08, 1.0);
 	SPECULAR = spec;
 	AO = ao * mix(0.6,1.0,arm.r); AO_LIGHT_AFFECT = 0.35;

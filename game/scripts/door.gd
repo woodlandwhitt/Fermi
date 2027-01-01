@@ -11,6 +11,7 @@ var base := 0.0
 var size := Vector2(0.92, 2.05)
 var heavy := false
 var tw: Tween
+var hook: Callable      # anything the door does before it is a door; true if that was all
 signal opened
 signal tried
 func setup(mesh: Mesh, scl: Vector3, yaw: float, sw: float) -> void:
@@ -21,6 +22,7 @@ func setup(mesh: Mesh, scl: Vector3, yaw: float, sw: float) -> void:
 	leaf.collision_layer = 1 | 2; leaf.set_meta("prompt", func(): return ("Close" if is_open else ("Unlock" if lock != "" and Game.has(lock) else "Open"))); leaf.set_meta("act", use)
 func middle() -> Vector3: return to_global(Vector3(size.x / 2, 1.0, 0))
 func use() -> void:
+	if hook.is_valid() and hook.call(): return
 	if lock != "":
 		if Game.has(lock):
 			lock = ""; Snd.at("unlock", middle()); Game.make_noise(middle(), 5.0, "door"); tried.emit(); return

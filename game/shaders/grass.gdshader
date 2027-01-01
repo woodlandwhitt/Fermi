@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, shadows_disabled;
+render_mode cull_disabled, shadows_disabled, specular_disabled;
 global uniform float wind; global uniform float wind_t;
 uniform vec3 base_c : source_color = vec3(0.21,0.27,0.12); uniform vec3 tip_c : source_color = vec3(0.37,0.48,0.24); uniform vec3 dry_c : source_color = vec3(0.44,0.37,0.21);
 uniform float sway = 0.12; uniform float far = 26.0; uniform float dry = 0.3; uniform vec3 push = vec3(0.0,-99.0,0.0);
@@ -13,4 +13,4 @@ void vertex(){
 	float h = fract(sin(dot(o.xz,vec2(12.98,78.23)))*43758.5); c = mix(base_c, mix(tip_c, dry_c, step(COLOR.g, dry + (h-0.5)*0.4)), pow(u,0.8)*0.9+0.1)*(0.75+0.5*h);
 	NORMAL = normalize(mix(NORMAL, (inverse(MODEL_MATRIX)*vec4(0.0,1.0,0.0,0.0)).xyz, 0.85));
 }
-void fragment(){ ALBEDO = c; ROUGHNESS = 0.8; SPECULAR = 0.25; BACKLIGHT = c*0.4; }
+void fragment(){ ALBEDO = c; ROUGHNESS = 1.0; SPECULAR = 0.0; BACKLIGHT = c*0.4; }

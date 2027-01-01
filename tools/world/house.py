@@ -11,7 +11,7 @@ def house():
     FW=(-3.75,1.1);ext('x',Z1-T/2,X0,-2+I/2,1,[W(-3.75,.92,*wg)],[W(-3.75,.92,*wu)],'wallpaper','wallpaper_b')
     ext('x',Z1-T/2,-2+I/2,.2,1,[D(-.9,G,1.0,2.12)],[W(-.9,.92,*wu)],'plaster','plaster');ext('x',Z1-T/2,.2,2.0,1,[W(1.1,.92,*wg)],[W(1.1,.92,*wu)],'plaster','plaster')
     ext('z',X0+T/2,Z0,0,-1,[W(-2.1,.86,*wg)],[W(-2.1,.86,*wu)],'wallpaper_c','wallpaper_b');ext('z',X0+T/2,0,Z1,-1,[W(2.1,.86,*wg)],[W(2.1,.86,*wu)],'wallpaper','wallpaper_b')
-    ext('x',Z0+T/2,X0,-2,-1,[W(-3.8,.86,*wg)],[W(-3.8,.86,*wu)],'wallpaper_c','wallpaper_b');ext('x',Z0+T/2,-2,.2,-1,[W(-.6,.8,*wg)],[W(-.5,.8,*wu)],'plaster','plaster');ext('x',Z0+T/2,.2,XM,-1,[W(1.6,.86,G+1.12,G+2.3),W(3.7,.86,G+1.12,G+2.3)],[W(2.9,.86,*wu)],'plaster','wallpaper_c')
+    ext('x',Z0+T/2,X0,-2,-1,[W(-3.8,.86,*wg)],[W(-3.8,.86,*wu)],'wallpaper_c','wallpaper_b');ext('x',Z0+T/2,-2,.2,-1,[D(-.9,G,1.0,2.12)],[W(-.5,.8,*wu)],'plaster','plaster');ext('x',Z0+T/2,.2,XM,-1,[W(1.6,.86,G+1.12,G+2.3),W(3.7,.86,G+1.12,G+2.3)],[W(2.9,.86,*wu)],'plaster','wallpaper_c')
     ext('x',Z0+T/2,XM,X1,-1,[],[W(7.2,.86,*wu)],'beige','plaster');ext('z',X1-T/2,Z0,1.4,1,[W(-1.6,.86,*wg)],[W(-1.6,.86,*wu)],'beige','plaster')
     for ya,yb in((F0,G),(G,CG+.11),(CG+.11,6.1)): k.wall('z',X1-T/2,T,1.4-T/2,Z1,ya,yb,[],EB,EB)      # the solid end wall the wreath hangs on
     CD=(3.8,4.8,C,-.1);ext('x',1.4-T/2,2.0,XM,1,[D(3.0,G,.96,2.1),W(4.5,.8,*wg)],[D(3.4,U,.92,2.06),W(4.7,.7,*wu)],'plaster','wallpaper_c',[CD],C)
@@ -19,7 +19,7 @@ def house():
     for c in FW: k.window('x',Z1-T/2,T,c,.92,*wg)
     for c in(-3.75,-.9,1.1): k.window('x',Z1-T/2,T,c,.92,*wu)
     for a,b in((wg,-2.1),(wg,2.1),(wu,-2.1),(wu,2.1)): k.window('z',X0+T/2,T,b,.86,*a,out=-1)
-    k.window('x',Z0+T/2,T,-3.8,.86,*wg,out=-1);k.window('x',Z0+T/2,T,-3.8,.86,*wu,out=-1);k.window('x',Z0+T/2,T,-.6,.8,*wg,out=-1);k.window('x',Z0+T/2,T,-.5,.8,*wu,out=-1);k.window('x',Z0+T/2,T,2.9,.86,*wu,out=-1);k.window('x',Z0+T/2,T,7.2,.86,*wu,out=-1)
+    k.window('x',Z0+T/2,T,-3.8,.86,*wg,out=-1);k.window('x',Z0+T/2,T,-3.8,.86,*wu,out=-1);k.casing('x',Z0+T/2,T,-.9,1.0,G,2.12);k.window('x',Z0+T/2,T,-.5,.8,*wu,out=-1);k.window('x',Z0+T/2,T,2.9,.86,*wu,out=-1);k.window('x',Z0+T/2,T,7.2,.86,*wu,out=-1)
     for c in(1.6,3.7): k.window('x',Z0+T/2,T,c,.86,G+1.12,G+2.3,out=-1,bars=(2,2))
     k.window('z',X1-T/2,T,-1.6,.86,*wg);k.window('z',X1-T/2,T,-1.6,.86,*wu);k.window('x',1.4-T/2,T,4.5,.8,*wg);k.window('x',1.4-T/2,T,4.7,.7,*wu);k.window('x',1.4-T/2,T,7.0,.9,*wg);k.window('x',1.4-T/2,T,7.0,.9,*wu)
     k.casing('x',Z1-T/2,T,-.9,1.0,G,2.12);k.casing('x',1.4-T/2,T,3.0,.96,G,2.1);k.casing('x',1.4-T/2,T,3.4,.92,U,2.06)
@@ -162,7 +162,12 @@ def house():
         for n_,d_,m in((1,.05,'roof'),(-1,0,'soffit')): k.quad(m,(xe_,2.86+d_,ez0-.3),(xe_,2.86+d_,Z0),(xm,5.05+d_,Z0),(xm,5.05+d_,ez0-.3),n=(s_*.5*n_,n_,0),uv=[(0,0),(6.4,0),(6.4,L),(0,L)],col=n_>0)
         for i in range(11): z=ez0-.3+i*.63;k.beam('roof',(xe_,2.92,z),(xm,5.12,z),.028,.03)
     k.box('chimney',xm-.42,4.2,-9.7,xm+.42,5.4,-9.1,col=False);k.box('brick_wall',xm-.33,5.4,-9.65,xm+.33,7.3,-9.15,col=False);k.box('brick_wall',xm-.4,7.1,-9.72,xm+.4,7.25,-9.08,col=False)
-    k.box('concrete',X0-.2,-1.1,-9.3,ex0,Y0+.06,Z0,cut=1);k.box(EB,X0-.2,-1.1,-9.5,ex0,Y0+.72,-9.28);k.box(EB,X0-.4,-1.1,-9.5,X0-.18,Y0+.72,-5.6)
+    k.box('concrete',X0-.2,-1.1,-9.3,ex0,Y0+.06,Z0,cut=1);k.box(EB,X0-.2,-1.1,-9.5,-1.75,Y0+.72,-9.28);k.box(EB,-.05,-1.1,-9.5,ex0,Y0+.72,-9.28);k.box('concrete',-1.75,-1.1,-9.5,-.05,Y0+.06,-9.28)   # the gap where the path goes out to the trees
+    k.box('concrete',-1.7,Y0+.05,Z0-1.15,-.1,G-.02,Z0,cut=.8)   # the back stoop
+    for i in range(5): k.box('concrete',-1.7,Y0+.05,Z0-1.15-.30*(i+1),-.1,G-.02-.205*(i+1),Z0-1.15-.30*i,cut=.8)
+    for x in(-1.66,-.14): k.beam('iron',(x,G-.02,Z0-1.1),(x,G+.90,Z0-1.1),.035,.035);k.beam('iron',(x,Y0+.06,Z0-2.6),(x,Y0+.92,Z0-2.6),.035,.035);k.beam('iron',(x,G+.90,Z0-1.1),(x,Y0+.92,Z0-2.6),.035,.035);k.beam('iron',(x,G+.90,Z0-.03),(x,G+.90,Z0-1.1),.035,.035)
+    k.box('iron',-.28,G+2.30,Z0-.16,-.14,G+2.56,Z0-.02,col=False);k.box('glass',-.26,G+2.33,Z0-.15,-.16,G+2.53,Z0-.04,col=False)   # a lamp over it
+    k.box(EB,X0-.4,-1.1,-9.5,X0-.18,Y0+.72,-5.6)
     for i in range(6):
         for j in range(9-i%2): x=-5.0+j*.27+(i%2)*.13;k.beam('barn_wood',(x,Y0+.18+i*.2,-9.1),(x+r.uniform(-.03,.03),Y0+.18+i*.2,-8.55),.19,.18)
     k.col.append([np.array(p,float) for p in((-5.2,Y0,-8.5),(-2.5,Y0,-8.5),(-2.5,Y0+1.3,-8.5),(-5.2,Y0+1.3,-8.5))])
@@ -191,9 +196,23 @@ def leaf(n,w,h,m,panes=False,out='trim'):
             for q in((a,b,a+.025,d),(c-.025,b,c,d),(a,b,c,b+.025),(a,d-.025,c,d)): k.box(m,q[0],q[1],min(z,z+s_*.01),q[2],q[3],max(z,z+s_*.01),col=False)
         k.box('brass',w-.085,h*.47,min(z,z+s_*.05),w-.045,h*.47+.04,max(z,z+s_*.05),col=False);k.box('brass',w-.095,h*.44,min(z,z+s_*.006),w-.035,h*.53,max(z,z+s_*.006),col=False)
     return k.bake(n,OUT,ao=False)
+def backdoor():
+    """Half glass, so you can see what is standing on the stoop."""
+    k=Kit();m='door_paint';t=.021;w,h=.99,2.11;y0,y1,x0,x1=1.00,1.97,.13,.86;B=lambda a,b,c,d,z0=-t,z1=t,q=m:k.box(q,a,b,z0,c,d,z1,col=False,cut=5)
+    B(0,0,w,y0);B(0,y0,x0,h);B(x1,y0,w,h);B(x0,y1,x1,h)
+    for s_ in(1,-1):
+        z=s_*t
+        for a,b,c,d in((.14,.18,.46,.84),(.53,.18,.85,.84)):
+            for q in((a,b,a+.025,d),(c-.025,b,c,d),(a,b,c,b+.025),(a,d-.025,c,d)): B(q[0],q[1],q[2],q[3],min(z,z+s_*.01),max(z,z+s_*.01))
+        for q in((x0-.02,y0-.02,x0+.012,y1+.02),(x1-.012,y0-.02,x1+.02,y1+.02),(x0,y0-.02,x1,y0+.012),(x0,y1-.012,x1,y1+.02)): B(q[0],q[1],q[2],q[3],min(z,z+s_*.012),max(z,z+s_*.012))
+        k.box('brass',w-.085,.93,min(z,z+s_*.05),w-.045,.97,max(z,z+s_*.05),col=False);k.box('brass',w-.095,.86,min(z,z+s_*.006),w-.035,1.04,max(z,z+s_*.006),col=False)
+    for i in(1,2): x=x0+(x1-x0)*i/3;B(x-.012,y0,x+.012,y1,-.014,.014)
+    for i in(1,2): y=y0+(y1-y0)*i/3;B(x0,y-.012,x1,y+.012,-.014,.014)
+    k.quad('pane',(x0,y0,0),(x1,y0,0),(x1,y1,0),(x0,y1,0),n=(0,0,1),col=False,cut=9)
+    return k.bake('door_back',OUT,ao=False)
 def doors():
     clear();o=[]
-    o+=leaf('door_in',.91,2.05,'door_paint');o+=leaf('door_front',.99,2.11,'door_red',True);o+=leaf('door_cellar',.75,1.97,'old_wood')
+    o+=leaf('door_in',.91,2.05,'door_paint');o+=leaf('door_front',.99,2.11,'door_red',True);o+=backdoor();o+=leaf('door_cellar',.75,1.97,'old_wood')
     k=Kit()
     for i in range(6): k.box('barn_white',i*.2,0,-.02,i*.2+.19,2.3,.02,col=False,cut=5)
     for y in(.25,2.0): k.box('barn_white',0,y,.02,1.19,y+.14,.045,col=False)

@@ -160,7 +160,7 @@ func _menu(v: VBoxContainer) -> void:
 func roam(v: VBoxContainer) -> void:
 	for c in v.get_children(): c.queue_free()
 	var W := Game.world; var h := _label(38, "title", v); h.text = "The farm"
-	for q in [["Clear afternoon", "clear"], ["Foggy morning", "day"], ["Dusk", "dusk"], ["Night", "night"], ["Deep night", "deep"]]: var b := Button.new(); b.text = q[0]; v.add_child(b); b.pressed.connect(func(): W.set_tod(q[1], 0.0))
+	for q in [["Clear afternoon", "clear"], ["First light", "dawn"], ["Foggy morning", "day"], ["Dusk", "dusk"], ["Night", "night"], ["Deep night", "deep"]]: var b := Button.new(); b.text = q[0]; v.add_child(b); b.pressed.connect(func(): W.set_tod(q[1], 0.0))
 	_slider(v, "Fog", 0.0, 3.0, W.fog_mul, func(x): W.fog_mul = x; W._apply()); var c := CheckButton.new(); c.text = "Entities"; c.button_pressed = get_tree().current_scene.roam_entities; c.toggled.connect(func(x): get_tree().current_scene.set_roam_entities(x)); v.add_child(c); var pw := CheckButton.new(); pw.text = "House power"; pw.button_pressed = W.power; pw.toggled.connect(W.set_power); v.add_child(pw); var b := Button.new(); b.text = "Back"; v.add_child(b); b.pressed.connect(func(): _menu(v))
 func _slider(v: Node, t: String, a: float, b: float, x: float, f: Callable) -> void:
 	var h := HBoxContainer.new(); v.add_child(h); var l := Label.new(); l.text = t; l.custom_minimum_size.x = 190; h.add_child(l); var s := HSlider.new(); s.min_value = a; s.max_value = b; s.step = 0.01; s.value = x; s.custom_minimum_size = Vector2(240, 40); s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(s); s.value_changed.connect(f)

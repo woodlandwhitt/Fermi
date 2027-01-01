@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, specular_disabled;
 global uniform float wind; global uniform float wind_t;
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 tint : source_color = vec3(1.0);
@@ -11,5 +11,5 @@ void vertex(){
 	VERTEX += (inverse(MODEL_MATRIX)*vec4(d,0.0)).xyz;
 }
 void fragment(){
-	vec4 t = solid ? vec4(1.0) : texture(tex, UV); ALBEDO = t.rgb*tint; if(t.a < cut) discard; NORMAL = normalize(mix(NORMAL, VIEW, 0.45)); ROUGHNESS = 0.85; SPECULAR = 0.2; BACKLIGHT = t.rgb*tint*back;
+	vec4 t = solid ? vec4(1.0) : texture(tex, UV); ALBEDO = t.rgb*tint; if(t.a < cut) discard; float l = dot(NORMAL, NORMAL); vec3 n = (l > 0.25 && l < 4.0) ? NORMAL : VIEW; n = mix(n, VIEW, 0.45); float q = dot(n, n); NORMAL = q > 0.005 ? n/sqrt(q) : VIEW; ROUGHNESS = 1.0; SPECULAR = 0.0; BACKLIGHT = t.rgb*tint*back;
 }

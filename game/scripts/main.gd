@@ -45,16 +45,7 @@ func _photos() -> void:
 		f.reset_physics_interpolation(); sv.render_target_update_mode = SubViewport.UPDATE_ONCE; await get_tree().process_frame; await RenderingServer.frame_post_draw; await get_tree().process_frame; await RenderingServer.frame_post_draw
 		var im := sv.get_texture().get_image(); if im: _age(im); im.generate_mipmaps(); W.ptex.append(ImageTexture.create_from_image(im))
 	W.quality_photo(false); f.queue_free()
-	# and the last thing the drone saw
-	var hv: Vector3 = W.homestead.hover; var hs: Node3D = S.hush; var hp: Vector3 = W.on(-9.3, 27.4); W.set_tod("dusk"); W.homestead.drone.visible = false; c.fov = 58; c.near = 0.1; c.look_at_from_position(hv, hp + Vector3(-0.5, 1.0, 0)); hs.visible = true; hs.position = hp; hs.rotation.y = atan2(hv.x - hp.x, hv.z - hp.z); hs.an.play("idle_out", 0.0); hs.an.seek(1.0, true); hs.reset_physics_interpolation(); l.text = "REC  17:41:08      ALT 2.7 m      NO SIGNAL"; l.add_theme_font_override("font", load("res://assets/fonts/ui.ttf")); l.add_theme_font_size_override("font_size", 30); l.position = Vector2(sv.size.x * 0.04, sv.size.y * 0.04)
-	for i in 3: sv.render_target_update_mode = SubViewport.UPDATE_ONCE; await get_tree().process_frame; await RenderingServer.frame_post_draw
-	var dg := sv.get_texture().get_image(); if dg: dg.convert(Image.FORMAT_RGB8); _signal_lost(dg); dg.generate_mipmaps(); W.things.drone_tex = ImageTexture.create_from_image(dg)
-	hs.visible = false; W.homestead.drone.visible = true; sv.queue_free(); W.set_photo(0)
-func _signal_lost(im: Image) -> void:   # a bad radio link: few pixels, little light, some of it in the wrong place
-	var w := im.get_width(); var h := im.get_height(); im.adjust_bcs(1.12, 1.2, 0.25); im.resize(w / 4, h / 4, Image.INTERPOLATE_BILINEAR); var r := RandomNumberGenerator.new(); r.seed = 351; var src := im.duplicate() as Image; var W4 := im.get_width(); var H4 := im.get_height()
-	for i in 9: var y := r.randi_range(int(H4 * 0.12), H4 - 9); var k := r.randi_range(2, 7); var sh := r.randi_range(3, 22); im.blit_rect(src, Rect2i(0, y, W4 - sh, k), Vector2i(sh, y))
-	for y in range(0, H4, 2): for x in range(0, W4, 1): var c := im.get_pixel(x, y); im.set_pixel(x, y, c.darkened(0.16 + r.randf() * 0.14))
-	im.resize(w, h, Image.INTERPOLATE_NEAREST)
+	sv.queue_free(); W.set_photo(0)
 func _age(im: Image) -> void: im.convert(Image.FORMAT_RGB8); im.adjust_bcs(1.02, 1.18, 1.12)
 func _logo() -> void:
 	hud.black.color.a = 1.0; Snd.wind_max = 0.4; await hud.title("WhitCo Productions", "", 1.4, 46)
@@ -90,11 +81,11 @@ func _items(v: VBoxContainer) -> void:
 	for q in L: var b := Button.new(); b.text = q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 27); b.pressed.connect(func(): Snd.ui("click", -8.0); q[1].call()); v.add_child(b); if q == L[0]: b.grab_focus.call_deferred()
 func _chapters(v: VBoxContainer) -> void:
 	for c in v.get_children(): c.queue_free()
-	for q in [["Prologue: Where Is Everybody", 0], ["One: The Ninth Day", 1], ["Two: Noise Floor", 2], ["Three: Everybody", 3]]: var b := Button.new(); b.text = q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(b); b.pressed.connect(func(): start(q[1]))
-	var l := Label.new(); l.text = "Four to Seven are written.\nThey are not built yet."; l.modulate.a = 0.5; v.add_child(l); var k := Button.new(); k.text = "Back"; k.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(k); k.pressed.connect(func(): _items(v)); v.get_child(-1).grab_focus.call_deferred()
+	for q in [["Prologue: Where Is Everybody", 0], ["One: The Ninth Day", 1], ["Two: Noise Floor", 2], ["Three: Everybody", 3], ["Four: Uprights", 4]]: var b := Button.new(); b.text = q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(b); b.pressed.connect(func(): start(q[1]))
+	var l := Label.new(); l.text = "Five to Seven are written.\nThey are not built yet."; l.modulate.a = 0.5; v.add_child(l); var k := Button.new(); k.text = "Back"; k.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(k); k.pressed.connect(func(): _items(v)); v.get_child(-1).grab_focus.call_deferred()
 func _roam(v: VBoxContainer) -> void:
 	for c in v.get_children(): c.queue_free()
-	for q in [["Clear afternoon", "clear"], ["Foggy morning", "day"], ["Dusk", "dusk"], ["Night", "night"], ["Deep night", "deep"]]: var b := Button.new(); b.text = q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(b); b.pressed.connect(func(): walk(q[1]))
+	for q in [["Clear afternoon", "clear"], ["First light", "dawn"], ["Foggy morning", "day"], ["Dusk", "dusk"], ["Night", "night"], ["Deep night", "deep"]]: var b := Button.new(); b.text = q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(b); b.pressed.connect(func(): walk(q[1]))
 	var c := CheckButton.new(); c.text = "With entities"; c.button_pressed = roam_entities; c.toggled.connect(func(x): roam_entities = x); v.add_child(c); var k := Button.new(); k.text = "Back"; k.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(k); k.pressed.connect(func(): _items(v))
 func _credits(v: VBoxContainer) -> void:
 	for c in v.get_children(): c.queue_free()
@@ -109,15 +100,16 @@ func start(ch: int, d := {}) -> void:
 	if ch == 0: await intro(); ch = 1
 	P.cam.current = true; P.freeze = false; S.begin(ch)
 func walk(t: String) -> void:
-	await _leave_menu(); free_roam = true; W.set_tod(t); W.set_power(true); for k in ["hall", "kitchen", "living", "landing"]: W.lamps[k].on = t in ["night", "deep", "dusk"]; W._lamp(k)
+	await _leave_menu(); free_roam = true; W.set_tod(t); W.woods.set_lantern(t in ["dusk", "night", "deep", "dawn"]); W.set_power(true); for k in ["hall", "kitchen", "living", "landing"]: W.lamps[k].on = t in ["night", "deep", "dusk"]; W._lamp(k)
 	for i in ["flashlight", "crank", "housekey", "cellarkey"]: Game.inv.append(i)
 	for f in ["gate_ok", "said_f07"]: Game.flags[f] = true
-	W.unbolt(); for k in W.doors: if W.doors[k].lock != "" and not k in ["porch", "stable2"]: W.doors[k].lock = ""
+	W.rear_mode = "open"; W.unbolt(); for k in W.doors: if W.doors[k].lock != "" and not k in ["porch", "stable2"]: W.doors[k].lock = ""
 	Game.batteries = 6; P.cam.current = true; P.freeze = false; P.put(W.at(13.5, 29.5, 0.05), -22.0); Game.cine = false; hud.show_game(true); S.checkpoint(func(): P.put(W.at(13.5, 29.5, 0.05), -22.0); set_roam_entities(roam_entities)); set_roam_entities(roam_entities); if not roam_entities: S.flock.wander(W.on(4, 14))
 	hud.fade(0.0, 2.0); Game.objective.emit("The farm. Pause to change the hour and the fog")
 func set_roam_entities(v: bool) -> void:
-	roam_entities = v; S.hush.stop(); S.crowd.off(); S.rafter.stop(); S.upright.stop()
-	if v: S.crowd.setup(); S._place_field(); S.crowd.mode = "near"; S.crowd.min_d = 0.8; S.crowd.speed = 0.7; S.hush.start(W.at(-6, 21), "yard"); S.rafter.start(); S.upright.show_at(W.at(-33.5, 27))
+	roam_entities = v; S.hush.stop(); S.crowd.off(); S.rafter.stop(); S.upright.stop(); S.herd.clear(); S.dread.stop()
+	if v: S.crowd.setup(); S._place_field(); S.crowd.mode = "near"; S.crowd.min_d = 0.8; S.crowd.speed = 0.7; S.hush.start(W.at(-6, 21), "yard"); S.rafter.start(); S.upright.show_at(W.at(-33.5, 27)); S.herd.hunt = true; for q in [[30.0, -2.0], [-26.0, 1.0], [-34.0, 6.0]]: S.herd.add(W.woods.along(q[0], q[1]))
+	if v: S.dread.start()
 	S.flock.scatter(W.on(4, 14))
 # ---------------------------------------------------------------- the opening film
 func _unhandled_input(e: InputEvent) -> void:
@@ -158,7 +150,7 @@ func _lane() -> void:   # headlights, fog, a voicemail
 	Snd.at("switch", car.position, 0.0); for l in ls: l.visible = false
 	await _w(1.6); Snd.at("car_door", car.position, 0.0, 30.0); await _w(1.6); await hud.fade(1.0, 1.4); Snd.ui("boom", -2.0, 0.6); await hud.title("FERMI", "Where is everybody?", 3.2, 150); W.fog_mul = 1.0; W._apply(); car.queue_free()
 func finish() -> void:
-	Game.cine = true; Snd.shut_up(); await hud.title("To be continued", "Chapter Four: Uprights", 4.0, 60); await hud.title("Fermi", "A WhitCo Productions game", 3.0, 60)
+	Game.cine = true; Snd.shut_up(); await hud.title("To be continued", "Chapter Five: November 8", 4.0, 60); await hud.title("Fermi", "A WhitCo Productions game", 3.0, 60)
 	if Game.test: return
 	var d := DirAccess.open("user://"); if d and d.file_exists("save.json"): d.remove("save.json")
 	to_title()

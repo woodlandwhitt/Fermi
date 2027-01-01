@@ -99,6 +99,45 @@ def chainlink():
     S=512;s=2;im=Image.new('L',(S*s,S*s),0);d=ImageDraw.Draw(im);k=S*s//4
     for i in range(-5,10): d.line([(i*k,0),(i*k+S*s,S*s)],fill=255,width=13);d.line([(i*k,S*s),(i*k+S*s,0)],fill=255,width=13)
     m=np.asarray(im.resize((S,S),Image.LANCZOS)).astype(float);c=np.zeros((S,S,4));n=noise(S,S,30,30,4);c[...,:3]=(np.array([150,158,162])+n[...,None]*14);c[...,3]=m;Image.fromarray(c.clip(0,255).astype('uint8')).save(O+'chainlink.png');print('chainlink')
+def barn_board():
+    """Painted barn siding: wide upright boards, dark joints of uneven width, nails, a little paint gone along the edges. Two metres square."""
+    S=2048;N=8;w=S//N;x=np.arange(S)[None];col=np.repeat((x//w).astype(int),S,0);f=np.repeat(((x%w)/w).astype(float),S,0);yy=np.arange(S)[:,None]/S
+    fib=noise(S,S,5,190,4,.7);grain=noise(S,S,14,420,3,.6);big=noise(S,S,3,3,4);run=noise(S,S,2,60,4);tone=g.normal(size=N)[col];edge=np.minimum(f,1-f)*w
+    d=np.stack([222+3.2*fib+2.2*grain+4.2*tone+3*big,222+3.2*fib+2.2*grain+4.0*tone+3*big,216+3*fib+2*grain+3.4*tone+2.5*big],-1);d-=(8*sm(.5,2.2,run))[...,None]*np.array([.8,1.,1.25])
+    b=np.zeros((S,S));m=noise(S,S,9,40,5,.65)
+    for i in range(N): b[:,i*w:(i+1)*w]=np.roll(m[:,i*w:(i+1)*w],int(g.integers(0,S)),0)+g.normal()*.25
+    bare=sm(1.72,2.1,b+.95*np.exp(-edge/8.)-.25);wood=np.stack([126+13*fib+8*grain,121+12*fib+8*grain,112+11*fib+7*grain],-1);d=d*(1-bare[...,None]*.85)+wood*bare[...,None]*.85
+    H=1-.35*bare+.05*fib+.03*grain;gap=np.zeros((S,S));wob=noise(S,1,7,1,3)[:,0] if 0 else None
+    for i in range(N):
+        gw=g.uniform(2.4,5.2);cx=i*w+1.6*np.sin(np.arange(S)/S*2*np.pi*int(g.integers(1,4))+g.uniform(0,6));dist=np.abs((x-cx[:,None]+S/2)%S-S/2);gap=np.maximum(gap,sm(gw+1.3,gw-.6,dist))
+        for k in range(4):
+            for o in(.16,.84):
+                ny,nx=int((k+.5)/4*S+g.integers(-9,9)),int(i*w+o*w);yr=np.arange(ny-4,ny+5)%S;xr=np.arange(nx-4,nx+5)%S;q=np.hypot(*np.meshgrid(np.arange(-4,5),np.arange(-4,5),indexing='ij'))<3.4;d[np.ix_(yr,xr)]=np.where(q[...,None],(104,78,62),d[np.ix_(yr,xr)]);L=int(g.integers(30,150));ys=(ny+np.arange(L))%S
+                for t in(-1,0,1): d[ys,(nx+t)%S]=d[ys,(nx+t)%S]*(1-.10*(1-np.arange(L)/L))[:,None]+np.array([128,84,58])*(.10*(1-np.arange(L)/L))[:,None]
+    d=d*(1-gap[...,None])+np.array([30,28,25])*gap[...,None];d*=(1-.16*np.exp(-edge/5.))[...,None];H=H*(1-gap)-1.1*gap;save('barn_board',d,H,1.1,.86+.08*bare,1-.55*gap)
+def spring_brick():
+    """The lane gable of the spring house, drawn whole: running bond, one course in six of headers, a corner re-pointed in cream, cream patches and the crack below the window. 4.8 m square, v up from the ground."""
+    S=2048;W=4.8;px=S/W;ch=.0726;bl=.218;q=.0052;d=np.zeros((S,S,3));spk=noise(S,S,230,230,4,.7);cloud=noise(S,S,14,14,4);damp=noise(S,S,5,9,4);H=.1*noise(S,S,240,240,3);rough=np.full((S,S),.96);d[:]=np.stack([150+10*spk,112+8*spk,93+7*spk],-1);J=np.zeros((S,S),bool)
+    pal=np.array([[138,62,42],[126,55,39],[148,70,46],[116,52,40],[132,58,40],[104,50,42],[160,78,48]],float)
+    def put(x0,x1,y0,y1,c):
+        a,b,e,h=[int(round(v*px)) for v in(x0+q,x1-q,y0+q,y1-q)];a=max(a,0);b=min(b,S);e=max(e,0);h=min(h,S)
+        if b-a<3 or h-e<3: return
+        I=(slice(e,h),slice(a,b));ww,hh=b-a,h-e;u=np.minimum(np.arange(ww),np.arange(ww)[::-1])/3.;v=np.minimum(np.arange(hh),np.arange(hh)[::-1])/3.;m=sm(.05,.75,np.minimum(u[None],v[:,None])+.4*spk[I]);t=c[None,None]*(1+.10*spk[I]+.07*cloud[I])[...,None];d[I]=d[I]*(1-m[...,None])+t*m[...,None];H[I]=H[I]*(1-m)+m*(1+.1*spk[I]+g.normal()*.1);rough[I]=.96-.10*m
+    for j in range(int(W/ch)+1):
+        hd=j%6==3;L=bl/2 if hd else bl;o=(j%2)*bl/2 if not hd else bl/4
+        for i in range(-1,int(W/L)+2):
+            c=pal[g.choice(7,p=[.24,.2,.16,.14,.14,.06,.06])]*g.uniform(.88,1.1);put(i*L+o,(i+1)*L+o,j*ch,(j+1)*ch,c)
+    X,Y=np.meshgrid(np.arange(S)/px,np.arange(S)/px);joint=H<.55
+    cream=lambda m,a=.9:d.__setitem__(slice(None),d*(1-(m*a)[...,None])+np.stack([204+9*spk,182+9*spk,150+9*spk],-1)*(m*a)[...,None])
+    def patch(cx,cy,rx,ry,k=.5): r=np.hypot((X-cx)/rx,(Y-cy)/ry)+.28*noise(S,S,60,60,4);return sm(1.05,.8,r)*k
+    jm=np.asarray(Image.fromarray((joint*255).astype('uint8')).filter(ImageFilter.GaussianBlur(1.1))).astype(float)/255
+    for cx,cy,rx,ry in((.52,2.17,.50,.16),(.38,2.02,.34,.09),(1.5,1.62,.10,.07)): cream(np.clip(jm*2.2,0,1)*(np.hypot((X-cx)/rx,(Y-cy)/ry)<1),.95)
+    for cx,cy,rx,ry in((1.08,1.00,.07,.06),(1.40,1.03,.035,.02),(1.30,.72,.13,.045),(1.50,.66,.07,.08),(1.34,.58,.16,.03),(1.78,.21,.10,.06),(1.74,.13,.15,.035)): cream(patch(cx,cy,rx,ry,1.))
+    def crack(P,w=2.):
+        im=Image.new('L',(S,S),0);ImageDraw.Draw(im).line([(a*px,b*px) for a,b in P],fill=255,width=int(w*2),joint='curve');m=np.asarray(im.filter(ImageFilter.GaussianBlur(.9))).astype(float)/255;d[:]=d*(1-.82*m[...,None]);H[:]=H-1.1*m
+    crack([(1.02,1.12),(1.24,.94),(1.22,.86),(1.22,.80),(1.43,.74)],1.6);crack([(1.68,.88),(1.90,.84),(2.00,.78),(2.01,.72),(2.20,.60),(2.20,.50),(1.98,.45),(2.0,.36),(1.97,.28)],1.8);crack([(1.36,.62),(1.56,.49),(1.66,.42),(1.94,.30)],3.)
+    low=np.exp(-Y/.22);d*=(1-.20*low)[...,None];wet=sm(.4,1.8,damp)*np.exp(-Y/.9);d*=(1-.16*wet)[...,None];wt=noise(S,S,20,26,4);d=d*(1-.10*sm(.9,2.2,wt)[...,None])+np.array([176,150,130])*.10*sm(.9,2.2,wt)[...,None]
+    save('spring_brick',d[::-1],H[::-1],2.0,rough[::-1],(.72+.28*sm(0,.8,H))[::-1])
 if __name__=='__main__':
     import sys
-    for f in(sys.argv[1:] or['clap','weave','bond','flag','rug','oriental','serape','chainlink']): dict(weave=lambda:brick('brick_weave',True),bond=lambda:brick('brick_bond',False)).get(f,globals().get(f))()
+    for f in(sys.argv[1:] or['clap','weave','bond','flag','rug','oriental','serape','chainlink','barn_board','spring_brick']): dict(weave=lambda:brick('brick_weave',True),bond=lambda:brick('brick_bond',False)).get(f,globals().get(f))()

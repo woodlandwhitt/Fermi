@@ -120,15 +120,6 @@ def pickup():
     for z in(.84,.92,1.0): box(c,(0,-2.88,z),(1.14,.02,.022),bev=.004)
     box(c,(0,-2.90,.60),(1.86,.16,.20),bev=.03);box(c,(0,2.93,.58),(1.84,.18,.18),bev=.03);box(b,(0,2.94,.69),(1.2,.17,.03),bev=.005);box(w,(0,2.835,.92),(1.44,.03,.70),bev=.01);box(b,(0,2.858,1.16),(.30,.012,.07),bev=.004);box(mat('pk_plate',(170,172,168),.5),(0,3.025,.58),(.30,.006,.15),bev=0)
     box(b,(0,0,.44),(1.5,5.0,.10),bev=0);out('pickup',math.pi)
-def drone():
-    """A white camera drone, the kind the neighbour would own."""
-    reset();w=mat('dr_white',(212,212,210),.38);b=mat('dr_black',(22,22,24),.5);g=mat('dr_grey',(120,122,126),.4,.4)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=28,ring_count=14,radius=1,location=(0,0,.115));o=bpy.context.object;o.scale=(.095,.115,.042);bpy.ops.object.transform_apply(scale=True);fin(o,w);box(g,(0,0,.10),(.15,.18,.018),bev=.008)
-    for sx in(1,-1):
-        for sy in(1,-1):
-            a=Vector((sx*.055,sy*.06,.115));q=Vector((sx*.145,sy*.145,.128));tube(w,[tuple(a),tuple((a+q)/2+Vector((0,0,.004))),tuple(q-Vector((0,0,.002))),tuple(q)],.0155);cyl(w,(q.x,q.y,.135),.021,.035,'z',20);cyl(g,(q.x,q.y,.157),.016,.012,'z',18)
-        tube(w,[(sx*.05,-.06,.095),(sx*.075,-.075,.045),(sx*.08,-.075,.004),(sx*.08,.0,.0),(sx*.08,.075,.004),(sx*.075,.075,.045),(sx*.05,.06,.095)],.0072)
-    box(g,(0,-.045,.070),(.045,.05,.022),bev=.006);box(w,(0,-.055,.040),(.040,.044,.036),bev=.008);cyl(b,(0,-.082,.040),.013,.012,'y',18);box(b,(0,-.112,.112),(.05,.012,.014),bev=.004);out('drone',math.pi)
 def lamp():
     """The floor lamp: a black post of turned beads and a cream drum shade."""
     reset();b=mat('lamp_black',(26,22,20),.45);sh=mat('lamp_shade',(214,190,142),.9);br=mat('lamp_brass',(150,118,60),.35,.8);cyl(b,(0,0,.018),.155,.036,'z',36,.012);cyl(b,(0,0,.05),.10,.035,'z',30,.012);z=.085
@@ -205,5 +196,5 @@ def gate():
         bpy.context.view_layer.objects.active=o;bpy.ops.object.select_all(action='DESELECT');o.select_set(True)
         for m in list(o.modifiers): bpy.ops.object.modifier_apply(modifier=m.name)
     [o.select_set(True) for o in ms];bpy.context.view_layer.objects.active=ms[0];bpy.ops.object.join();o=bpy.context.object;bpy.ops.object.transform_apply(location=True,rotation=True,scale=True);o.name='gate_leaf';bpy.ops.export_scene.gltf(filepath=O+'../world/gate.glb',export_format='GLB',use_selection=True,export_yup=True,export_animations=False);print('gate ok')
-for f in(sys.argv[1:] or['mower','binbags','cabinet','toy','wreath','pickup','drone','lamp','pillow','serape','tarps','bits','gate']): globals()[f]()
+for f in(sys.argv[1:] or['mower','binbags','cabinet','toy','wreath','pickup','lamp','pillow','serape','tarps','bits','gate']): globals()[f]()
 D=json.load(open(O+'dims.json'));D.update(dims);json.dump(D,open(O+'dims.json','w'),indent=0)

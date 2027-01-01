@@ -1,5 +1,5 @@
 extends Node
-## Plays the small moments: the drone, the cottage door, and fetch.
+## Plays the small moments: the cottage door, fetch, and what waits in the yard, the barn and the woods.
 var m: Node
 var ok := true
 func say(n: String, v: bool, more := "") -> void: print("OK   " if v else "FAIL ", n, "  ", more); ok = ok and v
@@ -7,7 +7,16 @@ func secs(s: float) -> void: await get_tree().create_timer(s, false).timeout
 func _ready() -> void:
 	Game.test = true; m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
 	var W = m.W; var P = m.P; var H = W.homestead; var S = m.S; Game.cine = false; Game.busy = false; Game.chapter = 1; P.freeze = false; P.cam.current = true; Game.toast.connect(func(t): print("     toast: ", t)); Game.subtitle.connect(func(w, t, _d): if t != "": print("     say: ", t))
-	S.state(1); H.fly(); P.put(W.on(-9.5, 26.0, 0.1), -30.0); await secs(0.1); say("drone is up", H.flying and H.drone.position.y > 1.0, str(H.drone.position)); S._drone(); P.put(W.on(-6.8, 23.5, 0.1), 0.0); await secs(9.0); say("drone fell", not H.flying and H.drone.position.y < W.ground(-6.2, 21.2) + 0.1, str(H.drone.position)); say("sound came back", Snd.hush_goal == 0.0 and not Snd.still); H.look_drone(); await secs(1.5); say("footage", W.things.get("drone_tex") != null or DisplayServer.get_name() == "headless"); m.hud.close_all(); Game.busy = false
+	S.state(1); var D = S.dread; var wd = W.woods; W.set_tod("dusk"); D.start(); D.soft_t = 999.0; D.hard_t = 999.0
+	P.put(W.shed(Vector3(10.0, 0.1, 0.0)), 0.0); await secs(0.3); say("face waits behind the glass", D.face != null and D.face.visible); var wy: float = S.face(W.shed(Vector3(6.2, 0.1, 0.0)), W.shed(Vector3(3.7, 1.7, 0.0))); P.put(W.shed(Vector3(6.2, 0.1, 0.0)), wy, 2.0); await secs(5.5); say("and goes when you look", not D.face.visible and D.face_cool > 100.0); await secs(3.0)
+	P.put(W.barn(Vector3(2.0, 0.1, 7.6)), W.lay.barn.yaw); await secs(1.0); say("something is over you in the barn", D.ab_cool > 900.0); var a0: Vector3 = D.ab_pos; await secs(6.0); say("and it comes across the boards", D.ab_pos.distance_to(a0) > 3.0, str(D.ab_pos)); W.set_tod("night")
+	var sm := func(v: Vector3) -> Vector3: return wd.smoke_x * v
+	P.put(sm.call(Vector3(-4.0, 0.1, 0.7)), -90.0); await secs(0.4); say("somebody in one of the coats", D.co_man != null and D.co_man.visible); P.put(sm.call(Vector3(1.5, 0.1, 0.6)), S.face(sm.call(Vector3(1.5, 0.1, 0.6)), sm.call(Vector3(4.0, 0.1, 0.7)))); await secs(3.6); say("it has changed hooks behind you", D.co_moved, str(D.co_man.position)); P.put(sm.call(Vector3(1.5, 0.1, 0.5)), S.face(sm.call(Vector3(1.5, 0.1, 0.5)), sm.call(D.HOOK_B)), 2.0); await secs(1.2); say("it lifts its head", D.co_k > 0.0); await secs(3.0); say("and then it is only a coat", not D.co_man.visible and D.co_left.visible and wd.things_l.visible); await secs(8.5); say("once", Game.flag("coats_done") and D.co_t < 0.0)
+	P.put(wd.along(33.0, 0.0, 0.05), S.face(wd.along(33.0), wd.stand)); await secs(0.5); say("somebody in the deer stand", D.sitter != null and D.sitter.visible, str(wd.seat_up)); await secs(2.0); P.put(wd.stand + Vector3(1.0, 0.1, 4.0), 0.0); await secs(0.6); say("nobody in the deer stand", not D.sitter.visible)
+	P.put(wd.along(-12.0, 0.0, 0.05), 90.0); m.hud.stick = Vector2(0, -1); await secs(13.0); m.hud.stick = Vector2.ZERO; say("footsteps behind you", D.ghost > 0.0 or D.g_stops > 0 or D.walk_t < 0.0, "behind by %.1f" % D.ghost)
+	P.put(W.on(1.7, -26.0, 0.05), 0.0); wd.stir(); await secs(0.3); say("ash first", Game.flag("ash")); say("then it can be lit", wd.can_light()); wd.stir(); await secs(6.5); say("they are in the firelight", S.crowd.visible and wd.burning > 0.9); await secs(9.0); say("and the dark puts it out", wd.burning < 0.05 and not S.crowd.visible); await secs(3.0)
+	D._place(W.on(0, -24), "stand", "blink", P.global_position); await secs(3.4); say("blink clears", D.man_mode == ""); P.light_on = true; D._flash(P.global_position, Vector3(0, 0, -1)); await secs(3.0); say("flash clears", D.man_mode == ""); D.stop(); Snd.still = false
+	W.rear_mode = "bolt"; P.put(W.on(-0.9, -8.4, 0.05), 180.0); W.doors.rear.use(); say("back door bolted outside", not W.doors.rear.is_open); P.put(Vector3(-0.9, 0.55, -2.6), 0.0); W.doors.rear.use(); W.doors.rear.use(); await secs(1.2); say("back door opens from inside", W.doors.rear.is_open); W.doors.rear.toggle(true, true, true)
 	P.put(H.c(-0.3, 0.05, 3.2), H.cy); await secs(0.5); P.cam.force_update_transform(); await get_tree().physics_frame; say("door prompt", P.prompt == "Knock", P.prompt)
 	for i in 3: H.knock(0); await secs(1.0); say("busy %d" % i, H.knocking); var t := 0.0; while H.knocking and t < 25.0: await secs(0.1); t += 0.1
 	say("three knocks played out", not H.knocking and H.knocks == 3 and Snd.still == false); H.window_show(1.0); await secs(1.4); say("blind goes dark", not H.pane.visible)

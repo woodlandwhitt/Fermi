@@ -18,8 +18,8 @@ static func make(k: String) -> Node3D:
 			var n: String = o.mesh.surface_get_material(i).resource_name; var mt: Material
 			if n == "void": mt = Mats.plain(Color(0.004, 0.003, 0.003), 0.25)
 			elif n.begins_with("hair"): var h := ShaderMaterial.new(); h.shader = Mats.hair(); h.set_shader_parameter("tex", load("res://assets/creatures/tex/%s_d.png" % n)); mt = h
-			elif n.begins_with("skin"): mt = Mats.creature(n + "_d.jpg", "none", Color(0.46, 0.47, 0.46), 0.6, 0.35, 0.72, 5.0)
-			else: mt = Mats.creature(n + "_d.jpg", n + "_n.jpg", Color(0.62, 0.6, 0.55), 0.9, 0.25, 0.62, 7.0)
+			elif n.begins_with("skin"): mt = Mats.creature(n + "_d.jpg", "none", Color(0.45, 0.53, 0.57), 0.6, 0.35, 0.60, 5.0); mt.set_shader_parameter("hollow", 1.0)
+			else: mt = Mats.creature(n + "_d.jpg", n + "_n.jpg", Color(0.46, 0.45, 0.41), 0.9, 0.25, 0.44, 7.0)
 			o.set_surface_override_material(i, mt)
 	return m
 func setup() -> void:
@@ -47,8 +47,10 @@ func _physics_process(dt: float) -> void:
 		if mode in ["near", "turned", "ring"]:
 			if d > min_d: var v := Vector3(pp.x - q.p.x, 0, pp.z - q.p.z) / d * minf(speed * q.s * dt * (2.0 if d > 16.0 else 1.0), d - min_d); var np: Vector3 = q.p + v; if not Game.world.inside(np + Vector3(0, 0.8, 0)) and not Game.world.space_at(np + Vector3(0, 0.8, 0)) in ["stable", "shed", "barn"]: q.p = Game.world.on(np.x, np.z)
 			for j in people.size(): if j != i and people[j].act: var o: Vector3 = q.p - people[j].p; o.y = 0; var l := o.length(); if l < 0.95 and l > 0.01: q.p += o / l * (0.95 - l) * 0.5
-		if mode in ["turned", "ring"] or (mode == "near" and d < 7.0 and q.t < 0.0 and randf() < 0.4): q.y = atan2(pp.x - q.p.x, pp.z - q.p.z) + (0.0 if mode != "near" else PI)
-		if q.t < 0.0:
+		if mode == "watch": if q.t < 0.0: q.y = atan2(pp.x - q.p.x, pp.z - q.p.z); q.a.play(["stare", "stare", "stand"].pick_random(), 0.0)
+		elif mode in ["turned", "ring"] or (mode == "near" and d < 7.0 and q.t < 0.0 and randf() < 0.4): q.y = atan2(pp.x - q.p.x, pp.z - q.p.z) + (0.0 if mode != "near" else PI)
+		if q.t < 0.0 and mode == "watch": q.t = randf_range(0.5, 1.6)
+		elif q.t < 0.0:
 			q.t = randf_range(0.7, 2.4); var a: String = ["stand", "stand_b", "stand_c"].pick_random()
 			if mode == "near" and d < 9.0 and randf() < 0.35: a = "twist"
 			elif mode in ["turned", "ring"]: a = ["stare", "stare", "stand_c", "lean", "reach"].pick_random() if d < 9.0 else ["stand_b", "stare", "stand"].pick_random()

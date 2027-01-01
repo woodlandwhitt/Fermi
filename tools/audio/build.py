@@ -27,6 +27,7 @@ def voices(only=None):
     for i,(who,_,_) in L.items():
         if only and i not in only: continue
         x,_=librosa.load(A+f'voice/raw/{i}.wav',sr=SR);x=fade(hp(x,70),.004,.05)
+        if i[0]=='m' and i[1:].isdigit(): save('voice/'+i,mimic(nrm(x,-20),i),.45);continue
         if who=='walt':
             x=nrm(x,-18);n=len(x)+int(.35*SR);x=np.pad(x,(int(.12*SR),n-len(x)-int(.12*SR)));t=np.arange(n)/SR
             w=t+.0011*np.sin(2*np.pi*.7*t)+.00012*np.sin(2*np.pi*9.3*t+1);x=np.interp(w*SR,np.arange(n),x);x=bp(soft(x,2.1),130,5200)*(1-.12*np.clip(np.interp(t,np.arange(0,t[-1]+1,.13),R.normal(size=len(np.arange(0,t[-1]+1,.13)))),0,2))
@@ -84,15 +85,42 @@ def synth():
     x=sum(np.sin(ph*k+k*.3)*np.exp(-((k*440-280)/520)**2*.5)/k**1.1 for k in range(1,9))+.05*bp(noise(len(t)/SR+.01)[:len(t)],300,1800);x=x*lp(am,14);x=x+.25*bp(x,900,1500);h=nrm(x,-20);save('sfx/hum',h)
     y=verb(lp(h,2300),3.2,.9,2000);save('loop/hum_far',np.stack([y,np.roll(y,1300)],1)*.8,.5);z=bp(soft(nrm(h,-15),2.4),260,2600);save('loop/hum_radio',nrm(z+.10*bp(noise(len(z)/SR+.01)[:len(z)],300,5000)*rms(z)*4,-20))
     t=T(4.2);x=np.sum([np.sin(2*np.pi*f*t*(1+.0008*k))*e(np.abs(t-3.9),.9) for k,f in enumerate((92,97.5,138,146,277,293,415,440,622))],0);save('sfx/swell',nrm(np.stack([x,np.roll(x,700)],1)*np.clip(t/4,0,1)[:,None]**2,-16,.95))
-def extras():
-    # a small camera drone holding still in the air: four motors that never quite agree
-    t=T(10);n=noise(10)[:len(t)];x=np.zeros((len(t),2))
-    for k,f0 in enumerate((187.,191.6,196.3,201.1)):
-        f=f0*(1+.010*np.sin(2*np.pi*(.31+.09*k)*t+k)+.004*np.sin(2*np.pi*(1.7+.3*k)*t+2*k));ph=2*np.pi*np.cumsum(f)/SR;y=sum(np.sin(ph*m+m*k)/m**(.8 if m%2==0 else 1.2) for m in range(1,15));p=(k+.5)/4;x+=np.stack([y*np.sqrt(1-p),y*np.sqrt(p)],1)
-    x=lp(x,4200)*.2+.35*bp(n,900,6000)[:,None]*(1+.3*np.sin(2*np.pi*.6*t))[:,None];save('loop/drone_air',loop(nrm(x,-20),1.))
+def mimic(x,i):
+    """A voice put together by something that has only heard it: each piece at its own pitch, a stuck syllable, and another throat underneath."""
+    r=np.random.default_rng(sum(map(ord,i)));e=lp(np.abs(x),18);q=max(.02,np.quantile(e,.35));cuts=[0];k=int(.16*SR)
+    for n in range(k,len(x)-k,200):
+        if e[n]<q and e[n]==e[max(0,n-900):n+900].min() and n-cuts[-1]>k: cuts.append(n)
+    cuts.append(len(x));out=[]
+    for j,(a,b) in enumerate(zip(cuts[:-1],cuts[1:])):
+        y=x[a:b]
+        if len(y)>2400: y=librosa.effects.pitch_shift(y,sr=SR,n_steps=float(r.uniform(-1.5,1.1)-.5*(j%2)))
+        y=fade(y,.004,.012)
+        if j==1 and len(y)>.3*SR: st=fade(y[:int(.085*SR)],.003,.02);out+=[st,np.zeros(int(.05*SR)),st,np.zeros(int(.07*SR))]
+        out+=[y,np.zeros(int(r.uniform(.02,.12)*SR))]
+    y=librosa.effects.time_stretch(np.concatenate(out),rate=.90);lo=librosa.effects.pitch_shift(y,sr=SR,n_steps=-11);n=bp(noise(len(y)/SR+.01)[:len(y)],300,3600)*lp(np.abs(y),26)*2.2;t=np.arange(len(y))/SR;y=nrm(y,-20)+.34*nrm(lo,-20)*(1+.5*np.sin(2*np.pi*23*t))+.30*nrm(n,-22)
+    if i in('m404','m405'): y=lp(y,1900)+.10*y   # through a door
+    return nrm(verb(y,1.3 if i in('m404','m405') else 2.2,.16 if i!='m406' else .7,2600),-20 if i!='m406' else -24)
+def woods():
+    bed('fire_1','fire',-20,30,f=lambda x:np.tanh(hp(x,45)/(rms(x)+1e-9)*.9)*.5);slices('branch_break_0','twig',4,-20,.10,.30)
+    for k in range(4): y,_=sf.read(O+f'sfx/twig_{k}.ogg');save(f'sfx/twig_{k}',np.pad(soft(y/np.abs(y).max(),2.)*.85,(0,int(.1*SR))));one('branch_break_1','branch',-18);one('cans_0','cans',-22);one('chair_wood_1','chair_wood',-22);one('knock_wood_1','knock_slow',-18,f=lambda x:verb(x,1.1,.18,1800))
+    wood=load('step_wood_0');e=librosa.onset.onset_detect(y=hp(wood,45),sr=SR,units='samples',backtrack=True,delta=.06,wait=40)
+    for k,a in enumerate(e[3:7]): y=librosa.effects.pitch_shift(wood[a:a+int(.5*SR)],sr=SR,n_steps=-4);y=lp(y,620)+.25*lp(noise(.5)[:len(y)],500)*np.exp(-np.arange(len(y))/SR*26);save(f'sfx/above_{k}',nrm(verb(fade(y,.003,.1),1.6,.30,900),-19,.95))   # somebody on the boards over your head
+    def blow(d,f0,f1,w): t=T(d);return bp(noise(d+.01)[:len(t)],f0,f1)*np.clip(t/.012,0,1)*np.exp(-np.maximum(0,t-.05)/w)
+    y=np.zeros(int(1.5*SR));p1=blow(.55,500,4800,.10)+.35*blow(.55,1400,2100,.14);y[:len(p1)]+=p1;q=blow(.4,500,3600,.07)*.5;y[int(.42*SR):int(.42*SR)+len(q)]+=q;save('sfx/snort',nrm(verb(y,2.4,.35,3200),-19,.95))   # a deer's alarm
+    cl=np.zeros(int(1.3*SR));t0=.02
+    for k in range(17): t=T(.06);f=R.uniform(1500,3300);h=(np.sin(2*np.pi*f*t)+.6*np.sin(2*np.pi*f*2.31*t))*np.exp(-t*R.uniform(70,130));a=int(t0*SR);cl[a:a+len(h)]+=h*R.uniform(.4,1);t0+=R.uniform(.024,.095)
+    save('sfx/rattle',nrm(verb(cl,1.2,.16,4200),-21,.95))   # antler on antler
+    tp=np.zeros(int(1.5*SR))
+    for a in(.05,.40,.75,1.02): t=T(.10);h=sum(np.sin(2*np.pi*f*t)*np.exp(-t*d) for f,d in((3140,110),(5230,150),(7900,220),(880,90)));tp[int(a*SR):int(a*SR)+len(h)]+=h
+    save('sfx/glass_tap',nrm(tp+.02*bp(noise(1.51)[:len(tp)],2000,8000)*lp(np.abs(tp),30),-24,.9))
+    hd=load('door_lock_0');hd=librosa.effects.time_stretch(hd[:int(1.1*SR)],rate=.42);t=np.arange(len(hd))/SR;sq=np.sin(2*np.pi*np.cumsum(620+160*np.sin(t*2.1)+40*lp(noise(len(t)/SR+.01)[:len(t)],9)*20)/SR)*np.clip(t/1.0,0,1)*np.exp(-np.maximum(0,t-1.5)*3);save('sfx/handle',nrm(hp(hd,120)+.05*bp(sq,400,4000),-21,.95))   # a knob turned very slowly
+    b=librosa.effects.pitch_shift(load('elk_1'),sr=SR,n_steps=-3);b2=librosa.effects.pitch_shift(load('squeal_0'),sr=SR,n_steps=-9);m=np.zeros(max(len(b),len(b2))+SR);m[:len(b)]+=nrm(b,-18);m[int(.1*SR):int(.1*SR)+len(b2)]+=nrm(b2,-20)*.8;m,_=librosa.effects.trim(m,top_db=40);save('sfx/bellow',nrm(verb(fade(soft(m,1.5),.01,.2),2.6,.30,2600),-15,.97))
+    h=librosa.effects.pitch_shift(load('elk_0'),sr=SR,n_steps=-2);save('sfx/howl_far',nrm(verb(lp(h,1500),4.5,1.1,1300),-24))
+    t=T(2.9);cu=sum(np.sign(np.sin(2*np.pi*np.cumsum(f*(1+.10*np.clip(t/2.4,0,1)+.012*np.sin(2*np.pi*(6+k*.7)*t+k)))/SR)) for k,f in enumerate((622,659,698,740,784,1318,1397)));cu=lp(hp(cu,500),6200)*np.clip(t/.006,0,1)*np.exp(-t*1.25)*(1+.5*np.sign(np.sin(2*np.pi*15*t)));sb=np.sin(2*np.pi*np.cumsum(66*np.exp(-t*1.1)+27)/SR)*np.exp(-t*1.5);st=load('stinger_2');z=nrm(cu,-19)+1.1*nrm(sb,-15);z[:min(len(z),len(st))]+=nrm(st,-17)[:len(z)];save('sfx/shock',nrm(fade(verb(soft(z,1.3),1.5,.15),.001,.4),-12.5,.98))
+    ks=load('scream_1');n=int(1.5*SR);ks=librosa.effects.pitch_shift(ks[:n],sr=SR,n_steps=-5);z=np.zeros(n);z[:len(ks)]+=nrm(ks,-15);bb=nrm(b,-15)[:n];z[:len(bb)]+=bb;ck=nrm(cl,-17)[:n];z[:len(ck)]+=ck;save('sfx/kill_upright',nrm(fade(soft(z,1.7),.001,.12),-10.5,.98))
 if __name__=='__main__':
     if sys.argv[1:2]==['only']: voices(sys.argv[2:]);sys.exit()
-    for f in (sys.argv[1:] or['voices','field','synth','extras']): globals()[f]();print(f,'done',flush=True)
+    for f in (sys.argv[1:] or['voices','field','synth','woods']): globals()[f]();print(f,'done',flush=True)
 def purr():
     """25 Hz pulses through band-passed noise, breathing in and out every two seconds."""
     import numpy as np,soundfile as sf

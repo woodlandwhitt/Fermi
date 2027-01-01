@@ -28,11 +28,11 @@ Each was simplified and resized for the game. The cat was re-rigged and its coat
 
 ## Textures and props, CC0
 
-Surface textures and most furniture come from [Poly Haven](https://polyhaven.com). The peeling clapboard, brick, flagstone and rug were made for this game by `tools/world/made_tex.py`.
+Surface textures and most furniture come from [Poly Haven](https://polyhaven.com). The peeling clapboard, painted barn boards, brick, flagstone and rug were made for this game by `tools/world/made_tex.py`, and the trees by `tools/world/land.py`.
 
 ## People
 
-Bodies and clothes are built on the CC0 base assets from [MakeHuman](http://www.makehumancommunity.org). The Hush, the Rafter and the Uprights are original.
+Bodies and clothes are built on the CC0 base assets from [MakeHuman](http://www.makehumancommunity.org). The Hush, the Rafter, the Uprights and the one in the blanket are original.
 
 ## Voices
 
@@ -40,7 +40,7 @@ Every voice is synthetic. Each was designed with [Kokoro](https://huggingface.co
 
 ## Terrain
 
-Elevation from the public [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) dataset, which draws on USGS data.
+Elevation from the public [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) dataset, which draws on USGS data. The ground in the woods is from public laser survey data.
 
 ## Fonts, SIL Open Font License
 
@@ -140,3 +140,12 @@ Cormorant SC, Barlow Semi Condensed and Reenie Beanie.
 | [PageFlip_01.aif](https://freesound.org/s/366513/) | shatner4 |
 | [coin object](https://freesound.org/s/146723/) | Leszek_Szary |
 | [Tinnitus 10kHz](https://freesound.org/s/419748/) | Kinoton |
+| [Campfire 02](https://freesound.org/s/729396/) | HECKFRICKER |
+| [few small branches snapping, close up, high frequency,H6.wav](https://freesound.org/s/354103/) | Bini_trns |
+| [destruction of tree branch.wav](https://freesound.org/s/378292/) | 13GPanska_Langerova_Lucie |
+| [rattling of cans.wav](https://freesound.org/s/562407/) | jpjurilla |
+| [Creaking in Room 8.wav](https://freesound.org/s/590171/) | Greg_Surr |
+| [Door knock 3 slow](https://freesound.org/s/867000/) | Blueturtle_adl |
+| [Wildlife Creature Warning Howl](https://freesound.org/s/743078/) | qubodup |
+| [Demonic Creature Bellowing Sound Effect #1](https://freesound.org/s/769934/) | Mastersoundboy2005 |
+| [Piglet_Squeal_01.flac](https://freesound.org/s/618483/) | wwstudioswastaken |

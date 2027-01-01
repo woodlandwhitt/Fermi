@@ -23,7 +23,7 @@ func leg(n: String, pts: Array, run := false) -> bool:
 func _ready() -> void:
 	Game.test = true; m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
 	var W = m.W; m.hud.show_game(true); m.hud.black.color.a = 0; Game.cine = false; m.P.freeze = false; m.P.cam.current = true; W.unbolt()
-	for k in W.doors: W.doors[k].lock = ""; if k in ["front", "living", "study", "pantry", "cellar", "listen", "crawl", "back", "spare", "sewing", "nell", "parents", "bath", "shed", "stable", "loftL", "loftR"]: W.doors[k].toggle(false, true, true)
+	for k in W.doors: W.doors[k].lock = ""; if k in ["front", "living", "study", "pantry", "cellar", "listen", "crawl", "back", "spare", "sewing", "nell", "parents", "bath", "shed", "stable", "loftL", "loftR", "rear", "smoke"]: W.doors[k].toggle(false, true, true)
 	if is_instance_valid(W.things.bar): W.things.bar.queue_free()
 	W.things.gate.rotation_degrees.y -= 100.0; await f(130); var G := 0.5; var C := -2.1; var U := 3.42
 	await leg("lane to front door", [W.at(13.5, 29.5), W.on(-3.4, 20.0), W.on(-0.9, 8.6), Vector3(-0.9, 0.48, 5.0), Vector3(-0.9, G, 3.2), Vector3(-0.6, G, 0.5)])
@@ -39,4 +39,10 @@ func _ready() -> void:
 	await leg("loft", [W.barn(Vector3(-6.0, 0.05, 3.4)), W.barn(Vector3(-5.6, 0.05, -1.0)), W.barn(Vector3(-5.8, 0.05, -5.3)) if false else W.barn(Vector3(-10.0, 0.05, -4.2)), W.barn(Vector3(-9.95, 0.05, -5.3)), W.barn(Vector3(-6.2, 2.75, -5.3)), W.barn(Vector3(-2.0, 2.75, -2.0)), W.barn(Vector3(10.0, 2.75, 0.2)), W.barn(Vector3(0, 2.75, -5.4)), W.barn(Vector3(0, 2.72, -8.4))])
 	var bk: Vector3 = W.barn(Vector3(0, 0, -8.4)); await leg("bank to the dishes", [bk, W.on(bk.x, bk.z - 12.0), W.at(-9, 13), W.at(-3, 13.2) if false else W.on(-14.5, 9.6), W.on(-4.0, 9.6), W.on(6.0, 17.0), W.on(10.6, 19.6), W.on(13.0, 13.4)], true)
 	await leg("to the cottage", [W.on(-14.5, 5.0), W.on(-16.6, -7.2), W.on(-16.7, -13.0), W.on(-20.0, -17.4), W.homestead.c(1.9, 0.0, 4.9), W.homestead.c(1.9, 0.0, 3.2)], true); await leg("to the white shed", [W.on(8.0, 17.0), W.on(11.9, 23.4), W.on(18.0, 26.4), W.on(24.4, 27.15)], true); await leg("behind the house", [W.on(-9.0, 5.0), W.on(-9.0, -11.0), W.on(3.0, -12.0), W.on(11.0, -9.0), W.on(12.0, 3.0), W.on(12.0, 8.4)], true)
+	var wd = W.woods; await leg("back door to the fire", [Vector3(-0.7, G, 0.5), Vector3(-0.9, G, -3.0), Vector3(-0.9, G, -4.9), W.on(-0.9, -8.6, 0.06), W.on(-0.9, -11.0), W.on(0.0, -20.0), W.on(0.4, -26.8)], true)
+	var fo := [W.on(0.4, -26.8), W.on(-0.9, -29.8), W.on(-0.4, -32.6)]; for q in range(4, W.lay.foot.size(), 3): fo.append(W.on(W.lay.foot[q][0], W.lay.foot[q][2]))
+	fo.append(wd.along(-9.0)); await leg("footpath to the track", fo, true); var tw := []; for x in [-9.0, -16.0, -24.0, -32.0, -40.0, -48.0, -56.0, -64.0]: tw.append(wd.along(x))
+	await leg("track west", tw, true); var te := []; for x in [-8.0, -3.0]: te.append(wd.along(x))
+	await leg("track east to the log", te, true); m.P.crouching = true; await leg("under the fallen tree", [wd.along(-1.0), wd.along(3.0), wd.along(8.0)]); m.P.crouching = false; var t2 := []; for x in [8.0, 16.0, 24.0, 32.0, 40.0, 50.0, 60.0, 70.0]: t2.append(wd.along(x, 1.2 if x == 32.0 or x == 24.0 else 0.0))
+	await leg("track east", t2, true); await leg("the deer stand", [wd.along(22.0), W.on(20.2, -63.0), W.on(20.8, -58.2)]); await leg("up through the field edge", [W.on(26.0, -33.5), W.on(19.0, -31.5), W.on(6.0, -26.0)], true); await leg("the shed with the hooks", [W.on(17.0, 4.4), W.on(19.0, 4.1), wd.smoke_x * Vector3(-2.15, 0.06, 0.35), wd.smoke_x * Vector3(-0.4, 0.06, 0.62)])
 	print("ROCKER ", W.things.rocker.global_position, " ", W.dims.Rockingchair_01); print("WALKED"); get_tree().quit()

@@ -4,7 +4,7 @@
 
 A first-person horror game set on a real farm in limestone country. You come home on the ninth day your father has been missing. Something on the property hunts by sound, and it brings the silence with it.
 
-**Build 1** has the prologue, Chapters 1 to 3, and a free roam mode with five times of day, a fog control and entities on or off. Chapters 4 to 7 are written in [the master script](docs/MASTER_SCRIPT.md) but not built yet.
+**Build 1.2** has the prologue, Chapters 1 to 4, and a free roam mode with six times of day, a fog control and entities on or off. Chapters 5 to 7 are written in [the master script](docs/MASTER_SCRIPT.md) but not built yet.
 
 Play it with headphones, in the dark.
 
@@ -36,6 +36,7 @@ The Android build is signed with the public test key in `ci/`, so it installs by
 - When the world goes quiet, it is close. Hold your breath.
 - What saves you in the field will kill you in the barn.
 - Watch the cat. Watch the vultures.
+- If something is standing up that shouldn't be, get down.
 
 ## Working on it
 
@@ -46,7 +47,9 @@ Open the `game` folder in **Godot 4.9-dev1** or newer. The first import takes a 
 | `game/` | The Godot project |
 | `game/scripts/story.gd` | The chapters, in order |
 | `game/scripts/world.gd` | Builds the farm |
-| `game/tests/` | `play` runs the story start to finish, `walk` walks every route on foot, `extras` plays the drone, the cottage door and fetch, `shots` renders views |
+| `game/scripts/woods.gd` | The woods, the track and the fire pit |
+| `game/scripts/dread.gd` | Decides what is waiting for you, and when |
+| `game/tests/` | `play` runs the story start to finish, `walk` walks every route on foot, `extras` plays the cottage door, fetch and every small fright, `shots` renders views |
 | `docs/MASTER_SCRIPT.md` | Story, entities, chapters, features and build plan |
 | `tools/` | The Python that made the buildings, land, creatures, textures and sound. The scripts expect their source downloads in `/home/claude`, so treat them as a record of how things were made |
 
