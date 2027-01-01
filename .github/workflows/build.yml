@@ -95,6 +95,13 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          (cd build/windows && zip -qr ../Fermi-windows.zip .) && (cd build/linux && zip -qr ../Fermi-linux.zip .)
-          gh release create "$GITHUB_REF_NAME" build/Fermi-android.apk build/Fermi-windows.zip build/Fermi-linux.zip --title "Fermi $GITHUB_REF_NAME" --generate-notes
+        run: |   # the Android build goes on the Releases page. The tag has to be the version the title screen shows
+          V="${GITHUB_REF_NAME#v}"; grep -qF "\"Build $V\"" game/scripts/game.gd
+          cat > notes.md <<END
+          Fermi for Android, Build $V.
+
+          Download **Fermi-android.apk** on your phone and open it. Android will ask you to allow installs from the app you downloaded it with. It needs Android 7.0 or newer.
+
+          It installs over an earlier build and keeps your save.
+          END
+          gh release create "$GITHUB_REF_NAME" build/Fermi-android.apk --title "Fermi $V" --notes-file notes.md --latest

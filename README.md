@@ -10,7 +10,9 @@ Play it with headphones, in the dark.
 
 ## Getting it
 
-Every push builds the game for Android, Windows and Linux. Open the **Actions** tab, pick the newest run, and download the one you want from **Artifacts**. Pushing a tag such as `v0.1.0` also makes a release with all three attached.
+**[Download the newest Android build](https://github.com/woodlandwhitt/Fermi/releases/latest/download/Fermi-android.apk)**, or see [every release](https://github.com/woodlandwhitt/Fermi/releases). Open the file on your phone. Android will ask you to allow installs from the app you downloaded it with. It needs Android 7.0 or newer.
+
+Every push also builds the game for Windows and Linux: open the **Actions** tab, pick the newest run, and look under **Artifacts**. Pushing a tag that matches the version, such as `v1.3.1`, runs every test and then publishes the Android build as a release.
 
 The Android build is signed with the public test key in `ci/`, so it installs by sideloading. Make a private key before you put it in a store.
 
