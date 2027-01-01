@@ -81,7 +81,7 @@ func pet() -> void:
 	pur.stream_paused = false; t = 7.0; Game.toast.emit("Warm. She leans into your hand and watches the wall.")
 func _process(dt: float) -> void:
 	if sk == null or not is_visible_in_tree() and not gone: return
-	var h: Node3D = Game.get_meta("hush") if Game.has_meta("hush") and get_parent() == Game.world else null
+	var h: Node3D = Game.get_meta("hush") if Game.has_meta("hush") and is_instance_valid(Game.get_meta("hush")) and get_parent() == Game.world else null
 	var danger: bool = h != null and h.visible; var tgt: Vector3 = h.global_position + Vector3.UP * 1.4 if danger else (Game.player.global_position + Vector3.UP * 1.5 if Game.player else Vector3.ZERO)
 	if eye_on != Vector3.INF: tgt = eye_on
 	var d: float = global_position.distance_to(tgt)

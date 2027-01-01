@@ -59,6 +59,17 @@ jobs:
           grep -q "TRICKS OK" tricks.txt && ! grep -q "SCRIPT ERROR" tricks.txt
           timeout 120 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/paws.tscn 2>&1 | grep -E "^(OK|FAIL|PAWS)|SCRIPT ERROR" | tee paws.txt
           grep -q "PAWS OK" paws.txt && ! grep -q "SCRIPT ERROR" paws.txt
+          timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/again.tscn 2>&1 | head -c 4000000 | grep -E "^(OK|FAIL|AGAIN)|SCRIPT ERROR" | tee again.txt
+          grep -q "AGAIN OK" again.txt && ! grep -qE "FAIL|SCRIPT ERROR" again.txt
+
+      - name: Quit to the title and start again, in a release build
+        run: |   # a script left waiting outside the tree only hangs there
+          mkdir -p /tmp/relout && cp -a game /tmp/rel && cd /tmp/rel
+          sed -i 's#run/main_scene="res://main.tscn"#run/main_scene="res://tests/again.tscn"#' project.godot
+          sed -i 's#exclude_filter="tests/\*"#exclude_filter=""#' export_presets.cfg
+          timeout 600 godot --headless --path . --export-release Linux /tmp/relout/again.x86_64
+          timeout 300 /tmp/relout/again.x86_64 --headless --fixed-fps 60 --audio-driver Dummy 2>&1 | head -c 4000000 | grep -E "^(OK|FAIL|AGAIN)" | tee /tmp/again_rel.txt
+          grep -q "AGAIN OK" /tmp/again_rel.txt && ! grep -q "FAIL" /tmp/again_rel.txt
 
       - name: Export
         env:

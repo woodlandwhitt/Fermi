@@ -104,6 +104,20 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("pause"): get_viewport().set_input_as_handled(); (close_all() if Game.busy and pausep == null else pause())
 	elif e.is_action_pressed("bag") and not Game.cine: get_viewport().set_input_as_handled(); (close_all() if bagp else bag())
 	elif Game.busy and pausep == null and e.is_action_pressed("use") and bagp == null: get_viewport().set_input_as_handled(); close_all()
+## Android's back gesture is one step back and nothing more. Left alone it would shut the game in the middle of a chase. And if a call
+## comes in, or you leave for another app, you come back to the pause screen.
+func _notification(w: int) -> void:
+	if w == NOTIFICATION_WM_GO_BACK_REQUEST: step_back()
+	elif w == NOTIFICATION_APPLICATION_PAUSED and game_on and pausep == null and not Game.busy and not Game.cine: pause()
+func step_back() -> void:
+	var m = get_tree().current_scene.get("menu")
+	for q in [pausep, m]:
+		if q != null and is_instance_valid(q):
+			for b in q.find_children("*", "Button", true, false):
+				if b.text == "Back" and not b.is_queued_for_deletion(): b.pressed.emit(); return
+	if m != null and is_instance_valid(m): get_tree().quit()
+	elif game_on and not Game.cine: (close_all() if Game.busy and pausep == null else pause())
+	else: var e := InputEventAction.new(); e.action = "pause"; e.pressed = true; Input.parse_input_event(e)   # the opening film asks before it skips
 # ---- overlays
 func _panel(w: float, h: float, col := Color(0.03, 0.028, 0.026, 0.95)) -> Array:
 	var bg := ColorRect.new(); bg.color = Color(0, 0, 0, 0.62); _full(bg, root); bg.mouse_filter = Control.MOUSE_FILTER_STOP; var p := Panel.new(); p.add_theme_stylebox_override("panel", _round(col, 6)); p.size = Vector2(w, h); bg.add_child(p); p.set_anchors_preset(Control.PRESET_CENTER); p.offset_left = -w / 2; p.offset_right = w / 2; p.offset_top = -h / 2; p.offset_bottom = h / 2; p.pivot_offset = Vector2(w, h) / 2; p.scale = Vector2.ONE * (1.16 if Game.touch else 1.0); return [bg, p]

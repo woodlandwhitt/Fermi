@@ -95,7 +95,16 @@ func _process(dt: float) -> void:
 	if Game.touch and not Game.test: _ease(dt); _sharp(dt)
 	if menu_cam: _title_light(dt)
 	if menu_cam: cam_t += dt; var a := sin(cam_t * 0.05) * 1.3; cam.look_at_from_position(Vector3(2.2 + a, 0.95 + sin(cam_t * 0.09) * 0.2, 20.2), Vector3(-3.4 + a * 0.4, 3.7, 0)); cam.rotation.z = sin(cam_t * 0.21) * 0.004
-func to_title() -> void: again = "menu"; get_tree().paused = false; Game.flags.clear(); Game.inv.clear(); Game.batteries = 1; Game.busy = false; Game.cine = false; Game.player = null; Snd.shut_up(); Snd.hush = 0; Snd.hush_goal = 0; Snd.fear = 0; Snd.still = false; Snd.bed("murmur", -80); get_tree().reload_current_scene()
+var leaving := false
+## Back to the title. Everything in here waits for the next frame somewhere, and a script that wakes up outside the tree has no next frame to
+## wait for: in a release build it goes round for ever and the game hangs. So it all goes at once, at a point where nothing can wake.
+func to_title() -> void:
+	if leaving: return
+	leaving = true; get_tree().paused = false; await get_tree().process_frame; _gone.call_deferred()
+func _gone() -> void:
+	again = "menu"; Snd.shut_up(); Snd.hush = 0; Snd.hush_goal = 0; Snd.fear = 0; Snd.still = false; Snd.bed("murmur", -80)
+	for c in get_children(): c.free()
+	Game.remove_meta("hush"); Game.flags.clear(); Game.inv.clear(); Game.batteries = 1; Game.busy = false; Game.cine = false; Game.player = null; get_tree().reload_current_scene()
 func retry() -> void: await hud.fade(1.0, 0.4); S.respawn()
 # ---------------------------------------------------------------- title screen
 func to_menu() -> void:

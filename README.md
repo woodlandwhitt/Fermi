@@ -4,7 +4,7 @@
 
 A first-person horror game set on a real farm in limestone country. You come home on the ninth day your father has been missing. Something on the property hunts by sound, and it brings the silence with it.
 
-**Build 1.3** has the prologue, Chapters 1 to 4, and a free roam mode with six times of day, a fog control and entities on or off. Chapters 5 to 7 are written in [the master script](docs/MASTER_SCRIPT.md) but not built yet.
+**Build 1.3.1** has the prologue, Chapters 1 to 4, and a free roam mode with six times of day, a fog control and entities on or off. Chapters 5 to 7 are written in [the master script](docs/MASTER_SCRIPT.md) but not built yet.
 
 Play it with headphones, in the dark.
 
