@@ -29,6 +29,6 @@ func _physics_process(dt: float) -> void:
 		elif mode == "wander":
 			var v: Vector3 = q.to - q.p; v.y = 0; var l := v.length(); var pl: Vector3 = Game.player.global_position if Game.player else Vector3(999, 0, 0); var pd := Vector2(q.p.x - pl.x, q.p.z - pl.z)
 			if pd.length() < 2.4: q.to = q.p + Vector3(pd.x, 0, pd.y).normalized() * 5.0; q.t = 3.0
-			if l > 0.3 and q.t > 0.0: var s := 1.7 if pd.length() < 4.0 else 0.7; q.p += v / l * s * dt; q.p.y = Game.world.ground(q.p.x, q.p.z); g = atan2(v.x, v.z); q.a.play("walk")
+			if l > 0.3 and q.t > 0.0: var s := 1.7 if pd.length() < 4.0 else 0.7; q.p = Game.world.squeeze(q.p, q.p + v / l * s * dt, 0.22); q.p.y = Game.world.ground(q.p.x, q.p.z); g = atan2(v.x, v.z); q.a.play("walk")
 			elif q.t < 0.0: q.t = randf_range(2.5, 7.0); q.to = Game.world.on(ring.x + randf_range(-6, 6), ring.z + randf_range(-6, 6)) if randf() < 0.45 else q.p; q.a.play(["peck", "idle", "peck"].pick_random())
 		q.y = lerp_angle(q.y, g, 1.0 - exp(-dt * (9.0 if mode == "face" else 3.5))); q.n.position = q.p; q.n.rotation.y = q.y

@@ -48,6 +48,9 @@ func _ready() -> void:
 	set_space("yard", true)
 func _bed(n: String, bus: String) -> void:
 	var p := AudioStreamPlayer.new(); p.stream = _load("loop/" + n, true); p.bus = bus; p.volume_db = -80; add_child(p); beds[n] = [p, -80.0, -80.0]
+## Reads every sound effect now, behind the loading screen, so that nothing has to be fetched from the disk in the middle of a fright.
+func ready_all() -> void:
+	for f in ResourceLoader.list_directory("res://assets/audio/sfx"): if f.ends_with(".ogg"): _load("sfx/" + f.get_basename())
 func _load(n: String, lp := false) -> AudioStream:
 	if not cache.has(n):
 		var p := "res://assets/audio/%s.ogg" % n

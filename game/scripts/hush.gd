@@ -42,10 +42,12 @@ var you_went: Array = []
 var thought: Array = []
 var log_t := 0.0
 var heed: Heed
+var back_off := Vector3.ZERO
+var back_from := Vector3.ZERO
 var gaze := Vector3.ZERO  # the place it is thinking about
 var near_miss := ""
 var mercy := 0            # how often it has had you in this chapter. It hears a little less each time
-const LURE := ["drop", "tap", "switch", "knock", "chair", "drawer", "click", "bar"]
+const LURE := ["drop", "tap", "switch", "knock", "chair", "drawer", "click", "bar", "wings"]
 static var trust := {}    # of the last few noises like that, how many really were you
 var hunch: Array = []     # noises it hasn't made up its mind about: what, where, when
 func believe(what: String) -> float: var q: Array = trust.get(what, [2.0, 2.5]); return clampf(q[0] / q[1], 0.1, 1.0)
@@ -193,9 +195,11 @@ func _physics_process(dt: float) -> void:
 	if call_t < 0.0: call_t = randf_range(40.0, 70.0); if zone == "house" and st in [ROAM, LISTEN] and mind.since > 15.0 and mind.sure < 0.25 and d > 5.0: called.emit()
 	if not path.is_empty() and sp > 0.0:
 		var to := path[0]; var v := to - position; var h := Vector2(v.x, v.z).length()
-		if wait_door > 0.0: wait_door -= dt; sp = 0.0
+		if wait_door > 0.0:
+			wait_door -= dt; sp = 0.0
+			if back_off.length() > 0.05 and position.distance_to(back_from) < 0.75: position += back_off.normalized() * dt * (0.75 if st != HUNT else 2.6)
 		else:
-			for k in Game.world.doors: var o: Door = Game.world.doors[k]; if not o.is_open and o.visible and position.distance_to(o.global_position) < 2.2 and position.distance_to(o.middle()) < 1.6 and Vector2(to.x - o.middle().x, to.z - o.middle().z).length() < 0.95 and absf(o.global_position.y - position.y) < 1.0 and zone != "yard": if o.lock == "" or o.lock == "housekey": o.lock = ""; o.toggle(st != HUNT, false, true); wait_door = 0.35 if st == HUNT else 1.5
+			back_from = position; for k in Game.world.doors: var o: Door = Game.world.doors[k]; if not o.is_open and o.visible and position.distance_to(o.global_position) < 2.2 and position.distance_to(o.middle()) < 1.6 and Vector2(to.x - o.middle().x, to.z - o.middle().z).length() < 0.95 and absf(o.global_position.y - position.y) < 1.0 and zone != "yard": if o.lock == "" or o.lock == "housekey": o.lock = ""; o.toggle(st != HUNT, false, true, st == HUNT); wait_door = 0.30 if st == HUNT else 1.45; back_off = (position - o.middle()) * Vector3(1, 0, 1) if o.in_way(position) else Vector3.ZERO   # it waits for the door to finish, and stands back if it opens this way
 		speed = lerpf(speed, sp, dt * 3.0); if h < 0.12: position = Vector3(to.x, to.y, to.z); path.remove_at(0)
 		else: var q := speed * dt / h; position += v * minf(q, 1.0); yaw = lerp_angle(yaw, atan2(v.x, v.z), 1.0 - exp(-dt * 5.0))
 		if zone == "yard": position.y = Game.world.ground(position.x, position.z)

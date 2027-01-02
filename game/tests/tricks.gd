@@ -23,7 +23,7 @@ func _ready() -> void:
 	Game.give("flashlight"); P.charge = 1.0; P.light_on = true; Game.flags["said_n101"] = true; for k in W.doors: if W.doors[k].lock != "": W.doors[k].lock = ""
 	D.start(); tidy(); var only := OS.get_cmdline_user_args(); var go := func(k: String) -> bool: return only.is_empty() or k in only
 	var AT: Array = [Vector3(-2.9, 0.52, 3.4), Vector3(-1.2, 0.52, 2.6), Vector3(-0.5, 0.52, -0.4), Vector3(-3.3, 0.52, -0.8), Vector3(2.4, 0.52, 0.6), Vector3(4.8, 0.52, -2.3), Vector3(5.0, 0.2, -5.0), Vector3(7.1, 0.2, -8.0), Vector3(-0.6, 3.44, -0.5), Vector3(-0.7, 3.44, 1.3), Vector3(-1.3, 3.44, 4.0), Vector3(-3.1, 3.44, 2.4), Vector3(-3.1, 3.44, -0.4), Vector3(2.0, 3.44, -1.4), Vector3(4.6, 3.44, -1.0), Vector3(1.5, 3.44, 1.0), Vector3(0.03, 6.1, 0.6), Vector3(-0.6, -2.08, 2.0), Vector3(1.9, -2.08, -1.6), Vector3(4.6, -2.08, 0.6)]
-	for q in [[-2.0, 12.0], [-4.0, 17.5], [3.0, 20.0], [-1.0, -14.0], [6.0, -19.0], [-20.0, 10.0], [-14.0, 24.0]]: AT.append(W.on(q[0], q[1], 0.05))
+	for q in [[-2.0, 12.0], [-4.0, 17.5], [3.0, 20.0], [-1.0, -14.0], [6.0, -19.0], [-20.0, 10.0], [-14.0, 24.0], [-1.0, 13.5], [-8.6, 11.0], [-2.0, 9.5]]: AT.append(W.on(q[0], q[1], 0.05))
 	AT.append(W.woods.along(10.0, 0.0, 0.05)); AT.append(W.woods.along(-8.0, 0.0, 0.05))
 	for k in ["nell", "parents", "sewing", "bath", "spare", "study", "pantry"]: if W.doors.has(k) and not W.doors[k].is_open: W.doors[k].toggle(true, true, true)
 	# ---- can you really see somebody standing at each window, from inside the room?

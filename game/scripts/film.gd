@@ -56,7 +56,7 @@ func clear_() -> void:
 	junk.clear()
 # ----------------------------------------------------------------
 func play() -> void:
-	Game.chapter = 0; Game.cine = true; hud.black.color.a = 1.0; Snd.insects = 0.0; Snd.wind_max = 0.0; hud.tst.visible = true; hud.sub.visible = true; letterbox()
+	W.homestead.buzz.visible = false; Game.chapter = 0; Game.cine = true; hud.black.color.a = 1.0; Snd.insects = 0.0; Snd.wind_max = 0.0; hud.tst.visible = true; hud.sub.visible = true; letterbox()
 	await hold(0.8)
 	if not M.skip: await _listening()
 	if not M.skip: await _years()
@@ -64,15 +64,15 @@ func play() -> void:
 	if not M.skip: await _picture()
 	if not M.skip: await _home()
 	# put everything back where it was
-	clear_(); for b in bars: b.queue_free()
+	clear_(); var B: Buzzards = W.homestead.buzz; B.plan_t = 1.0; B.tick = 0.0; B.flushed = 0.0; B._sit("tree"); B.visible = true; for b in bars: b.queue_free()
 	bars.clear(); cam.attributes = null; Snd.shut_up(); sky("patch_r", 0.0); W.things.suv.visible = true; W.fog_mul = 1.0; W.wind_hold = -1.0; W.set_power(false); lights([]); W.quality_photo(false); hud.post.material.set_shader_parameter("drain", 0.22)
 	if M.skip: hud.fade(1.0, 0.2); await get_tree().create_timer(0.3).timeout
 	Snd.wind_max = 1.0; Snd.insects = 0.85; W.things.terrain.set_shader_parameter("tint", Color.WHITE)
 # ---------------------------------------------------------------- an old man, a tape recorder, and a cellar
 func _listening() -> void:
-	var C := -2.1; W.set_tod("deep"); W.set_power(true); lights(["listen"]); Snd.set_space("closet", true); Snd.bed("tape", -27.0); var base: float = W.lamps.listen.e; W.lamps.listen.e = 1.05
-	var rec0: Node3D = W.things.nagra; var desk := lamp(Vector3(4.28, C + 1.16, -2.78), Color(1.0, 0.66, 0.36), 1.0, 2.6, true); var dial := lamp(Vector3(4.34, C + 0.98, -2.86), Color(0.72, 0.86, 0.60), 0.25, 0.7); var key := lamp(rec0.to_global(Vector3(-0.30, 0.34, -0.10)), Color(1.0, 0.72, 0.42), 0.7, 0.95)
-	var walt := person("walt", "sit", Vector3(3.7, C, -2.10), PI, true); _headphones(walt); var nk := Neck.new(walt, "sit"); nk.turn(0.05, 0.16)
+	var C := -2.1; W.set_tod("deep"); W.set_power(true); lights(["listen"]); Snd.set_space("closet", true); Snd.bed("tape", -27.0); var base: float = W.lamps.listen.e; W.lamps.listen.e = 1.55
+	var rec0: Node3D = W.things.nagra; var desk := lamp(Vector3(4.28, C + 1.16, -2.78), Color(1.0, 0.66, 0.36), 1.7, 2.9, true); var dial := lamp(Vector3(4.34, C + 0.98, -2.86), Color(0.72, 0.86, 0.60), 0.25, 0.7); var key := lamp(rec0.to_global(Vector3(-0.30, 0.34, -0.10)), Color(1.0, 0.72, 0.42), 1.1, 1.05)
+	var walt := person("walt", "sit", Vector3(3.7, C, -1.99), PI, true); _headphones(walt); var nk := Neck.new(walt, "sit"); nk.turn(0.05, 0.16)
 	var rec: Node3D = W.things.nagra; W.reel_on = true; Snd.ui("tape_click", -6.0); await hold(0.9); hud.fade(0.0, 2.6)
 	var a := secs("p01"); say("p01")
 	await shot(rec.to_global(Vector3(-0.27, 0.27, 0.34)), rec.to_global(Vector3(-0.17, 0.21, 0.30)), rec.to_global(Vector3(-0.06, 0.08, -0.01)), rec.to_global(Vector3(0.02, 0.08, -0.01)), a * 0.52, {"fov": 30.0, "near": 0.28, "far": 0.50, "blur": 0.12, "sway": 0.12}); key.visible = false
@@ -80,9 +80,11 @@ func _listening() -> void:
 	# from the far side of the desk. There is nobody behind him
 	var b := secs("p02"); say("p02"); var her := person("ruth", "stare", Vector3(3.34, C, 0.62), PI); var cold := lamp(Vector3(3.5, C + 0.5, -0.2), Color(0.60, 0.74, 0.90), 0.0, 1.9); her.visible = false; var L: Dictionary = W.lamps.listen
 	await shot(Vector3(4.36, C + 1.20, -3.34), Vector3(4.20, C + 1.24, -3.30), Vector3(3.52, C + 1.16, -1.6), Vector3(3.56, C + 1.18, -1.6), b + 1.0, {"fov": 46.0, "fov2": 41.0, "sway": 0.2, "each": func(t, _k): nk.turn(0.03 * sin(t * 0.5), 0.10 + 0.02 * sin(t * 1.1))})
-	say("p03"); var t0 := secs("p03") + 1.9; var hit_ := [false]
+	say("p03"); var t0 := secs("p03") + 1.9; var hit_ := [false]; var close := [-1]
 	await shot(Vector3(4.20, C + 1.24, -3.30), Vector3(4.17, C + 1.25, -3.29), Vector3(3.56, C + 1.18, -1.6), Vector3(3.55, C + 1.19, -1.6), t0, {"fov": 41.0, "fov2": 39.5, "sway": 0.1, "each": func(t, _k):
-		var w: bool = t > secs("p03") * 0.35 and t < t0 - 0.75; L.e = 1.05 * (1.0 if not w else (0.10 if fposmod(t, 0.37) < 0.16 else 1.15)); her.visible = w; desk.light_energy = 1.0 if not w else 0.35; cold.light_energy = 1.1 if w else 0.0
+		var w: bool = t > secs("p03") * 0.35 and t < t0 - 0.75; L.e = 1.55 * (1.0 if not w else (0.08 if fposmod(t, 0.37) < 0.16 else 1.1)); her.visible = w; desk.light_energy = 1.7 if not w else 0.4; cold.light_energy = 1.3 if w else 0.0
+		var nr := clampi(int((t - secs("p03") * 0.35) / 0.55), 0, 2) if w else -1   # each time the lamp comes back she has crossed more of the room
+		if nr >= 0 and nr != close[0]: close[0] = nr; her.position = [Vector3(3.05, C, 0.95), Vector3(3.16, C, -0.35), Vector3(3.34, C, -1.20)][nr]; cold.position = her.position + Vector3(0.25, 1.35, -0.75); act(her, ["stare", "stand_b", "reach"][nr], 0.0); her.reset_physics_interpolation(); Snd.ui("switch", -10.0, 0.7, "SFX")
 		if w and not hit_[0]: hit_[0] = true; Snd.ui("hit_b", -13.0, 0.6, "SFX"); Snd.hush_goal = 0.25
 		nk.turn(0.03 * sin(t * 0.5) - 0.34 * smoothstep(t0 - 0.9, t0 - 0.2, t), 0.10)})
 	Snd.ui("switch", -4.0); hud.black.color.a = 1.0; Snd.hush_goal = 0.0; W.lamps.listen.e = base; W.reel_on = false; clear_(); dial = null; await hold(0.9)
@@ -100,7 +102,7 @@ func _years() -> void:
 	hud.fade(0.0, 1.6); var a := secs("p04"); say("p04")   # up, past the dish and over the roof, until there is nothing but stars
 	await shot(W.on(dp.x + 3.0, dp.z + 2.6, 0.45), W.on(dp.x - 5.6, dp.z + 13.0, 11.5), Vector3(0.4, 3.0, 2.0), Vector3(-0.4, 12.5, -12.0), a + 0.6, {"fov": 52.0, "fov2": 60.0, "sway": 0.3, "ease": "soft"})
 	# the same corner of the yard, over and over. Count the people
-	var b := secs("p05"); say("p05"); var eye: Vector3 = W.on(dp.x + 4.4, dp.z + 3.7, 1.15); var to := Vector3(1.6, 2.5, 3.0); var n := b / 4.6; var front: Vector3 = W.on(4.1, 12.6)
+	var b := secs("p05"); say("p05"); var eye: Vector3 = W.on(dp.x + 4.4, dp.z + 2.5, 1.15); var to := Vector3(1.6, 2.5, 3.0); var n := b / 4.6; var front: Vector3 = W.on(4.1, 12.6)
 	var he := person("walt", "reach", W.on(dp.x + 0.75, dp.z + 0.75), 2.7, true); var she := person("ruth", "stand", W.on(1.9, 9.4), 0.9, true); var kid := person("boy", "stand_b", front, 0.9, true); kid.scale = Vector3.ONE * 0.66
 	var who := [[he, she, kid], [he, she], [he], []]; var when := ["clear", "dusk", "day", "dawn"]
 	for i in 4:
@@ -113,7 +115,7 @@ func _years() -> void:
 	clear_()
 	# and then it stops
 	W.set_tod("night"); W.fog_mul = 0.45; W._apply(); var all := ["side", "spare", "parents", "study", "kitchen", "back", "sewing", "landing", "hall", "living", "porch", "nell"]; lights(all); Snd.insects = 1.0; W.turn_look(0, 0.0); var c := secs("p06"); var T := c + 5.4; say("p06"); var off := [0]
-	sky("patch_dir", Vector3(-0.25, 0.62, -0.74)); await shot(W.on(3.4, 28.0, 1.4), W.on(2.8, 23.0, 1.5), Vector3(-0.3, 6.4, 0), Vector3(-0.2, 5.6, 0), T, {"fov": 50.0, "fov2": 44.0, "sway": 0.25, "each": func(t, _k):
+	sky("patch_dir", Vector3(-0.25, 0.62, -0.74)); await shot(W.on(5.3, 28.0, 1.5), W.on(4.7, 22.6, 1.6), Vector3(-0.3, 6.4, 0), Vector3(-0.2, 5.6, 0), T, {"fov": 50.0, "fov2": 44.0, "sway": 0.25, "each": func(t, _k):
 		sky("patch_r", 1.9 * pow(clampf((t - c * 0.55) / 4.2, 0.0, 1.0), 1.6)); Snd.insects = 1.0 - smoothstep(c * 0.5, c * 0.9, t); Snd.wind_max = 0.45 * (1.0 - smoothstep(c * 0.7, c + 1.0, t))
 		var want := clampi(int((t - c * 0.72) / 0.26), 0, 12); if want == 12 and t < T - 1.5: want = 11
 		while off[0] < want: W.lamps[all[off[0]]].on = false; W._lamp(all[off[0]]); Snd.ui("switch", -9.0 - off[0] * 0.5, 0.8, "SFX"); off[0] += 1
@@ -174,10 +176,12 @@ func _home() -> void:
 	var sh := person("ruth", "stand", Vector3(-3.98, 3.42, 4.62), 0.0); var t3 := maxf(3.6, total * 0.33 + 0.4); var end: Vector3 = cv.sample_baked(L)
 	await shot(Vector3(-4.36, 4.74, 2.05), Vector3(-4.46, 4.72, 2.85), Vector3(-4.50, 4.50, 5.43), Vector3(-4.58, 4.52, 5.43), t3, {"fov": 52.0, "fov2": 40.0, "sway": 0.2, "each": func(_t, k): drive.call(L - lerpf(96.0, 47.0, k))})   # far off up the lane, over the spring house roof
 	if M.skip: return
+	# by the lane, near the house. They were here first
+	await _supper(cv, L, drive, sh); if M.skip: return
 	# the same view as all those years ago. The engine stops, and the lights go off. The power has been out for nine days
 	W.fog_mul = 1.25; W._apply(); sh.position = Vector3(-4.92, 0.5, 4.62); act(sh, "stand_b", 0.0); drive.call(L); var b := lamp(Vector3(-4.75, 1.55, 2.1), Color(1.0, 0.72, 0.42), 2.4, 7.0, true); b.visible = false; var c := lamp(Vector3(-4.62, 1.75, 5.24), Color(0.78, 0.80, 0.86), 0.9, 1.7); c.visible = false; c.light_specular = 0.0; c.light_cull_mask = 1 << 10; for o in sh.find_children("*", "MeshInstance3D", true, false): o.layers = 1 | 1 << 10   # lights her and nothing else
 	c.light_energy = 1.9; var st := [false, false, false]
-	await shot(W.on(3.2, 27.0, 1.4), W.on(1.9, 21.5, 1.5), Vector3(-1.6, 3.6, 5.4), Vector3(-4.58, 2.12, 5.4), 7.4, {"fov": 38.0, "fov2": 9.0, "sway": 0.25, "each": func(t, _k):
+	await shot(W.on(5.2, 27.0, 1.5), W.on(4.5, 21.9, 1.8), Vector3(-1.6, 3.6, 5.4), Vector3(-4.58, 2.12, 5.4), 7.4, {"fov": 38.0, "fov2": 9.0, "sway": 0.25, "each": func(t, _k):
 		if t > 2.0 and not st[0]: st[0] = true; if is_instance_valid(hum): hum.stop()
 		if st[0] and car.visible: Snd.at("switch", end, 0.0); car.visible = false; Snd.wind_max = 0.2
 		if t > 4.3 and not st[1]: st[1] = true; Snd.at("switch", sh.position, 2.0, 60.0)
@@ -185,6 +189,20 @@ func _home() -> void:
 		b.visible = t > 4.3 and t < 5.7 or t > 6.3 and t < 6.9; c.visible = b.visible; c.position.z = 5.24 if t < 6.0 else 5.36; b.light_energy = 2.4 * (0.8 + 0.2 * sin(t * 31.0) * sin(t * 13.0))})
 	Snd.at("car_door", end, 0.0, 60.0); hud.black.color.a = 1.0; await hold(1.5); if M.skip: return
 	Snd.ui("boom", -2.0, 0.6); await hud.title("FERMI", "Where is everybody?", 3.2, 150)
+## The birds have found something. Her headlights put them up, and she goes by without seeing what it is. Then the brake lights go over it.
+func _supper(cv: Curve3D, L: float, drive: Callable, sh: Node3D) -> void:
+	var B: Buzzards = W.homestead.buzz; var p: Vector3 = B.meal; sh.visible = false; B.visible = true; B.set_process(true); B.plan_t = 999.0; B.tick = 999.0; B.flushed = 0.0; B.dead.visible = true; B.dead.get_meta("stain").visible = true; var gone := [false, false]; var s0 := L - 46.0
+	for v in B.birds: var a: float = v.i * 2.4; v.st = Buzzards.FEED if v.i < 6 else Buzzards.PERCH; v.f.visible = false; v.n.visible = v.i < 6; v.ph = v.i * 1.1; v.t = 2.0; v.n.position = W.on(p.x + cos(a) * (0.85 + 0.12 * v.i), p.z + sin(a) * (0.85 + 0.12 * v.i)); v.n.rotation_degrees.y = rad_to_deg(atan2(p.x - v.n.position.x, p.z - v.n.position.z)); v.n.reset_physics_interpolation()
+	await shot(W.on(p.x + 0.9, p.z - 3.9, 0.42), W.on(p.x + 0.6, p.z - 3.3, 0.40), W.on(p.x - 0.2, p.z + 1.0, 0.5), W.on(p.x - 1.0, p.z + 3.0, 0.9), 4.6, {"fov": 46.0, "fov2": 50.0, "sway": 0.25, "each": func(t, _k):
+		drive.call(s0 + 9.6 * t)
+		if t > 2.3 and not gone[0]: gone[0] = true; B.flush("it"); for v in B.birds: v.air *= 0.5; v.v = Vector3(randf_range(-1.5, 1.5), 1.5, -2.2)})
+	if M.skip: return
+	var an_: AnimationPlayer = B.dead.find_children("*", "AnimationPlayer", true, false)[0]; var red := lamp(p + Vector3(-1.4, 0.9, -1.6), Color(1.0, 0.10, 0.05), 0.0, 4.6)
+	await shot(W.on(p.x + 1.3, p.z + 3.1, 0.55), W.on(p.x + 1.0, p.z + 2.5, 0.50), W.on(p.x - 0.4, p.z - 0.8, 0.45), W.on(p.x - 0.1, p.z - 0.3, 0.35), 4.4, {"fov": 44.0, "fov2": 36.0, "sway": 0.2, "each": func(t, _k):
+		drive.call(minf(L, L - 2.5 + 2.5 * minf(1.0, t))); red.light_energy = 2.6 * smoothstep(0.0, 0.5, t)
+		if t > 2.3 and not gone[1]: gone[1] = true; an_.play("rise", 0.0); an_.speed_scale = 0.42; Snd.at("bone_3", p, 4.0, 30.0, 0.6); Snd.hush_goal = 0.3})
+	an_.play("four", 0.0); an_.seek(0.4, true); an_.pause(); red.queue_free(); Snd.hush_goal = 0.0; for v in B.birds: v.st = Buzzards.PERCH
+	B._sit("tree"); B.visible = false; sh.visible = true
 func _car() -> Node3D:
 	var car := Node3D.new(); W.add_child(car); junk.append(car); var ls := []
 	for x in [-0.72, 0.72]:

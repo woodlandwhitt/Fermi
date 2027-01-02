@@ -6,8 +6,8 @@ signal noise(pos: Vector3, reach: float, what: String)
 signal subtitle(who: String, text: String, secs: float)
 signal toast(text: String)
 signal objective(text: String)
-const VERSION := "Build 1.6"
-const FORCED := ["crank", "chime", "alarm", "ring", "tv", "tape", "bar"]   # things the story makes you do. They don't count against you
+const VERSION := "Build 1.7"
+const FORCED := ["crank", "chime", "alarm", "ring", "tv", "tape", "bar", "wings"]   # things the story makes you do. They don't count against you
 const ITEMS := {
 	"flashlight": ["Flashlight", "Dad's. The switch sticks. Shake it when it dies.", "flashlight"],
 	"battery": ["Batteries", "Two D cells.", "battery"],
@@ -33,7 +33,7 @@ var seen: Array = []     # every fright you have already had
 var inv: Array = []
 var batteries := 1
 var lines := {}
-var sets := {"quality": 2, "sens": 1.0, "master": 1.0, "voice": 1.0, "subs": true, "fov": 74.0, "bright": 1.0, "invert": false, "bob": true, "shake": true, "lefty": false, "think": false}
+var sets := {"quality": 2, "sens": 1.0, "master": 1.0, "voice": 1.0, "subs": true, "fov": 74.0, "bright": 1.0, "invert": false, "bob": true, "shake": true, "lefty": false, "think": false, "fps": 0}
 var touch := false
 var chapter := 0
 var player: Node = null
@@ -79,6 +79,9 @@ func give(i: String) -> void:
 	elif not has(i): inv.append(i)
 	toast.emit(ITEMS[i][0]); inv_changed.emit()
 func take(i: String) -> void: inv.erase(i); inv_changed.emit()
+func once_(n: String) -> bool:   # true the first time in this game
+	if flags.has("o_" + n): return false
+	flags["o_" + n] = true; return true
 func flag(n: String) -> bool: return flags.get(n, false)
 func set_flag(n: String) -> void:
 	if flags.get(n, false): return

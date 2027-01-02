@@ -241,7 +241,7 @@ func chapter3() -> void:
 	while not Game.flag("gate") and P.global_position.distance_to(W.barn(Vector3(-7.15, 0.1, 5.9))) > 9.0 and Vector2(P.global_position.x - W.at(-12, 60).x, P.global_position.z - W.at(-12, 60).z).length() > 24.0: await get_tree().physics_frame   # through the gate, or round it
 	W.homestead.buzz.go("lane"); checkpoint(func(): P.put(W.at(18.9, 36.0, 0.05), 99.0); _place_field()); crowd.mode = "near"; crowd.min_d = 3.4; crowd.speed = 0.65; Snd.wind_max = 0.75; await wait(3.0); await _count()
 	var sd: Vector3 = W.barn(Vector3(-7.15, 0.1, 5.9)); while P.global_position.distance_to(sd) > 5.0: await get_tree().physics_frame
-	checkpoint(func(): P.put(W.barn(Vector3(-7.15, 0.1, 6.5)), W.lay.barn.yaw)); W.doors.stable.lock = ""; goal("The crank is up in the loft", "Go up the ladder in the barn and along to the far end. Keep the light off", 60.0); await _loft()
+	checkpoint(func(): P.put(W.barn(Vector3(-7.15, 0.1, 6.5)), W.lay.barn.yaw)); W.doors.stable.lock = ""; goal("The crank is up in the loft", "Go up the barn stairs and along the loft to the end wall nearest the house. It hangs on a white board. Keep the light off", 60.0); await _loft()
 	await _back(); await _dishes(); await _signal()
 func _place_field() -> void:
 	crowd.visible = true; var spots := [[13, 44], [9, 48.5], [6.5, 43.5], [1, 51], [-3, 60], [-8, 56], [-14, 63.5], [-20, 70], [-21, 61], [-28, 62], [-24, 53], [-9, 66]]
@@ -398,7 +398,7 @@ func die(kind: String) -> void:
 	dying = true; Game.cine = true; P.freeze = true; P.hidden = false; Game.hud.hide_view(false); Snd.shut_up(); Snd.hush = 0.0; var c: Camera3D = P.cam; P.light_on = true; P.lamp.visible = true; P.charge = maxf(P.charge, 0.2)
 	if kind == "hush": hush.mercy += 1
 	if kind == "crowd": falls += 1   # each time they are a little slower, and after the second only two come at once
-	match kind:
+	_room_for_it({"hush": hush, "coat": coat}.get(kind)); match kind:
 		"hush": Snd.hush = 1.0; await wait(0.55); Snd.hush = 0.0; hush.pounce(c); Snd.ui("kill_hush", 4.0)
 		"rafter": Snd.at("bone_2", c.global_position + Vector3.UP * 2, 6.0); await wait(0.25); rafter.drop_on(c); Snd.ui("kill_rafter", 4.0)
 		"crowd": crowd.grab(c); Snd.ui("hit_a", 0.0); Snd.bed("murmur", 2.0)
@@ -410,6 +410,12 @@ func die(kind: String) -> void:
 	await Game.hud.title({"hush": "Quiet", "rafter": "No lamp", "crowd": "Company", "upright": "On two legs", "coat": "Not him"}[kind], {"hush": "It goes by sound. Stop, hold your breath, and wait for the wind.", "rafter": "Light wakes it. Cross by moonlight.", "crowd": "They only move when you aren't looking. Keep the light on them.", "upright": "They do what you do. Get down on the ground, and they remember what they are.", "coat": "That one has finished learning. Run for the back door, and don't stop."}[kind], 2.4, 64)
 	if kind == "hush" and not hush.tape.is_empty() and not Game.test and not Game.hard: await Game.hud.show_tape(hush.tape)
 	hush.tape = {}; respawn()
+## Whatever has you needs a clear metre and a half in front of your face. If you are up against a wall, you are turned round first.
+func _room_for_it(who: Node3D) -> void:
+	var c: Vector3 = P.global_position + Vector3(0, 1.2, 0); var sp: PhysicsDirectSpaceState3D = P.get_world_3d().direct_space_state; var y0: float = P.yaw; if who and who.visible and who.position.distance_to(P.global_position) < 4.0: y0 = face(P.global_position, who.position)
+	for k in [0, 25, -25, 50, -50, 80, -80, 110, -110, 145, -145, 180]:
+		var ok := true; for s in [-16, 0, 16]: var d := Basis(Vector3.UP, deg_to_rad(y0 + k + s)) * Vector3(0, 0, -1.45); var q := PhysicsRayQueryParameters3D.create(c, c + d, 1, [P.get_rid()]); if not sp.intersect_ray(q).is_empty(): ok = false; break
+		if ok: P.yaw = y0 + k; P._aim(); return
 func respawn() -> void:
 	hush.stop(); if rafter.st == "kill": rafter.stop()
 	herd.clear(); coat.stop()

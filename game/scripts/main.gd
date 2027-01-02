@@ -26,7 +26,8 @@ func _ready() -> void:
 	W = load("res://scripts/world.gd").new(); add_child(W)
 	await W.build(func(k: float, t: String): load_l.text = t; bar.offset_left = -200 * k; bar.offset_right = 200 * k; await get_tree().process_frame; await get_tree().process_frame)
 	P = load("res://scripts/player.gd").new(); add_child(P); P.cam.current = false; cam.current = true; P.put(W.start_at(), -25.0); P.freeze = true; S = load("res://scripts/story.gd").new(); add_child(S); S.setup()
-	load_l.text = "Letting your eyes adjust"; await _warm(); load_l.text = "Developing the photograph"; await _photos(); load_l.visible = false; bar.visible = false
+	load_l.text = "Letting your eyes adjust"; if DisplayServer.get_name() != "headless": Snd.ready_all()
+	await _warm(); load_l.text = "Developing the photograph"; await _photos(); load_l.visible = false; bar.visible = false
 	if Game.test: return
 	if OS.get_cmdline_user_args().size() > 0 and ResourceLoader.exists("res://tests/drive.gd"): add_child(load("res://tests/drive.gd").new()); return
 	if again == "": await _logo()
@@ -72,29 +73,50 @@ var tl_i := 0
 func _title_light(dt: float) -> void:   # somebody's flashlight, and somebody else
 	if tl == null: tl = SpotLight3D.new(); W.add_child(tl); tl.light_color = Color(1.0, 0.92, 0.79); tl.spot_range = 34; tl.spot_angle = 30; tl.spot_angle_attenuation = 0.6; tl.light_projector = Mats.tex("lens.png"); tl.shadow_enabled = true
 	tl_t -= dt; var q := cam_t; tl.look_at_from_position(Vector3(1.8, 0.8, 14.5), Vector3(-1.3 + sin(q * 0.23) * 1.7, 2.9 + sin(q * 0.31) * 0.6, 4)); tl.light_energy = 30.0 * (0.0 if tl_t < 0.0 and tl_t > -0.42 else (randf_range(0.1, 0.8) if tl_t < 0.5 else 1.0))
-	if tl_t < -0.42: tl_t = randf_range(6.0, 13.0); tl_i = (tl_i + 1) % 6; var c: Node = S.crowd; var L: Array = [[2.6, 11.0, 0.15, "stand_b"], [1.0, 13.4, 0.1, "stand_c"], [-0.2, 16.2, 0.12, "stare"], [-3.0, 9.0, 0.0, "stand"], [2.2, 18.6, 0.05, "stare"], [40, 40, 0.0, "stand"]][tl_i]; c.place(0, L[0], L[1], L[2]); c.pose(0, L[3]); Snd.at("switch", Vector3(2, 1.4, 14), -10.0)
-var slow_t := 0.0
-func _ease(dt: float) -> void:   # a phone that cannot keep up gets lighter graphics by itself
-	if Game.cine or Game.busy or Game.player == null or P == null or P.freeze: slow_t = 0.0; return
-	slow_t = slow_t + dt if Engine.get_frames_per_second() < 24.0 else maxf(0.0, slow_t - dt * 2.0)
-	if slow_t > 6.0 and Game.sets.quality > 0: slow_t = -10.0; Game.sets.quality -= 1; W.quality(); Game.toast.emit("Graphics lowered to keep it smooth. You can change it in Settings.")
-## As sharp as the phone can manage at this moment. It lowers the resolution a little before it lets the picture stutter, and puts it back after.
-var res_t := 0.0
-var res_cap := 1.0
-var res_up := false
-func _sharp(dt: float) -> void:
-	res_t += dt; if res_t < 2.0: return
-	res_t = 0.0; var q: int = Game.sets.quality; var vp := get_viewport(); var s := vp.scaling_3d_scale; var f := Engine.get_frames_per_second(); var lo: float = [0.45, 0.55, 0.62, 0.7][q]; var hi: float = minf(res_cap, [0.72, 0.95, 1.0, 1.0][q])
-	if f < 42.0 and s > lo + 0.01:
-		if res_up: res_cap = maxf(lo, s - 0.07)   # that was one step too far
-		s = maxf(lo, s - (0.12 if f < 32.0 else 0.07)); res_up = false
-	elif f > 54.0 and s < hi - 0.03: s = minf(hi, s + 0.06); res_up = true
-	else: res_up = false; return
-	vp.scaling_3d_scale = s; vp.texture_mipmap_bias = clampf(log(s) / log(2.0) * 0.8, -0.8, 0.0)
+	if tl_t < -0.42: tl_t = randf_range(6.0, 13.0); tl_i = (tl_i + 1) % 6; var c: Node = S.crowd; var L: Array = [[2.6, 11.0, 0.15, "stand_b"], [1.0, 13.4, 0.1, "stand_c"], [-0.2, 16.2, 0.12, "stare"], [-3.0, 9.0, 0.0, "stand"], [1.7, 17.4, 0.05, "stare"], [40, 40, 0.0, "stand"]][tl_i]; c.place(0, L[0], L[1], L[2]); c.pose(0, L[3]); Snd.at("switch", Vector3(2, 1.4, 14), -10.0)
+# ---------------------------------------------------------------- keeping it smooth
+## An even 40 pictures a second looks smoother than 60 that keep turning into 45. So this measures how long the phone really takes over each
+## picture, and holds to the fastest rate it can keep every time. It gives up a little sharpness before it gives up any speed, and never changes
+## anything else: what is drawn stays what you asked for in Settings. It doesn't fidget, either, because every change costs a hitch of its own.
+var rates: Array = []        # the speeds this screen can show evenly
+var rate_i := 0
+var win := PackedFloat32Array()
+var calm_t := 0.0            # how long it has been keeping up
+var settle := 3.0            # leave it alone for this long after a change
+var tried := {}              # speeds that turned out to be too much, and how long ago
+func _rates() -> void:
+	var hz := DisplayServer.screen_get_refresh_rate(); if hz < 50.0: hz = 60.0
+	hz = roundf(hz / 5.0) * 5.0; rates = []; var top: int = Game.sets.fps if Game.sets.fps > 0 else (60 if Game.touch else 240)
+	for k in [1, 2, 3, 4, 5]: var r := int(hz / k); if r <= top + 1 and r >= 29: rates.append(r)
+	if rates.is_empty(): rates = [30]
+	rate_i = 0; tried.clear(); win.clear(); settle = 3.0; calm_t = 0.0; Engine.max_fps = rates[0] if Game.touch or Game.sets.fps > 0 else 0
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+func _pace(dt: float) -> void:
+	if rates.is_empty(): _rates()
+	if not Game.touch and Game.sets.fps == 0 or P == null or Game.busy or get_tree().paused: win.clear(); return
+	settle -= dt; for k in tried: tried[k] += dt
+	if settle > 0.0: win.clear(); return
+	win.append(dt); if win.size() < rates[rate_i] * 2: return
+	var vp := get_viewport(); var s := vp.scaling_3d_scale; var q: int = Game.sets.quality; var full: float = [0.55, 0.78, 0.9, 1.0][q] if not Game.touch else [0.72, 0.95, 1.0, 1.0][q]; var low: float = [0.45, 0.58, 0.66, 0.72][q]
+	var goal: float = 1.0 / float(rates[rate_i]); var late := 0; var tot := 0.0; for x in win: late += int(x > goal * 1.4); tot += x
+	var n := win.size(); var mean := tot / n; var gpu := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()) * 0.001; win.clear()
+	if mean > goal * 1.06 or late > n * 0.10:
+		calm_t = 0.0; var over: float = maxf(mean, gpu) / goal
+		if s > low + 0.02 and over < 1.9: _res(maxf(low, s * clampf(1.0 / sqrt(over) - 0.02, 0.78, 0.95))); settle = 3.0
+		elif rate_i < rates.size() - 1:
+			tried[rates[rate_i]] = 0.0; rate_i += 1; Engine.max_fps = rates[rate_i]; settle = 2.5
+			if over < 1.5: _res(minf(full, s * 1.12))
+		elif s > low + 0.02: _res(low); settle = 4.0
+		return
+	calm_t += tot; if calm_t < 14.0: return
+	# keeping up easily. Is there room for a sharper picture, or a faster one?
+	if gpu > 0.0 and gpu < goal * 0.62 and s < full - 0.02: _res(minf(full, s * 1.10)); settle = 3.0; calm_t = 0.0
+	elif rate_i > 0 and gpu > 0.0 and gpu < 0.72 / rates[rate_i - 1] and tried.get(rates[rate_i - 1], 999.0) > 90.0: rate_i -= 1; Engine.max_fps = rates[rate_i]; settle = 2.0; calm_t = 0.0
+func _res(s: float) -> void: var vp := get_viewport(); vp.scaling_3d_scale = s; vp.texture_mipmap_bias = clampf(log(s) / log(2.0) * 0.8, -0.8, 0.0)
 func _process(dt: float) -> void:
-	if Game.touch and not Game.test: _ease(dt); _sharp(dt)
+	if not Game.test: _pace(dt)
 	if menu_cam: _title_light(dt)
-	if menu_cam: cam_t += dt; var a := sin(cam_t * 0.05) * 1.3; cam.look_at_from_position(Vector3(2.2 + a, 0.95 + sin(cam_t * 0.09) * 0.2, 20.2), Vector3(-3.4 + a * 0.4, 3.7, 0)); cam.rotation.z = sin(cam_t * 0.21) * 0.004
+	if menu_cam: cam_t += dt; var a := sin(cam_t * 0.05) * 1.3; cam.look_at_from_position(Vector3(2.2 + a, 0.95 + sin(cam_t * 0.09) * 0.2, 19.3), Vector3(-3.4 + a * 0.4, 3.7, 0)); cam.rotation.z = sin(cam_t * 0.21) * 0.004
 var leaving := false
 ## Back to the title. Everything in here waits for the next frame somewhere, and a script that wakes up outside the tree has no next frame to
 ## wait for: in a release build it goes round for ever and the game hangs. So it all goes at once, at a point where nothing can wake.

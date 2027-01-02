@@ -238,7 +238,11 @@ func _barn() -> void:
 	for q in [[-10.2, 3.75, 0], [-10.2, 1.5, 4], [-8.65, 3.75, -3], [-8.7, 5.1, 2], [-10.35, 5.3, 90], [-10.3, -1.6, 0], [5.2, -5.4, 0], [6.8, -5.4, 3], [8.4, -5.4, -2], [9.9, -5.4, 0], [6.1, 6.0, 2, 0.86], [7.9, 5.98, 0, 0.86], [9.5, 6.0, -4, 0.86], [3.6, 5.6, 88]]:
 		for l in (3 if absi(int(q[0] * 7)) % 2 == 0 else 2): W.prop("hay_square", Vector3(q[0] + 0.05 * l, F + l * 0.49 + (q[3] if q.size() > 3 else 0.0), q[1]), 90.0 + q[2] + l * 2.0, {"par": B, "dead": 1} if l > 0 else {"par": B})
 	W.prop("wooden_ladder", Vector3(-3.6, F, 5.7), 0, {"par": B, "s": 1.5}); W.prop("Barrel_01", Vector3(10.3, F, 2.0), 0, {"par": B}); W.prop("wooden_crate_01", Vector3(9.0, F, 1.9), 40, {"par": B, "loose": false}); W.prop("wooden_bucket_01", Vector3(2.0, F, 1.0), 0, {"par": B}); W.prop("pot_enamel_01", Vector3(4.6, F, -1.1), 0, {"par": B}); W.prop("wooden_bucket_01", Vector3(6.4, F, 0.9), 0, {"par": B}); W.prop("Lantern_01", Vector3(-5.6, F, -4.6), 0, {"par": B})
-	W.things.crank = W._crank(); B.add_child(W.things.crank); W.things.crank.position = Vector3(11.20, F + 1.42, 0); W.act_on(W.things.crank, "Take the crank", func(): W.take_crank())
+	W.things.crank = W._crank(); B.add_child(W.things.crank); W.things.crank.position = Vector3(11.16, F + 1.42, 0); W.things.crank.scale = Vector3.ONE * 1.45; W.things.crank.rotation_degrees.y = 90.0
+	# it hangs on a whitewashed board, with the moon comes in through the gable on to it
+	W.boxm(Vector3(0.03, 1.05, 0.72), Vector3(11.235, F + 1.42, 0), W.fabric("white_planks_clean", Color(0.50, 0.50, 0.47), 2.0), B)
+	var ml := OmniLight3D.new(); B.add_child(ml); ml.position = Vector3(10.35, F + 2.05, 0.25); ml.light_color = Color(0.62, 0.74, 1.0); ml.light_energy = 0.62; ml.omni_range = 2.3; ml.light_specular = 0.6; ml.distance_fade_enabled = true; ml.distance_fade_begin = 26.0
+	W.act_on(W.things.crank, "Take the crank", func(): W.take_crank())
 	for x in [-9.0, -6.2, -3.4]: W.prop("hay_square", Vector3(x, 0.06, -4.6), 8 * x, {"par": B, "dead": 1})
 	W.prop("wooden_bucket_01", Vector3(-7.9, 0.05, 2.9), 0, {"par": B}); W.prop("rusted_spade_01", Vector3(-10.74, 0.05, 1.9), 90, {"par": B, "pitch": -7.0}); W.prop("street_rat", Vector3(-4.0, 0.05, 2.0), 0, {"par": B, "act": func(): pass}); W.things.barn_tape = W.prop("portable_cassette_player", Vector3(-5.0, 0.952, -6.2), 180, {"par": B, "prompt": "Tape player", "act": func(): Game.set_flag("play_t41"), "s": 1.3})
 	# moonlight through the boards

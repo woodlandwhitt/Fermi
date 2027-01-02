@@ -215,6 +215,17 @@ def purr():
     sr=32000;T=8.0;n=int(sr*T);t=np.arange(n)/sr;g=np.random.default_rng(3);f=25+1.6*np.sin(2*np.pi*t/T*3)+(np.sin(np.pi*t)>0)*2.2;ph=np.cumsum(f)/sr;pul=np.exp(-((ph%1)/.16)**1.2)*(1+.25*g.normal(size=n//400+1).repeat(400)[:n])
     x=g.normal(size=n);x=sosfilt(butter(2,[70,900],'band',fs=sr,output='sos'),x)*pul+.5*sosfilt(butter(2,[45,160],'band',fs=sr,output='sos'),pul-pul.mean())*3
     x*=.55+.45*np.clip(np.abs(np.sin(np.pi*t/2.0))*1.6,0,1);k=int(.25*sr);w=np.linspace(0,1,k);x[:k]=x[:k]*w+x[-k:]*(1-w);x=x[:-k];x/=np.abs(x).max()/.7;sf.write('/home/claude/fermi/game/assets/audio/loop/purr.ogg',x.astype(np.float32),sr,format='OGG',subtype='VORBIS')
+def birds():
+    """Big wings. A turkey vulture is a metre and three quarters across, and it gets off the ground by main force."""
+    g=np.random.default_rng(21)
+    def beat(d,f0,f1,k):   # the down stroke pushes the air, the up stroke rattles the feathers
+        t=T(d);u=t/d;n=g.normal(size=len(t));a=np.sin(np.pi*np.clip(u/.55,0,1))**1.6;b=np.sin(np.pi*np.clip((u-.55)/.45,0,1))**2;return bp(n,90,f0)*a*1.3+lp(n,140)*a*1.2+bp(g.normal(size=len(t)),1400,f1)*(.16*a+.24*b)*k
+    def bird(n,r0,r1,k): return np.concatenate([beat(1/(r0+(r1-r0)*i/max(1,n-1))*g.uniform(.94,1.06),g.uniform(620,900),g.uniform(4200,6500),k)*(1-.55*i/n) for i in range(n)])
+    for i in range(3): x=bird(7+i,4.6,3.1,1.);save(f'sfx/wing_{i}',fade(nrm(verb(x,.5,.08,4000),-18,.9),.004,.2))
+    d=4.2;x=np.zeros(int(d*SR))
+    for i in range(7): y=bird(int(g.integers(6,11)),g.uniform(4.4,5.6),3.0,1.2);s=int(g.uniform(0,.75)*SR*(i>0));y=y[:len(x)-s];x[s:s+len(y)]+=y*g.uniform(.5,1.)
+    save('sfx/wings',fade(nrm(verb(x,.8,.12,4200),-14,.96),.002,.6))
+    t=T(1.5);h=bp(g.normal(size=len(t)),2300,7800)*np.clip(t/.25,0,1)*np.exp(-np.clip(t-.7,0,9)/.22)*(1+.35*np.sin(2*np.pi*31*t));save('sfx/vulture',fade(nrm(h+.5*bp(g.normal(size=len(t)),140,420)*np.clip(t/.3,0,1)*np.exp(-np.clip(t-.6,0,9)/.2)*(np.sin(2*np.pi*24*t)>0),-21),.01,.2))
 if __name__=='__main__':
     if sys.argv[1:2]==['only']: voices(sys.argv[2:]);sys.exit()
     for f in (sys.argv[1:] or['voices','field','synth','woods','purr','cave','answer']): globals()[f]();print(f,'done',flush=True)
