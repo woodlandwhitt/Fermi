@@ -38,6 +38,8 @@ def voices(only=None):
             x=level(np.pad(x,(int(.05*SR),int(.5*SR))),-17);n=len(x);x=nrm(verb(bp(x,110,820),.5,.22,900)[:n],-16)
         elif who=='radio':   # a small speaker on a kitchen counter. It stops dead
             x=nrm(bp(soft(nrm(x,-14),2.4),420,3300),-18)+bp(noise(len(x)/SR+.01)[:len(x)],500,4000)*.005;x[-int(.004*SR):]*=np.linspace(1,0,int(.004*SR))
+        elif i[0]=='y': x=nrm(hp(x,80),-19.5)   # out of doors, in the sun, with nothing in between
+        elif who=='kid': x=nrm(hp(x,130),-20)
         elif who=='walt':
             x=level(x,-18);n=len(x)+int(.35*SR);x=np.pad(x,(int(.12*SR),n-len(x)-int(.12*SR)));t=np.arange(n)/SR
             w=t+.0008*np.sin(2*np.pi*.7*t)+.00008*np.sin(2*np.pi*9.3*t+1);x=np.interp(w*SR,np.arange(n),x);x=bp(soft(x,1.5),95,7600)*(1-.07*np.clip(np.interp(t,np.arange(0,t[-1]+1,.13),R.normal(size=len(np.arange(0,t[-1]+1,.13)))),0,2))
@@ -170,6 +172,42 @@ def cave():
     cr=np.sin(2*np.pi*np.cumsum(210+90*np.sin(t*21)+40*r.normal(size=len(t)).cumsum()/900)/SR);x+=.10*soft(cr*4)*np.clip(t/.05,0,1)*(t<.5);save('sfx/plank',fade(nrm(verb(x,1.8,.18,3000),-15),.001,.6))
     d=7.;t=T(d);h=sum(np.sin(2*np.pi*f*t*(1+.00*i)+i)*a for i,(f,a) in enumerate(((60,1),(120,.7),(180,.35),(240,.3),(1030,.05),(2210,.035))));x=soft(h*np.clip(t/.05,0,1)*.7+bp(noise(d+.01)[:len(t)],200,6000)*.12*np.clip(t/1.5,0,1),2.);x=np.r_[x[:int(6.2*SR)]];x[:int(.01*SR)]+=R.normal(size=int(.01*SR));save('sfx/jack',fade(nrm(x,-15),.0005,.02))                    # the headphones come out of the socket
     save('loop/roar',nrm(loop(lp(st(18),900)*np.clip(1+.5*lp(R.normal(size=18*SR),3)[:,None]*60,.3,2)+.6*lp(st(18),110),2.),-17))
+def answer():
+    """Chapter Seven: a transmitter, a hammer, everything it ever took all playing at once, and what the sky says back."""
+    st=lambda d:np.stack([noise(d),noise(d)],1);V=lambda x,sec,m,f=3000:np.stack([verb(x[:,c],sec,m,f) for c in(0,1)],1);ps=lambda x,n:librosa.effects.pitch_shift(x,sr=SR,n_steps=float(n));g=lambda n:librosa.load(O+n+'.ogg',sr=SR)[0]
+    # one Shh, taken from the front of the one she says, and then everybody
+    x=raw('r2');e=lp(np.abs(hp(x,1800)),22);i=int(np.argmax(e>e.max()*.22));j=i+int(np.argmax(e[i+int(.12*SR):]<e.max()*.10))+int(.12*SR);one_=fade(x[max(0,i-400):min(j+400,i+int(1.1*SR))],.02,.09);r=np.random.default_rng(5);t=T(1.05);n=.55*bp(r.normal(size=len(t)),2500,4300)+.30*bp(r.normal(size=len(t)),4300,8200)+.10*bp(r.normal(size=len(t)),1500,2500);n=n/np.abs(n).max()*np.clip(t/.09,0,1)**1.2*np.clip((1.05-t)/.62,0,1)**1.5;k=len(one_);n[:k]+=one_/np.abs(one_).max()*.55;one_=n
+    def sh(r,long,f):   # the same breath, in a mouth of some other size
+        t=T(long);n=bp(r.normal(size=len(t)),f*.62,min(f*2.6,15000))+.5*bp(r.normal(size=len(t)),f*.95,f*1.25);return n*np.clip(t/(.07+.1*r.uniform()),0,1)**1.3*np.clip((long-t)/(long*.55),0,1)**1.4
+    save('sfx/shh',nrm(verb(one_,.8,.12,5000),-20,.9))
+    D_=13.5;n=int(D_*SR);o=np.zeros((n+SR*6,2));r=np.random.default_rng(77)
+    def put(y,at,p,v): k=int(at*SR);y=y[:len(o)-k];o[k:k+len(y),0]+=y*v*np.cos(p*np.pi/2);o[k:k+len(y),1]+=y*v*np.sin(p*np.pi/2)
+    put(nrm(one_,-20),.0,.5,.8);at=1.7
+    for k in range(420):
+        u=k/420;at=1.7+10.6*u**.52+r.uniform(-.2,.2);y=sh(r,r.uniform(.7,2.4)*(1+1.2*u),2200*2**r.uniform(-1.9,1.1)) if k%4 else ps(one_,r.uniform(-11,5));put(nrm(y,-20),max(.9,at),r.uniform(0,1),.030+.085*u*r.uniform(.3,1))
+    w=st(D_+6)[:len(o)]*(np.clip((np.arange(len(o))/SR-3.5)/9.,0,1)**2.2)[:,None];o+=bp(w,700,6000)*.030+lp(w,130)*.35
+    o=V(o,6.5,.55,5200)[:n];o*=np.linspace(1,1,n)[:,None];o[-int(.006*SR):]*=np.linspace(1,0,int(.006*SR))[:,None];save('sfx/shh_all',soft(nrm(o,-13,.97),1.5)*.93,.7)          # it stops dead
+    # something very big puts its foot down a very long way off
+    d=6.;t=T(d);f=np.cumsum(17+26*np.exp(-t/.16))/SR;b=np.sin(2*np.pi*f)*np.exp(-t/1.5)*np.clip(t/.012,0,1)+.6*np.sin(2*np.pi*f*2.02+1)*np.exp(-t/.9)+.35*np.sin(2*np.pi*f*3.1)*np.exp(-t/.4);cr=lp(r.normal(size=len(t)),260)*np.exp(-t/.5)*2.4+bp(r.normal(size=len(t)),60,800)*np.exp(-np.clip(t-.3,0,9)/1.4)*np.clip(t/.3,0,1)*.35
+    save('sfx/tread',fade(nrm(soft(verb(b*1.2+cr,4.5,.5,420)[:len(t)]*1.,1.6),-12,.97),.002,1.2))
+    # what it kept. Everything, very small, one on top of another
+    d=30.;K=np.zeros((int(d*SR),2));w=[g('loop/hum')[:int(13*SR)]]+[raw(q) for q in('u12','d1','a3','p07','n101','w02','u05','t73','x01','d4')]+[g('sfx/'+q) for q in('bark','owl','chime','turkey','meow_0','cans','phone','tap','drawer','cloth','car_door')];w=[nrm(x[:int(9*SR)],-22) for x in w]
+    for k in range(64): y=w[k%len(w)];y=ps(y,r.choice([0,0,-.3,.2]));y=bp(y,260,3000);a=int(r.integers(0,len(K)-SR));y=y[:len(K)-a];p=r.uniform(.1,.9);K[a:a+len(y),0]+=y*(1-p);K[a:a+len(y),1]+=y*p
+    for q,v in(('day',.5),('crickets',.35),('radio',.25),('clock',.5)): y=g('loop/'+q);y=np.tile(nrm(y,-24),int(np.ceil(len(K)/len(y))))[:len(K)];K+=np.stack([y,np.roll(y,900)],1)*v
+    save('loop/kept',nrm(loop(V(K,1.4,.3,3200),3.),-23))
+    # the transmitter warms up, and then it is on
+    d=3.4;t=T(d);h=lambda t,c=1.:sum(np.sin(2*np.pi*f*t+i)*a for i,(f,a) in enumerate(((60,1),(120,.8),(180,.35),(300,.2),(420,.1))))*c;x=h(t)*np.clip(t/2.2,0,1)**2*.5+np.sin(2*np.pi*np.cumsum(300+2600*np.clip(t/2.6,0,1)**2.4)/SR)*.045*np.clip(t/1.,0,1)+bp(noise(d+.01)[:len(t)],300,5000)*np.exp(-t/.02)*1.6;save('sfx/tx_on',fade(nrm(x,-18),.001,.25))
+    t=T(12.);save('loop/tx',nrm(loop(np.stack([h(t)*.5+np.sin(2*np.pi*2900*t)*.022*(1+.4*np.sin(2*np.pi*.5*t)),h(t+.003)*.5+np.sin(2*np.pi*2903*t)*.022],1)+bp(st(12.01)[:len(t)],500,5000)*.02,1.),-26))
+    # a maul, on a dish
+    for i in range(3):
+        d=2.4;t=T(d);r=np.random.default_rng(20+i);f0=[172,151,133][i];x=sum(np.sin(2*np.pi*f0*m*(1+.004*np.sin(2*np.pi*7*t))*t+m)*np.exp(-t/(.55/m**.75))*a for m,a in((1,1),(1.47,.9),(2.09,.8),(2.56,.6),(3.4,.6),(4.6,.45),(6.7,.35),(9.1,.2)))
+        x=x*.55+bp(r.normal(size=len(t)),900,9000)*np.exp(-t/.022)*1.5+lp(r.normal(size=len(t)),300)*np.exp(-t/.05)*3
+        for _ in range(4+i*7): a=r.uniform(.08,1.1);k=r.uniform(700,4200);x+=(t>a)*np.sin(2*np.pi*k*(t-a))*np.exp(-np.clip(t-a,0,9)/r.uniform(.02,.09))*r.uniform(.05,.28)
+        save(f'sfx/smash_{i}',fade(nrm(verb(soft(nrm(x,-12),1.8),1.6,.14,3600),-11.5,.97),.0005,.6))
+    d=1.5;t=T(d);r=np.random.default_rng(3);x=bp(r.normal(size=len(t)),1800,14000)*np.exp(-t/.010)*2+lp(r.normal(size=len(t)),500)*np.exp(-t/.03)*2
+    for _ in range(26): a=r.beta(1,3.5)*.8;k=r.uniform(2600,9800);x+=(t>a)*np.sin(2*np.pi*k*(t-a))*np.exp(-np.clip(t-a,0,9)/r.uniform(.01,.10))*r.uniform(.08,.4)
+    save('sfx/crystal',fade(nrm(verb(x,1.1,.1,7000),-17,.95),.0005,.4))
+    d=1.;t=T(d);save('sfx/unplug',fade(nrm(bp(noise(d+.01)[:len(t)],300,5000)*(np.exp(-t/.008)+.5*(t>.06)*np.exp(-np.abs(t-.06)/.01))+.5*np.sin(2*np.pi*60*t)*np.exp(-t/.12)*(t<.5),-20),.001,.2))
 def purr():
     """25 Hz pulses through band-passed noise, breathing in and out every two seconds."""
     import numpy as np,soundfile as sf
@@ -179,4 +217,4 @@ def purr():
     x*=.55+.45*np.clip(np.abs(np.sin(np.pi*t/2.0))*1.6,0,1);k=int(.25*sr);w=np.linspace(0,1,k);x[:k]=x[:k]*w+x[-k:]*(1-w);x=x[:-k];x/=np.abs(x).max()/.7;sf.write('/home/claude/fermi/game/assets/audio/loop/purr.ogg',x.astype(np.float32),sr,format='OGG',subtype='VORBIS')
 if __name__=='__main__':
     if sys.argv[1:2]==['only']: voices(sys.argv[2:]);sys.exit()
-    for f in (sys.argv[1:] or['voices','field','synth','woods','purr','cave']): globals()[f]();print(f,'done',flush=True)
+    for f in (sys.argv[1:] or['voices','field','synth','woods','purr','cave','answer']): globals()[f]();print(f,'done',flush=True)

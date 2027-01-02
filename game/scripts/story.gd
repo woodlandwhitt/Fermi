@@ -18,7 +18,11 @@ func setup() -> void:
 	hush = load("res://scripts/hush.gd").new(); add_child(hush); crowd = load("res://scripts/crowd.gd").new(); add_child(crowd); rafter = load("res://scripts/rafter.gd").new(); add_child(rafter); flock = load("res://scripts/flock.gd").new(); add_child(flock); upright = load("res://scripts/upright.gd").new(); add_child(upright); herd = load("res://scripts/herd.gd").new(); add_child(herd); coat = load("res://scripts/coat.gd").new(); add_child(coat); dread = load("res://scripts/dread.gd").new(); add_child(dread); dread.setup(self)
 	hush.caught.connect(die.bind("hush")); crowd.caught.connect(die.bind("crowd")); rafter.caught.connect(die.bind("rafter")); herd.caught.connect(die.bind("upright")); coat.caught.connect(die.bind("coat")); _doe()
 func wait(s: float) -> void: await get_tree().create_timer(0.02 if Game.test else s, false).timeout
-func goal(t: String) -> void: Game.objective.emit(t)
+var goal_n := 0
+## What to do next. If nothing has come of it after a while, it says the same thing more plainly.
+func goal(t: String, later := "", after := 60.0) -> void:
+	goal_n += 1; var k := goal_n; Game.objective.emit(t); if later == "" or Game.hard: return
+	await get_tree().create_timer(after, false).timeout; if k == goal_n: Game.objective.emit(later)
 func near(p: Vector3, r: float) -> void:
 	while P.global_position.distance_to(p) > r: await get_tree().physics_frame
 func face(from: Vector3, to: Vector3) -> float: return rad_to_deg(atan2(from.x - to.x, from.z - to.z))   # the yaw that looks from one place at another
@@ -31,9 +35,10 @@ func begin(ch: int) -> void:
 		3: await chapter3(); await begin(4)
 		4: await chapter4(); await begin(5)
 		5: await chapter5(); await begin(6)
-		6: await chapter6()
+		6: await chapter6(); await begin(7)
+		7: await chapter7()
 func state(ch: int) -> void:   # put the farm in the right condition when starting partway in
-	hush.mercy = 0; Snd.hush_goal = 0.0; Snd.still = false; Snd.wind_max = 1.0; hush.stop(); crowd.off(); rafter.stop(); flock.off(); upright.stop(); herd.clear(); coat.stop(); dread.stop(); W.woods.light_fire(0.0, true); W.woods.turn_chairs(ch >= 2); W.rear_mode = {1: "bolt", 2: "held", 3: "bolt", 4: "open", 5: "open", 6: "open"}[ch]; P.freeze = false; P.hidden = false; Game.hud.hide_view(false)
+	hush.mercy = 0; Snd.hush_goal = 0.0; Snd.still = false; Snd.wind_max = 1.0; hush.stop(); crowd.off(); rafter.stop(); flock.off(); upright.stop(); herd.clear(); coat.stop(); dread.stop(); W.woods.light_fire(0.0, true); W.woods.turn_chairs(ch >= 2); W.rear_mode = {1: "bolt", 2: "held", 3: "bolt", 4: "open", 5: "open", 6: "open", 7: "open"}[ch]; P.freeze = false; P.hidden = false; Game.hud.hide_view(false)
 	W.things.suv.visible = true; if W.doors.rear.is_open and ch in [2, 3]: W.doors.rear.toggle(true, true, true)
 	if ch >= 2:
 		for f in ["pot", "housekey", "got_light", "messages", "fusebox", "toolbox", "fuse_in", "hat", "tv_off", "tape1_done", "said_f01", "photo_0", "photo_1", "power"]: Game.flags[f] = true
@@ -48,21 +53,75 @@ func state(ch: int) -> void:   # put the farm in the right condition when starti
 		if not Game.has("crank"): Game.inv.append("crank")
 		W.homestead.buzz._sit("path")
 	if ch >= 5: P.hidden = false; crowd.off(); W.woods.set_lantern(false)
+	if ch >= 7: Game.inv.erase("flashlight"); P.light_on = false; if not Game.has("crystal"): Game.inv.append("crystal")
 # ---------------------------------------------------------------- Chapter 1
 func chapter1() -> void:
 	state(1); W.set_tod("dusk"); W.set_power(false); W.set_photo(0); P.put(W.start_at(), -25.0); flock.set_ring(W.on(-2.6, 13.4), 2.1); Snd.set_space("yard", true); checkpoint(func(): P.put(W.start_at(), -25.0))
 	Game.hud.show_game(true); Game.cine = false; await Game.hud.fade(0.0, 2.5); Game.hud.title("The Ninth Day", "Chapter One", 2.4); await wait(1.2); await Snd.say("n102"); goal("Go up to the house")
 	dread.start(); _lantern(); _cottage(); _porch(); W.doors.front.tried.connect(_front_tried)
-	await Game.until("housekey"); await Snd.say("n104"); goal("Unlock the front door")
-	while W.doors.front.lock != "": await get_tree().physics_frame
-	checkpoint(func(): P.put(Vector3(-2.8, 0.47, 6.35), 0.0)); await W.doors.front.opened; Snd.say("n105"); W.homestead.buzz.go("barn")
-	_photo_talk(); _messages(); _switch()
-	await near(Vector3(-1.7, 0.5, 2.9), 2.3); goal("Look for your father"); await wait(1.0); Snd.say("n101"); W.set_tod("night", 260.0)
-	await Game.until("got_light"); Game.give("flashlight"); W.pull(W.things.torch); Snd.ui("pickup", -4.0); goal("Find the fuse box")
-	_rocker()
-	await Game.until("fusebox"); Snd.at("drawer", W.things.fusebox.global_position, -4.0); await Snd.say("n109"); await Snd.say("n110"); goal("Find a spare fuse in the spring house")
-	await _shed(); goal("Put the fuse in"); Game.flags.erase("fuse_in"); W.set_photo(1); _photo_moved()
+	# none of these waits for any of the others. Do them in whatever order you come to them
+	_tasks(1, _next1); _key(); _in(); _light(); _box(); _turkeys(); _toolbox(); _tape1(); _photo_talk(); _messages(); _switch()
 	await Game.until("fuse_in"); Game.take("fuse"); await _power()
+## Tells you what to do next, going by what has been done and not by what order it was done in.
+func _tasks(ch: int, next: Callable) -> void:
+	var was := ""
+	while Game.chapter == ch and is_inside_tree():
+		var t = next.call(); if t is String: t = [t, "", 0.0]
+		if t != null and t[0] != was: was = t[0]; goal(t[0], t[1], t[2])
+		await get_tree().create_timer(0.02 if Game.test else 0.25, false).timeout
+func indoors() -> bool: var p: Vector3 = P.global_position; return W.zone_of(p + Vector3(0, 0.6, 0)) != "" and W.inside(p + Vector3(0, 0.6, 0)) and p.x > -6.4 and p.x < 8.8 and p.z > -10.2 and p.z < 5.7
+func _next1() -> Variant:
+	if Game.flag("quieted"): return ""
+	if Game.flag("power"):
+		if not Game.flag("tv_off"): return ["Turn that noise off", "Turn off the television, in the front room", 20.0]
+		return "" if Game.flag("play_tape1") else "Your father left a tape on the kitchen table"
+	if W.doors.front.lock != "" and not Game.flag("been_in"):
+		if Game.has("housekey"): return "Unlock the front door"
+		return ["Look under the geraniums", "The key is under a pot of geraniums, by the front door", 40.0] if Game.flag("at_porch") else ["Go up to the house", "Go to the red front door, up the brick steps", 75.0]
+	if not Game.flag("been_in"): return "Go inside"
+	if Game.has("fuse"): return "Put the fuse in the fuse box, in the kitchen"
+	if Game.flag("fusebox"): return ["Find a spare fuse in the spring house", "The spring house is the brick shed by the lane. Search the toolbox", 50.0]
+	return ["Find the fuse box", "The fuse box is on the kitchen wall", 45.0] if Game.flag("got_light") else ["Look for your father", "Take the flashlight from the table in the hall", 25.0]
+## Waits for it, and says whether it is still the first chapter when it comes.
+func yet(f: String) -> bool: await Game.until(f); return Game.chapter == 1
+func _key() -> void: if await yet("housekey"): Snd.say("n104")
+func _in() -> void:
+	while W.doors.front.lock != "" and not indoors(): await get_tree().physics_frame
+	checkpoint(func(): P.put(Vector3(-2.8, 0.47, 6.35), 0.0))
+	while not indoors(): await get_tree().physics_frame
+	Game.set_flag("been_in"); W.homestead.buzz.go("barn"); if await _hushed() < 6.0: Snd.say("n105")
+	await wait(3.6); var late: float = await _hushed(); if Game.chapter != 1: return
+	if late < 6.0 and not Game.flag("power"): Snd.say("n101")
+	if not Game.flag("power"): W.set_tod("night", 260.0)
+	_rocker()
+## Waits for a real gap, and not for the breath between two lines of a tape. Says how long that took.
+func _hushed() -> float:
+	var t := 0.0; var q := 0.0
+	while q < (0.9 if not Game.test else 0.0) or Snd.talking > 0.0:
+		var d := get_physics_process_delta_time(); t += d; q = q + d if Snd.talking <= 0.0 else 0.0
+		if q >= t and t > 0.05: return 0.0   # nobody was saying anything
+		await get_tree().physics_frame
+	return t
+func _light() -> void: if await yet("got_light"): Game.give("flashlight"); W.pull(W.things.torch); Snd.ui("pickup", -4.0)
+func _box() -> void:
+	if not await yet("fusebox") or Game.has("fuse") or Game.flag("power"): return
+	Snd.at("drawer", W.things.fusebox.global_position, -4.0)
+	await _hushed(); if Game.has("fuse") or Game.flag("power"): return
+	await Snd.say("n109"); if not Game.flag("toolbox"): await Snd.say("n110")
+func _toolbox() -> void:
+	if not await yet("toolbox"): return
+	Snd.at("drop_metal_0", W.shed(Vector3(1.9, 0.4, 1.75)), -8.0); Game.give("fuse"); Game.give("battery"); W.set_photo(1); _photo_moved(); if await _hushed() < 3.0: Snd.say("n113")
+	# three knocks, on a door you left open
+	var d: Door = W.doors.shed; if W.space_at(P.global_position + Vector3(0, 0.6, 0)) != "shed": return
+	if d.is_open: d.slam()
+	await wait(2.2); for i in 3: Snd.at("knock", d.middle(), 4.0, 24.0, 0.8); await wait(0.62)
+	if not W.lay.has("x"): W.things.gnome.position = Vector3(-1.15, 0.08, 0.26); W.things.gnome.rotation_degrees.y = 90
+	checkpoint(func(): P.put(W.shed(Vector3(-1.1, 0.15, 1.4)), 0.0))
+## The tape on the kitchen table runs on batteries. It will play whenever you press it.
+func _tape1() -> void:
+	if not await yet("play_tape1"): return
+	await _hushed(); var t: Node3D = W.things.player1; t.set_meta("act", func(): pass); Snd.at("tape_click", t.global_position); await Snd.say("t11", t); if W.power: W.flicker("kitchen", 0.5)
+	await Snd.say("t12", t); await Snd.say("t13", t); Game.give("tape1"); W.pull(t); Game.set_flag("tape1_done")
 func _lantern() -> void:   # lit, over a cold fire, behind an empty house
 	while Game.chapter == 1:
 		var q: Vector3 = W.woods.lantern.position - Vector3(0, 1.7, 0); if W.woods.lit and P.global_position.distance_to(q) < 16.0 and looking(q, 0.9) and not Game.busy and Snd.talking <= 0.0: W.once("n131"); return
@@ -79,6 +138,9 @@ func _at_the_fire() -> void:   # seen from a window, once the lights are on
 ## Walter in the deer stand. The tape can be played in any chapter.
 func _doe() -> void:
 	for q in [["play_tape4", "tape4"], ["play_tape5", "tape5"], ["play_tape6", "tape6"]]: _loose_tape(q[0], q[1])
+	while true:   # the one in the barn
+		await Game.until("play_t41"); if Game.chapter > 3: return
+		await _hushed(); Snd.at("tape_click", W.things.barn_tape.global_position); await Snd.say("t41", W.things.barn_tape); await wait(1.0); Game.flags.erase("play_t41")
 func _loose_tape(f: String, item: String) -> void:
 	while true:
 		await Game.until(f); await _tape(f, item, W.things[item]); while Game.flag(f): await wait(1.0)
@@ -87,32 +149,34 @@ func _cottage() -> void:   # its light has never been off
 		var q: Vector3 = W.homestead.lamp.position; if P.global_position.distance_to(q) < 27.0 and not Game.busy and Snd.talking <= 0.0 and P.cam.is_position_in_frustum(q): W.once("n120"); return
 		await wait(0.5)
 func _porch() -> void:
-	await near(Vector3(-2.8, 0.2, 7.4), 3.2); if not Game.flag("housekey") and not Game.flag("pot"): await Snd.say("n103"); goal("Look under the geraniums")
+	await near(Vector3(-2.8, 0.2, 7.4), 3.2); if not Game.flag("housekey") and not Game.flag("pot"): await Snd.say("n103")
+	Game.set_flag("at_porch")
 func _front_tried() -> void: if not Game.has("housekey") and not Game.flag("said_f11") and W.doors.front.lock != "": W.once("f11")
-func _switch() -> void: await Game.until("switch_tried"); if not W.power: Snd.say("n106")
-func _photo_talk() -> void: await Game.until("photo_0"); await wait(0.6); await Snd.say("n107"); await Snd.say("n108")
-func _photo_moved() -> void: await Game.until("photo_1"); await wait(0.5); Snd.fear = 0.5; await Snd.say("n114")
+func _switch() -> void: if await yet("switch_tried"): if not W.power: Snd.say("n106")
+func _photo_talk() -> void: if await yet("photo_0"): await wait(0.6); await _hushed(); await Snd.say("n107"); await Snd.say("n108")
+func _photo_moved() -> void: if await yet("photo_1"): await wait(0.5); await _hushed(); Snd.fear = 0.5; await Snd.say("n114")
 func _messages() -> void:
-	await Game.until("messages"); var a: Node3D = W.things.answer; Snd.at("tape_click", a.global_position); await Snd.say("a1", a); Snd.at("beep", a.global_position, -6.0); await Snd.say("a2", a); Snd.at("beep", a.global_position, -6.0); await Snd.say("a3", a); Snd.at("beep", a.global_position, -6.0)
+	if not await yet("messages"): return
+	var a: Node3D = W.things.answer; Snd.at("tape_click", a.global_position); await Snd.say("a1", a); Snd.at("beep", a.global_position, -6.0); await Snd.say("a2", a); Snd.at("beep", a.global_position, -6.0); await Snd.say("a3", a); Snd.at("beep", a.global_position, -6.0)
 	var w := Snd.loop_at("wind_low", a, 2.0, 6.0); await wait(6.0); w.stream_paused = true; Snd.still = true; await wait(4.0); await Snd.say("a4", a); w.queue_free(); await wait(1.5); Snd.still = false; Snd.at("tape_click", a.global_position)
 func _rocker() -> void:   # it is still moving when you find it
 	await near(Vector3(-3.6, 0.5, 3.1), 2.5); W.rock(3.4); await wait(1.6); W.once("f13")
-func _shed() -> void:
-	var c: Vector3 = W.on(-2.6, 13.4); var hat: Node3D = W.prop("fishermans_hat", c + Vector3(0, 0.0, 0), 30, {"prompt": "Dad's hat", "act": func(): Game.set_flag("hat")}); flock.set_ring(c, 2.1)
-	while P.global_position.distance_to(c) > 7.0 or W.inside(P.global_position + Vector3(0, 0.6, 0)): await get_tree().physics_frame
-	Snd.still = true; await Snd.say("n111"); await near(c, 3.6); flock.mode = "face"; flock.face = P.global_position; Snd.at("turkey_putt", c, 0.0); await wait(2.2); flock.face = Vector3(W.lay.barn.x, 0, W.lay.barn.z); Snd.at("turkey_putt", c, 2.0, 30.0, 0.9); await wait(2.6); flock.wander(W.on(3.5, 12.6)); Snd.still = false
-	_hat(hat)
-	await Game.until("toolbox"); Snd.at("drop_metal_0", W.shed(Vector3(1.9, 0.4, 1.75)), -8.0); await wait(0.6); Game.give("fuse"); Game.give("battery"); Snd.say("n113")
-	# three knocks, on a door you left open
-	var d: Door = W.doors.shed; if d.is_open: d.slam()
-	await wait(2.2); for i in 3: Snd.at("knock", d.middle(), 4.0, 24.0, 0.8); await wait(0.62)
-	if not W.lay.has("x"): W.things.gnome.position = Vector3(-1.15, 0.08, 0.26); W.things.gnome.rotation_degrees.y = 90
-	checkpoint(func(): P.put(W.shed(Vector3(-1.1, 0.15, 1.4)), 0.0)); await d.opened
-func _hat(h: Node3D) -> void: await Game.until("hat"); Game.give("hat"); W.pull(h); await Snd.say("n112")
+func _turkeys() -> void:
+	var c: Vector3 = W.on(-2.6, 13.4); var hat: Node3D = W.prop("fishermans_hat", c + Vector3(0, 0.0, 0), 30, {"prompt": "Dad's hat", "act": func(): Game.set_flag("hat")}); flock.set_ring(c, 2.1); _hat(hat); if not await yet("fusebox"): return
+	while P.global_position.distance_to(c) > 7.0 or W.inside(P.global_position + Vector3(0, 0.6, 0)):
+		if Game.chapter != 1: return
+		await get_tree().physics_frame
+	await _hushed(); if Game.chapter != 1 or P.global_position.distance_to(c) > 12.0: return
+	Snd.still = true; await Snd.say("n111"); var t := 0.0
+	while P.global_position.distance_to(c) > 3.6 and t < 12.0: t += get_physics_process_delta_time(); await get_tree().physics_frame
+	if t < 12.0: flock.mode = "face"; flock.face = P.global_position; Snd.at("turkey_putt", c, 0.0); await wait(2.2); flock.face = Vector3(W.lay.barn.x, 0, W.lay.barn.z); Snd.at("turkey_putt", c, 2.0, 30.0, 0.9); await wait(2.6); flock.wander(W.on(3.5, 12.6))
+	Snd.still = false
+func _hat(h: Node3D) -> void: if await yet("hat"): Game.give("hat"); W.pull(h); await Snd.say("n112")
 func _power() -> void:
 	W.homestead.buzz.go("house"); Game.flags["power"] = true; Snd.at("breaker", W.things.fusebox.global_position, 4.0, 30.0); await wait(0.35); for k in ["living", "hall", "back", "kitchen", "landing", "sewing", "nell", "porch", "study"]: W.lamps[k].on = true
-	W.set_power(true); W.toggle_tv(true); Game.make_noise(W.things.tv.global_position, 40.0, "tv"); Snd.at("radio" if false else "swell", W.things.tv.global_position, -14.0); await Snd.say("n115"); goal("Turn that noise off"); await wait(1.0)
-	await Game.until("tv_off"); W.set_tod("night", 20.0); W.set_photo(1); _at_the_fire(); goal("Your father left a tape on the kitchen table"); await Game.until("play_tape1"); var t: Node3D = W.things.player1; Snd.at("tape_click", t.global_position); await Snd.say("t11", t); W.flicker("kitchen", 0.5); await Snd.say("t12", t); await Snd.say("t13", t); Game.give("tape1"); Game.flags["tape1_done"] = true; W.pull(t); goal("")
+	W.set_power(true); W.toggle_tv(true); Game.make_noise(W.things.tv.global_position, 40.0, "tv"); Snd.at("radio" if false else "swell", W.things.tv.global_position, -14.0); if await _hushed() < 3.0: await Snd.say("n115")
+	await wait(1.0)
+	await Game.until("tv_off"); W.set_tod("night", 20.0); W.set_photo(1); _at_the_fire(); await Game.until("tape1_done"); await wait(0.6); Game.set_flag("quieted")
 	# the crickets stop
 	Snd.still = true; Snd.hush_goal = 0.34; await wait(3.5); await Snd.say("n116"); await wait(2.0); Snd.hush_goal = 0.6; await Snd.say("n117"); await wait(1.0); for k in ["porch", "sewing", "nell", "landing"]: W.flicker(k, 1.2); Snd.at("switch", W.lamps[k].n.global_position, -2.0); await wait(0.8); W.lamps[k].on = false; W._lamp(k)
 	Snd.still = false
@@ -122,25 +186,35 @@ func chapter2() -> void:
 	Game.hud.show_game(true); Game.cine = false; if Game.hud.black.color.a > 0.1: await Game.hud.fade(0.0, 1.5)
 	Game.hud.title("Noise Floor", "Chapter Two", 2.0); var fd: Door = W.doors.front; if fd.is_open: fd.toggle(true, true)
 	await wait(2.5); for k in ["hall", "living", "study", "back", "kitchen"]: W.flicker(k, 0.7); await wait(0.35); W.lamps[k].on = k == "living"; W._lamp(k)
-	fd.lock = ""; fd.toggle(true); dread.start(1.5); hush.start(Vector3(-2.8, 0.42, 6.3), "house", hush.LISTEN); hush.t = 5.0; await wait(1.4); await Snd.say("n201"); goal("Hide. Make no sound"); await wait(1.0); await Snd.say("n203"); _hint()
-	await wait(16.0); goal("Find a way into the cellar"); _cellar_line()
-	await Game.until("clock"); await _clock(); while W.doors.cellar.lock != "": await get_tree().physics_frame
-	goal("Go down"); while P.global_position.y > -1.6: await get_tree().physics_frame
-	checkpoint(func(): P.put(Vector3(-1.5, CELL, 2.2), 200.0); hush.start(Vector3(-0.45, 0.5, -0.4), "house")); await wait(1.2); await Snd.say("n206"); goal("Look around"); _jars()
+	fd.lock = ""; fd.toggle(true); dread.start(1.5); hush.start(Vector3(-2.8, 0.42, 6.3), "house", hush.LISTEN); hush.t = 5.0; _clock_(); await wait(1.4); await Snd.say("n201"); goal("Hide. Make no sound"); await wait(1.0); await Snd.say("n203"); _hint()
+	await wait(16.0); _tasks(2, _next2); _cellar_line()
+	while W.doors.cellar.lock != "": await get_tree().physics_frame
+	while P.global_position.y > -1.6: await get_tree().physics_frame
+	checkpoint(func(): P.put(Vector3(-1.5, CELL, 2.2), 200.0); hush.start(Vector3(-0.45, 0.5, -0.4), "house")); await wait(1.2); await Snd.say("n206"); _jars()
 	_tape("play_tape2", "tape2", W.things.nagra); _tape("play_tape3", "tape3", W.things.nagra2); await Game.until("tally"); while Game.busy: await get_tree().process_frame
 	await Snd.say("n207"); await wait(0.8); await Snd.say("n208"); W.set_photo(2); await wait(5.0); while Snd.talking > 0.0: await wait(0.5)
-	await _phone(); await _cellar_hunt(); await Snd.say("n212"); goal("Leave by the low door under the porch. Find the crank in the barn"); W.unbolt(); Snd.at("chain", Vector3(4.8, -1.0, 3.0), 0.0); await Game.until("hatch")
+	await _phone(); await _cellar_hunt(); await Snd.say("n212"); goal("Leave by the low door under the porch. Find the crank in the barn", "The low door is in the listening room. It comes out under the porch", 50.0); W.unbolt(); Snd.at("chain", Vector3(4.8, -1.0, 3.0), 0.0)
+	while not Game.flag("hatch") and not (W.space_at(P.global_position + Vector3(0, 0.6, 0)) in ["yard", "field", "woods"] and P.global_position.distance_to(Vector3(0, 0, 1)) > 13.0): await get_tree().physics_frame   # by the low door, or by any other
 const CELL := -2.08
 func _hint() -> void:
 	Game.toast.emit("Move when the wind is up. Hold your breath when it is close."); await wait(7.0); if not Game.flag("hid"): Game.toast.emit("Wardrobes, closets, the pantry. Anywhere with a door.")
-func _cellar_line() -> void: await W.doors.cellar.tried; if W.doors.cellar.lock != "": await Snd.say("n204"); goal("Find something that ticks")
+func _cellar_line() -> void: await W.doors.cellar.tried; Game.set_flag("cellar_tried"); if W.doors.cellar.lock != "" and not Game.has("cellarkey"): await Snd.say("n204")
+func _next2() -> Variant:
+	if Game.flag("tally"): return null   # from here on the chapter says it itself
+	if W.doors.cellar.lock == "" and P.global_position.y < -1.2: return ["Look round the listening room, at the end of the cellar", "Read the list on the wall of the listening room, beside the desk", 50.0]
+	if W.doors.cellar.lock == "": return "Go down into the cellar"
+	if Game.has("cellarkey"): return "Unlock the cellar. It heard the clock, so hide if it comes"
+	if Game.flag("cellar_tried"): return ["Find the key. He'd have put it somewhere that ticks", "The key is in the grandfather clock, in the study", 45.0]
+	return ["Find a way into the cellar, under the house", "The cellar door is in the hall, under the stairs", 20.0]
 func _jars() -> void: await near(Vector3(-4.3, CEL_Y, -2.1), 1.7); W.once("f14")
 const CEL_Y := -2.0
+func _clock_() -> void: await Game.until("clock"); if Game.chapter == 2: await _clock()
 func _clock() -> void:
 	var p: Vector3 = W.things.clock.global_position + Vector3(0, 1.3, 0); Snd.at("door_open2", p, -6.0, 12.0, 1.2); await wait(0.7); Game.give("cellarkey"); Snd.ui("keys", -8.0); Snd.say("n205"); await wait(0.9); W.things.clock_tick.stream_paused = true; Snd.at("chime", p, 6.0, 50.0); for i in 4: Game.make_noise(p, 40.0, "alarm"); await wait(1.6)
-	goal("It heard that. Hide, then get to the cellar")
+	Game.toast.emit("It heard that.")
 func _tape(f: String, item: String, n: Node3D) -> void:
-	await Game.until(f); while Snd.talking > 0.0: await wait(0.3)
+	var ch: int = Game.chapter; await Game.until(f); if Game.chapter != ch: return   # left behind in another chapter
+	while Snd.talking > 0.0: await wait(0.3)
 	n.set_meta("act", func(): Game.toast.emit("Rewound. You have the tape.")); Snd.at("tape_click", n.global_position); W.reel_on = item == "tape2"; var h := Snd.loop_at("tape", n, 0.0, 6.0)
 	for l in Game.TAPES[item]: await Snd.say(l, n); await wait(0.5)
 	W.reel_on = false; h.queue_free(); Snd.at("tape_click", n.global_position); Game.give(item)
@@ -161,12 +235,13 @@ func _cellar_hunt() -> void:   # it has been on the stairs for some time
 	hush.zone = "house"; hush.st = hush.SEEK; hush.heard = Vector3(-3.1, 3.42, 3.2); hush.patience = 7.0; hush.path = []; Snd.at("drop_wood_0", Vector3(-3.1, 3.6, 3.2), 2.0, 40.0, 0.7); await wait(9.0); goal("")
 # ---------------------------------------------------------------- Chapter 3
 func chapter3() -> void:
-	state(3); W.set_tod("deep", 0.0); W.unbolt(); checkpoint(func(): P.put(W.on(5.2, 7.5, 0.05), 180.0)); if P.global_position.y > 1.0 or not Game.flag("hatch"): P.put(W.on(5.2, 7.5, 0.05), 180.0)
+	state(3); W.set_tod("deep", 0.0); W.unbolt(); checkpoint(func(): P.put(W.on(5.2, 7.5, 0.05), 180.0)); if indoors() or Game.hud.black.color.a > 0.5: P.put(W.on(5.2, 7.5, 0.05), 180.0)
 	Game.hud.show_game(true); Game.cine = false; if Game.hud.black.color.a > 0.1: await Game.hud.fade(0.0, 2.0)
-	Game.hud.title("Everybody", "Chapter Three", 2.2); Game.flags["gate_ok"] = true; dread.start(1.35); crowd.setup(); _place_field(); goal("Cross the field to the barn"); upright.show_at(W.on(-40.8, -8.0)); flock.set_ring(W.on(-12.9, 36.2), 1.9); flock.mode = "face"; flock.face = W.at(-10, 62)
-	await Game.until("gate"); W.homestead.buzz.go("lane"); checkpoint(func(): P.put(W.at(18.9, 36.0, 0.05), 99.0); _place_field()); crowd.mode = "near"; crowd.min_d = 3.4; crowd.speed = 0.65; Snd.wind_max = 0.75; await wait(3.0); await _count()
+	Game.hud.title("Everybody", "Chapter Three", 2.2); Game.flags["gate_ok"] = true; dread.start(1.35); crowd.setup(); _place_field(); goal("Cross the field to the barn", "The gate into the field is by your car", 45.0); upright.show_at(W.on(-40.8, -8.0)); flock.set_ring(W.on(-12.9, 36.2), 1.9); flock.mode = "face"; flock.face = W.at(-10, 62)
+	while not Game.flag("gate") and P.global_position.distance_to(W.barn(Vector3(-7.15, 0.1, 5.9))) > 9.0 and Vector2(P.global_position.x - W.at(-12, 60).x, P.global_position.z - W.at(-12, 60).z).length() > 24.0: await get_tree().physics_frame   # through the gate, or round it
+	W.homestead.buzz.go("lane"); checkpoint(func(): P.put(W.at(18.9, 36.0, 0.05), 99.0); _place_field()); crowd.mode = "near"; crowd.min_d = 3.4; crowd.speed = 0.65; Snd.wind_max = 0.75; await wait(3.0); await _count()
 	var sd: Vector3 = W.barn(Vector3(-7.15, 0.1, 5.9)); while P.global_position.distance_to(sd) > 5.0: await get_tree().physics_frame
-	checkpoint(func(): P.put(W.barn(Vector3(-7.15, 0.1, 6.5)), W.lay.barn.yaw)); W.doors.stable.lock = ""; goal("The crank is up in the loft"); await _loft()
+	checkpoint(func(): P.put(W.barn(Vector3(-7.15, 0.1, 6.5)), W.lay.barn.yaw)); W.doors.stable.lock = ""; goal("The crank is up in the loft", "Go up the ladder in the barn and along to the far end. Keep the light off", 60.0); await _loft()
 	await _back(); await _dishes(); await _signal()
 func _place_field() -> void:
 	crowd.visible = true; var spots := [[13, 44], [9, 48.5], [6.5, 43.5], [1, 51], [-3, 60], [-8, 56], [-14, 63.5], [-20, 70], [-21, 61], [-28, 62], [-24, 53], [-9, 66]]
@@ -174,16 +249,15 @@ func _place_field() -> void:
 	var dl: Vector3 = W.at(-6, 70); crowd.place(12, dl.x, dl.z, 0.0, Game.flag("counted")); crowd.min_d = 3.4
 func _count() -> void:
 	await Snd.say("n301"); var c: Vector3 = W.at(-12, 60)
-	while Vector2(P.global_position.x - c.x, P.global_position.z - c.z).length() > 11.0: await get_tree().physics_frame
+	while Vector2(P.global_position.x - c.x, P.global_position.z - c.z).length() > 11.0 and P.global_position.distance_to(W.barn(Vector3(-7.15, 0.1, 5.9))) > 9.0: await get_tree().physics_frame
 	# Dale, still holding the receiver
 	var f: Vector3 = P.global_position + P.cam.global_basis.z * Vector3(1, 0, 1) * 5.0; crowd.place(12, f.x, f.z, atan2(P.global_position.x - f.x, P.global_position.z - f.z) + PI); Game.flags["counted"] = true; W.homestead.buzz.folk = crowd; W.homestead.buzz.go("folk"); Snd.at("beep" if false else "receiver", f + Vector3.UP, 0.0); await wait(1.2); Snd.at("corn_2", f, 2.0); var t := 0.0
 	while not looking(crowd.people[12].p + Vector3(0, 1.5, 0), 0.86) and t < 12.0: await get_tree().physics_frame; t += 0.0166 if not Game.test else 4.0
 	await Snd.say("n302"); await wait(0.6); await Snd.say("n303")
 func _loft() -> void:
-	crowd.mode = "still"; var tp := func(): await Game.until("play_t41"); Snd.at("tape_click", W.things.barn_tape.global_position); await Snd.say("t41", W.things.barn_tape)
-	tp.call(); while P.global_position.y < W.lay.barn.y + 2.4: await get_tree().physics_frame
+	crowd.mode = "still"; while P.global_position.y < W.lay.barn.y + 2.4: await get_tree().physics_frame
 	rafter.start(); checkpoint(func(): P.light_on = false; P.put(W.barn(Vector3(-6.3, 2.85, -5.8)), W.lay.barn.yaw - 90.0); rafter.start()); W.env.ambient_light_energy *= 1.7; Snd.say("n304"); if P.light_on: Game.toast.emit("Turn the light off.")
-	await Game.until("crank"); Game.give("crank"); W.pull(W.things.crank); Snd.at("chain", W.barn(Vector3(11.2, 4.1, 0)), -2.0); await Snd.say("n305"); await wait(0.8); Snd.at("rope", rafter.global_position, 4.0, 30.0, 0.7); await wait(1.0); rafter.visible = false; Snd.at("bone_1", rafter.global_position, 4.0, 30.0, 0.6); await wait(1.2); Snd.at("step_hay_2", W.barn(Vector3(3, 8, 0)), 2.0, 26.0, 0.6); await wait(1.0); rafter.visible = true; rafter.hang(3); goal("The big doors. Lift the bar")
+	await Game.until("crank"); Game.give("crank"); W.pull(W.things.crank); Snd.at("chain", W.barn(Vector3(11.2, 4.1, 0)), -2.0); await Snd.say("n305"); await wait(0.8); Snd.at("rope", rafter.global_position, 4.0, 30.0, 0.7); await wait(1.0); rafter.visible = false; Snd.at("bone_1", rafter.global_position, 4.0, 30.0, 0.6); await wait(1.2); Snd.at("step_hay_2", W.barn(Vector3(3, 8, 0)), 2.0, 26.0, 0.6); await wait(1.0); rafter.visible = true; rafter.hang(3); goal("The big doors. Lift the bar", "The bar is across the big doors, in the middle of the loft", 40.0)
 	_place_back(); await Game.until("bar"); while P.global_position.distance_to(W.barn(Vector3(-0.3, 2.8, -8.6))) > 2.6: await get_tree().physics_frame
 	rafter.stop()
 func _place_back() -> void:   # in rows, all the way down the hill, as if they were waiting for the doors
@@ -191,11 +265,11 @@ func _place_back() -> void:   # in rows, all the way down the hill, as if they w
 		var row: int = i / 4; var p: Vector3 = W.barn(Vector3(-4.3 + (i % 4) * 2.35 + (1.1 if row % 2 else 0.0) + 0.22 * sin(i * 2.7), 0, -12.3 - row * 2.7 + 0.35 * sin(i * 1.9)))
 		var q: Vector3 = W.barn(Vector3(-0.3, 0, -6.4)); crowd.place(i, p.x, p.z, atan2(q.x - p.x, q.z - p.z)); crowd.pose(i, ["stand_b", "stare", "stand"][i % 3])
 func _back() -> void:
-	checkpoint(func(): P.put(W.barn(Vector3(-0.3, 2.85, -6.2)), W.lay.barn.yaw); _place_back(); _bold()); _bold(); goal("Keep the light on them. Get to the dishes"); Game.batteries += 1; Game.inv_changed.emit(); await wait(0.8); await Snd.say("n306")
+	checkpoint(func(): P.put(W.barn(Vector3(-0.3, 2.85, -6.2)), W.lay.barn.yaw); _place_back(); _bold()); _bold(); goal("Keep the light on them. Get to the dishes", "The dishes are in front of the house, by the big tree", 60.0); Game.batteries += 1; Game.inv_changed.emit(); await wait(0.8); await Snd.say("n306")
 	var d: Vector3 = W.things.dish[0].n.global_position; while P.global_position.distance_to(d) > 9.0: await get_tree().physics_frame
 	crowd.min_d = 7.5; crowd.speed = 0.7
 func _dishes() -> void:
-	checkpoint(func(): P.put(W.on(7.6, 18.9, 0.05), 8.0); hush.start(W.on(-17.5, 13.0), "yard")); goal("Turn both dishes toward the tree. Do it in the gusts"); hush.start(W.on(-21.0, 3.5), "yard"); W.homestead.buzz.go("spring"); flock.wander(W.on(1.6, 14.2)); flock.mode = "face"; Snd.wind_max = 1.0; var sq := 0.0; var saidc := false
+	checkpoint(func(): P.put(W.on(7.6, 18.9, 0.05), 8.0); hush.start(W.on(-17.5, 13.0), "yard")); goal("Turn both dishes toward the tree. Do it in the gusts", "Stand close to a dish and hold Use until it stops turning. Then do the other one", 45.0); hush.start(W.on(-21.0, 3.5), "yard"); W.homestead.buzz.go("spring"); flock.wander(W.on(1.6, 14.2)); flock.mode = "face"; Snd.wind_max = 1.0; var sq := 0.0; var saidc := false
 	while not (W.things.dish[0].done and W.things.dish[1].done):
 		var dt := get_physics_process_delta_time() if not Game.test else 0.5; flock.face = hush.position
 		for i in 2:
@@ -206,7 +280,7 @@ func _dishes() -> void:
 				elif d.t > 0.5 and not saidc and i == 1: saidc = true; Snd.say("n308")
 		await get_tree().physics_frame
 func _signal() -> void:
-	dread.stop(); hush.stop(); Snd.hush_goal = 0.0; Snd.still = true; Snd.insects = 0.0; goal(""); var hum := [Snd.loop_at("hum_radio", W.things.dish[0].n, 0.0, 14.0), Snd.loop_at("hum_radio", W.things.dish[1].n, -3.0, 14.0)]; await wait(6.5); await Snd.say("n310"); goal("Go to the tree"); var tr: Vector3 = W.things.tree; var th := Node3D.new(); W.add_child(th); th.position = tr + Vector3(0, 0.3, 0); var u := Snd.loop_at("hum_far", th, 6.0, 26.0, "Hush")
+	dread.stop(); hush.stop(); Snd.hush_goal = 0.0; Snd.still = true; Snd.insects = 0.0; goal(""); var hum := [Snd.loop_at("hum_radio", W.things.dish[0].n, 0.0, 14.0), Snd.loop_at("hum_radio", W.things.dish[1].n, -3.0, 14.0)]; await wait(6.5); await Snd.say("n310"); goal("Go to the tree", "The big tree, beside the house", 40.0); var tr: Vector3 = W.things.tree; var th := Node3D.new(); W.add_child(th); th.position = tr + Vector3(0, 0.3, 0); var u := Snd.loop_at("hum_far", th, 6.0, 26.0, "Hush")
 	crowd.min_d = 5.0; crowd.mode = "ring"; crowd.speed = 1.4; for i in 13: var a := PI * 1.52 + PI * 1.46 * i / 12.0; crowd.place(i, tr.x + sin(a) * 7.8, tr.z + cos(a) * 7.8, 0.0); crowd.pose(i, "stand")
 	checkpoint(func(): P.put(W.on(13.4, 18.4, 0.05), face(Vector3(13.4, 0, 18.4), tr))); while Vector2(P.global_position.x - tr.x, P.global_position.z - tr.z).length() > 4.6: await get_tree().physics_frame
 	for h in hum: h.queue_free()
@@ -310,11 +384,15 @@ func _door() -> void:
 func chapter5() -> void:
 	state(5); Game.hud.black.color = Color(0, 0, 0, 1); var nov: Node3D = load("res://scripts/november.gd").new(); nov.name = "November"; add_child(nov); await nov.run(); nov.queue_free(); Game.set_flag("end5")
 func chapter6() -> void:
-	state(6); Game.hud.black.color = Color(0, 0, 0, 1); var sk := Sink.new(); sk.name = "Sink"; add_child(sk); await sk.run(); sk.queue_free(); Game.set_flag("end6"); Game.flags["finished"] = true; get_tree().current_scene.finish()
+	state(6); Game.hud.black.color = Color(0, 0, 0, 1); var sk := Sink.new(); sk.name = "Sink"; add_child(sk); await sk.run(); sk.queue_free(); Game.set_flag("end6")
+func chapter7() -> void:
+	state(7); Game.hud.black.color = Color(0, 0, 0, 1); var a: Node3D = Answer.new(); a.name = "Answer"; add_child(a); await a.run(); a.queue_free(); Game.set_flag("end7"); Game.flags["finished"] = true; get_tree().current_scene.finish()
 # ---------------------------------------------------------------- dying
 func checkpoint(c: Callable) -> void: check = c; Game.flags["_inv"] = Game.inv.duplicate(); Game.flags["_bat"] = Game.batteries
 var falls := 0   # how many times the people in the field have had you
-func _bold() -> void: crowd.min_d = 0.8; crowd.speed = 1.2 - 0.12 * minf(falls, 4); crowd.tokens = 3 if falls < 2 else 2; crowd.mode = "turned"
+func _bold() -> void:
+	if Game.hard: falls = 0
+	crowd.min_d = 0.8; crowd.speed = 1.2 - 0.12 * minf(falls, 4); crowd.tokens = 3 if falls < 2 else 2; crowd.mode = "turned"
 func die(kind: String) -> void:
 	if dying or Game.flag("god"): return
 	dying = true; Game.cine = true; P.freeze = true; P.hidden = false; Game.hud.hide_view(false); Snd.shut_up(); Snd.hush = 0.0; var c: Camera3D = P.cam; P.light_on = true; P.lamp.visible = true; P.charge = maxf(P.charge, 0.2)
@@ -330,7 +408,7 @@ func die(kind: String) -> void:
 	await wait(0.95 if kind != "crowd" else 1.7); P.shake = 0.7; await Game.hud.fade(1.0, 0.12); Snd.bed("murmur", -80); await wait(1.0)
 	if Game.hushed: hush.tape = {}; await wait(1.2); respawn(); return
 	await Game.hud.title({"hush": "Quiet", "rafter": "No lamp", "crowd": "Company", "upright": "On two legs", "coat": "Not him"}[kind], {"hush": "It goes by sound. Stop, hold your breath, and wait for the wind.", "rafter": "Light wakes it. Cross by moonlight.", "crowd": "They only move when you aren't looking. Keep the light on them.", "upright": "They do what you do. Get down on the ground, and they remember what they are.", "coat": "That one has finished learning. Run for the back door, and don't stop."}[kind], 2.4, 64)
-	if kind == "hush" and not hush.tape.is_empty() and not Game.test: await Game.hud.show_tape(hush.tape)
+	if kind == "hush" and not hush.tape.is_empty() and not Game.test and not Game.hard: await Game.hud.show_tape(hush.tape)
 	hush.tape = {}; respawn()
 func respawn() -> void:
 	hush.stop(); if rafter.st == "kill": rafter.stop()

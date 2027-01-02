@@ -49,7 +49,7 @@ func _ready() -> void:
 	ptxt = _label(24, "uib"); _wide(ptxt, 0.5, 34.0, 40); sub = _label(27, "ui"); _wide(sub, 1.0, -150.0, 110); sub.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; tst = _label(23, "ui"); _wide(tst, 0.70, 0.0, 60); tst.modulate = Color("e5dcc6")
 	obj = _label(22, "ui"); obj.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; obj.position = Vector2(44, 34); obj.size = Vector2(620, 60); obj.modulate = Color(0.92, 0.88, 0.78, 0.0)
 	meter = load("res://scripts/meter.gd").new(); meter.custom_minimum_size = Vector2(178, 104); meter.size = Vector2(178, 104); meter.scale = Vector2.ONE * 1.3; meter.pivot_offset = Vector2(0, 104) if not Game.touch else Vector2(89, 0); meter.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(meter); _at(meter, 0.0, 1.0, 34, -138) if not Game.touch else _at(meter, 0.5, 0.0, -89, 18)
-	bat = _label(17, "ui"); bat.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; bat.size = Vector2(300, 24); _at(bat, 0.0, 1.0, 284, -62) if not Game.touch else _at(bat, 0.5, 0.0, 128, 100); bat.modulate.a = 0.6
+	bat = _label(17, "ui"); bat.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; bat.size = Vector2(300, 24); _at(bat, 0.0, 1.0, 284, -38) if not Game.touch else _at(bat, 0.5, 0.0, 128, 100); bat.modulate.a = 0.6
 	if Game.touch: _touch()
 	black = ColorRect.new(); black.color = Color.BLACK; _full(black, self)
 	card = _label(78, "title", self); _wide(card, 0.5, -70.0, 110); card.modulate.a = 0; card2 = _label(25, "ui", self); _wide(card2, 0.5, 44.0, 60); card2.modulate.a = 0
@@ -75,6 +75,7 @@ func title(a: String, b: String, hold := 3.0, big := 78) -> void:
 	if Game.test: hold = 0.02
 	card.text = a; card2.text = b; card.add_theme_font_size_override("font_size", big); _wide(card2, 0.5, 44.0 + maxf(0.0, big - 78.0) * 0.72, 60); var t := create_tween(); t.tween_property(card, "modulate:a", 1.0, 0.02 if Game.test else 1.1); t.parallel().tween_property(card2, "modulate:a", 0.8, 0.02 if Game.test else 1.8); t.tween_interval(hold); t.tween_property(card, "modulate:a", 0.0, 0.02 if Game.test else 1.2); t.parallel().tween_property(card2, "modulate:a", 0.0, 0.02 if Game.test else 0.9); await t.finished
 func set_obj(t: String) -> void:
+	obj.size.x = minf(620.0, root.size.x * 0.5 - 89.0 * 1.3 - 70.0) if Game.touch else 620.0   # never under the needle
 	if t == "": create_tween().tween_property(obj, "modulate:a", 0.0, 0.5); return
 	obj.text = t; var w := create_tween(); w.tween_property(obj, "modulate:a", 0.0, 0.2); w.tween_property(obj, "modulate:a", 0.95, 0.9); w.tween_interval(6.0); w.tween_property(obj, "modulate:a", 0.42, 2.0)
 ## A long line comes a piece at a time, cut where he would take a breath, and timed by how much of it there is to say.
@@ -97,7 +98,7 @@ func _process(dt: float) -> void:
 	tst_t -= dt; tst.modulate.a = clampf(tst_t * 2.0, 0, 1)
 	var p := Game.player; if p and game_on:
 		ptxt.text = p.prompt; ptxt.modulate.a = 0.95 if p.prompt != "" else 0.0; dot.modulate.a = 1.0 if p.prompt != "" else 0.4; dot.scale = dot.scale.lerp(Vector2.ONE * (3.0 if Game.hushed and p.prompt != "" else 1.0), 1.0 - exp(-dt * 12.0)); bat.visible = Game.has("flashlight"); bat.text = "Loading..." if p.loading > 0.0 else "Light %d%%   Batteries %d" % [roundi(p.charge * 100), Game.batteries]; bat.modulate = Color(1, 0.45, 0.35, 0.9) if p.charge < 0.12 else Color(1, 1, 1, 0.5)
-		for c in [dot, ptxt, meter, bat]: c.visible = not (Game.cine or Game.busy) and (c != bat or Game.has("flashlight")) and not (c == meter and (Game.ruth or Game.hushed)) and not (c == ptxt and Game.hushed)
+		for c in [dot, ptxt, meter, bat]: c.visible = not (Game.cine or Game.busy) and (c != bat or Game.has("flashlight")) and not (c == meter and (Game.ruth or Game.hushed or Game.hard)) and not (c == ptxt and Game.hushed)
 		if touchc: touchc.visible = not (Game.cine or Game.busy); if can_reload() != re_was or urge: re_was = not re_was; touchc.queue_redraw()
 	if pv_node: pv_node.rotation.y += dt * 0.7
 func _unhandled_input(e: InputEvent) -> void:
@@ -149,6 +150,7 @@ func bag() -> void:
 		if id in Game.TAPES: t = "Play"
 		elif id == "clock": t = "Wind it and set it down"
 		elif id == "battery": d.text = ("Two D cells. They go in the flashlight, which is at %d%%." % pc) if Game.has("flashlight") else "Two D cells, for a flashlight. He always left his on the table in the hall."; t = "Put them in the flashlight" if Game.has("flashlight") else ""
+		elif id in GOES: t = GOES[id][0]
 		elif id == "flashlight": d.text = it[1] + "\n%d%% left in it." % pc; t = "Put in fresh batteries" if Game.batteries > 0 else ""
 		u.visible = t != ""; u.text = t; u.size.x = 330.0
 	var grp := ButtonGroup.new(); var flat := StyleBoxEmpty.new(); flat.content_margin_left = 18; var first: Button = null
@@ -170,8 +172,19 @@ func _model(n: String) -> Node3D:
 	else:
 		o = load("res://assets/props/%s.glb" % n).instantiate(); Game.world.steel(o); var d: Array = Game.world.dims[n]; var k: float = 0.36 / maxf(d[0], maxf(d[1], d[2])); o.scale = Vector3.ONE * k; o.position.y = -d[1] * k / 2
 	h.add_child(o); return h
+## Things that belong somewhere: what the button says, and what you are told if you aren't there.
+const GOES := {"fuse": ["Put it in the fuse box", "It goes in the fuse box, on the kitchen wall."], "housekey": ["Use it", "It's for the front door."], "cellarkey": ["Use it", "It's for the cellar door, in the hall under the stairs."], "crank": ["Use it", "It fits the two dishes in front of the house. Stand close to one and hold Use."], "crystal": ["Use it", "It goes in the transmitter, in the listening room."]}
+func _goes(id: String) -> void:
+	var W: Node = Game.world; var p: Vector3 = Game.player.global_position + Vector3(0, 1.0, 0)
+	if id == "fuse" and p.distance_to(W.things.fusebox.global_position) < 3.4: W.fuse_box(); return
+	if id == "crystal" and Game.chapter == 7 and p.distance_to(Vector3(6.02, -1.26, -1.05)) < 2.6: Game.set_flag("pick_answer"); return
+	if id in ["housekey", "cellarkey"]:
+		var d: Door = W.doors.front if id == "housekey" else W.doors.cellar; if d.lock == "": Game.toast.emit("It's already unlocked."); return
+		if p.distance_to(d.middle()) < 2.6: d.use(); return
+	Game.toast.emit(GOES[id][1])
 func use_item(id: String) -> void:
 	close_all()
+	if id in GOES: _goes(id); return
 	if id in Game.TAPES: _play_tape(Game.TAPES[id])
 	elif id in ["battery", "flashlight"]: Game.player.reload()
 	elif id == "clock": Game.take("clock"); _set_clock()
@@ -247,7 +260,10 @@ func show_tape(k: Dictionary) -> void:
 func _think() -> void:
 	var on_: bool = Game.sets.think and Game.player != null and Game.world != null and get_tree().current_scene != null and get_tree().current_scene.get("S") != null
 	if on_ and think_map == null: think_map = MindMap.new(); think_map.live = get_tree().current_scene.S.hush; root.add_child(think_map); root.move_child(think_map, 0)
-	if think_map: think_map.visible = on_
+	if think_map:
+		think_map.visible = on_
+		# by thumb: under the task, on the left, because the needle has the middle and the buttons have the right. Otherwise the top right is empty
+		think_map.spot = Vector2(44, maxf(112.0, obj.position.y + obj.get_line_count() * obj.get_line_height() + 24.0)) if Game.touch else Vector2(root.size.x - 44.0 - MindMap.PLATE.x, 34.0)
 func can_reload() -> bool: return Game.player != null and Game.has("flashlight") and Game.batteries > 0 and Game.player.charge < 0.7 and Game.player.loading <= 0.0
 var re_was := false
 func _press(k: String, i: int) -> void:

@@ -7,7 +7,7 @@ var now := ""
 func step(n: String) -> void: last = n; T = 0.0; print("STEP ", n)
 func _process(dt: float) -> void:
 	T += dt; if m and m.hud: if (m.hud.urge and not deaf) != Input.is_action_pressed("breath"): Input.action_press("breath") if m.hud.urge and not deaf else Input.action_release("breath")
-	if T > (150.0 if not "doom" in OS.get_cmdline_user_args() else 400.0): print("STUCK after ", last, " flags ", Game.flags.keys()); get_tree().quit(1)
+	if T > (150.0 if not "doom" in OS.get_cmdline_user_args() and not "slow" in OS.get_cmdline_user_args() else 400.0): print("STUCK after ", last, " flags ", Game.flags.keys()); get_tree().quit(1)
 func f(n: int) -> void: for i in n: await get_tree().physics_frame
 func act(b) -> void: var a = b.get_meta("act"); await a.call()
 func go(p: Vector3, y := 0.0) -> void: m.P.put(p, y); await f(6)
@@ -17,6 +17,14 @@ func _ready() -> void:
 	step("built"); var W = m.W; var S = m.S
 	if "crash" in OS.get_cmdline_user_args(): await deaths(); return
 	if "five" in OS.get_cmdline_user_args(): await m.to_menu(); await f(10); m.start(5); Game.test = not "slow" in OS.get_cmdline_user_args(); await five(); print("PLAYED FIVE"); get_tree().quit(); return
+	if "seven" in OS.get_cmdline_user_args():   # every ending, one after another
+		await m.to_menu(); await f(10); m.start(7); Game.test = not "slow" in OS.get_cmdline_user_args(); var all := ["answer", "silence", "stand", "listen"].filter(func(k): return k in OS.get_cmdline_user_args()); if all.is_empty(): all = ["answer", "silence", "stand", "listen"]
+		for k in all:
+			if k != all[0]: Game.flags.clear(); Game.chapter = 0; m.S.begin(7)
+			await seven(k); print("ENDING ", k, " seen: ", Game.ends)
+		print("PLAYED SEVEN"); get_tree().quit(); return
+	for k in ["rush", "fusefirst", "tapefirst", "wander", "dark"]: if k in OS.get_cmdline_user_args(): await m.to_menu(); await f(10); m.start(1); Game.test = false; await odd(k); print("ODD OK ", k); get_tree().quit(); return
+	if "fall" in OS.get_cmdline_user_args(): await m.to_menu(); await f(10); m.start(7); Game.test = false; await fall(); print("FELL OK"); get_tree().quit(); return
 	if "doom" in OS.get_cmdline_user_args(): await m.to_menu(); await f(10); m.start(6); Game.test = false; await doom(); print("DOOMED OK"); get_tree().quit(); return
 	if "six" in OS.get_cmdline_user_args(): await m.to_menu(); await f(10); m.start(6); Game.test = not "slow" in OS.get_cmdline_user_args(); await six(); print("PLAYED SIX"); get_tree().quit(); return
 	if "four" in OS.get_cmdline_user_args(): await m.to_menu(); await f(10); m.start(4); Game.flags["god"] = true; while Game.chapter != 4: await f(1)
@@ -32,7 +40,7 @@ func _ready() -> void:
 	step("hatch ok"); W.doors.crawl.use(); while Game.chapter != 3: await f(1)
 	step("ch3"); await f(60); await go(W.at(18.9, 35.0)); W.use_gate(); await f(60); step("gate"); m.P.toggle_light() if not m.P.light_on else null; await go(W.at(-10, 60)); await f(300); step("counted"); await go(W.barn(Vector3(-7.15, 0.15, 6.2))); await f(20); W.doors.stable.use(); await f(20); await act(W.things.barn_tape); await f(30); m.P.light_on = false; await go(W.barn(Vector3(-6.2, 2.85, -5.8))); await f(60); step("loft"); await go(W.barn(Vector3(10, 2.85, 0))); await act(W.things.crank); await f(200); print("crank ", Game.has("crank")); W.lift_bar(); await f(60); await go(W.barn(Vector3(-0.3, 2.9, -8.8))); step("bar"); await f(60); await go(W.on(7.4, 14.2)); step("dishes"); await f(500); step("signal"); await f(300); await go(W.on(14.0, 12.0)); while Game.chapter != 4: await f(1)
 	await four()
-	await five(); await six(); step("end"); await f(60); print("PLAYED THROUGH. rafter ", S.rafter.st, " hush ", S.hush.st); get_tree().quit()
+	await five(); await six(); await seven("answer"); step("end"); await f(60); print("PLAYED THROUGH. rafter ", S.rafter.st, " hush ", S.hush.st); get_tree().quit()
 ## Chapter Four on its own, with real controls where it matters.
 func four() -> void:
 	var W = m.W; var S = m.S; var P = m.P; var wd = W.woods; step("ch4"); while Game.cine or P.freeze: await f(1)
@@ -124,6 +132,116 @@ func doom() -> void:
 	step("she stops climbing"); await died.call("stopping half way", -80.0); print("   at ", snappedf(sk.k, 0.1)); m.hud.stick = Vector2(0, -1); while sk.stage != 6: await f(1)
 	m.hud.stick = Vector2.ZERO; while not Game.flag("end6"): await f(1)
 var deaf := false
+## Chapters One and Two at real speed, done in the wrong order, by somebody in a hurry.
+func want(t: String, secs := 9.0) -> void:
+	var k := 0; while not t in now and k < secs * 60: await f(1); k += 1
+	if not t in now: print("FAIL it says \"", now, "\" and it should say \"", t, "\"")
+var waited := 0
+func bagged(id: String) -> void: m.hud.bag(); await f(3); m.hud.use_item(id); await f(3)
+func odd(k: String) -> void:
+	var W = m.W; var P = m.P; var S = m.S; while Game.chapter != 1 or m.hud.black.color.a > 0.0: await f(1)
+	Game.flags["god"] = true; step("odd " + k); await want("Go up to the house", 20.0); var kit := Vector3(6.2, 0.25, -5.0)
+	if k == "wander": await go(W.barn(Vector3(10, 2.85, 0))); await act(W.things.crank); await act(W.things.barn_tape); await f(600); print("   crank ", Game.has("crank"), " flag ", Game.flag("crank")); await act(W.things.fusebox); W.clock_open(); await f(60); if Game.flag("clock") or Game.has("crank"): print("FAIL took something it shouldn't have yet")
+	if k == "fusefirst": await go(W.shed(Vector3(1.5, 0.2, 0.8))); Game.set_flag("toolbox"); await f(30); await go(W.on(0, 11)); print("   fuse ", Game.has("fuse")); await bagged("fuse")
+	await go(Vector3(-2.8, 0.45, 6.4)); W.pot(0); W.pot(1); await f(20)
+	for b in W.find_children("*", "StaticBody3D", true, false): if b.has_meta("prompt") and b.get_meta("prompt") is String and b.get_meta("prompt") == "Take the key": await act(b)
+	# unlocked and through the door while she is still saying the last thing
+	if k == "dark": await bagged("housekey")
+	else: W.doors.front.use()
+	await f(2); W.doors.front.use(); await f(40); await go(Vector3(-2.9, 0.55, 3.4)); step("through the door")
+	if k == "fusefirst": await want("Put the fuse in the fuse box")
+	else: await want("Look for your father" if k != "wander" else "Find a spare fuse")
+	if k == "tapefirst": await go(Vector3(5.0, 0.25, -6.0)); await act(W.things.player1); step("the tape, before anything else"); while not Game.flag("tape1_done"): await f(1)
+	if k != "dark": await go(Vector3(-0.3, 0.55, -1.2)); await act(W.things.torch); await f(20); if not Game.has("flashlight"): print("FAIL no flashlight")
+	if k in ["rush", "tapefirst"]: await want("Find the fuse box"); await go(kit); await act(W.things.fusebox); await want("Find a spare fuse")
+	if k != "fusefirst": await go(W.shed(Vector3(1.5, 0.2, 0.8))); Game.set_flag("toolbox"); await f(8); print("   fuse ", Game.has("fuse")); await go(W.on(0, 11)); await want("Put the fuse in the fuse box")   # out before the door can shut behind her, and nowhere near the turkeys
+	await bagged("fuse"); await f(5); if Game.flag("fuse_in"): print("FAIL put the fuse in from the yard")
+	await go(kit); if k in ["tapefirst", "dark", "wander"]: await bagged("fuse")
+	else: await act(W.things.fusebox)
+	step("power"); while not W.tv_on: await f(1)
+	await want("Turn that noise off"); if k == "rush": W.toggle_tv(); await want("Your father left a tape")
+	if k != "tapefirst": await go(Vector3(5.0, 0.25, -6.0)); await act(W.things.player1); await f(30)
+	if k != "rush": W.toggle_tv()
+	step("quiet"); while Game.chapter != 2: await f(1)
+	print("   flashlight ", Game.has("flashlight"), " tape ", Game.has("tape1"), " bag ", Game.inv); if not Game.has("tape1"): print("FAIL no tape")
+	step("ch2"); await f(200); if k == "rush": W.clock_open(); await f(400); await go(Vector3(-1.6, 0.55, -3.0)); await bagged("cellarkey"); await f(3); W.doors.cellar.use(); await f(60)
+	else: await want("Find a way into the cellar", 60.0); await go(Vector3(-1.6, 0.55, -3.0)); await W.doors.cellar.use(); await want("somewhere that ticks"); var w0 := now; while now == w0 and waited < 4000: await f(1); waited += 1
+	if k != "rush": print("   after ", waited / 60, " s it says: ", now); W.clock_open(); await want("Unlock the cellar"); await W.doors.cellar.use(); await f(5); await want("Go down"); W.doors.cellar.use(); await f(60)
+	await go(Vector3(-1.5, -2.05, 2.2)); await want("listening room", 20.0); await go(Vector3(2.4, -2.05, -2.0)); Game.set_flag("tally"); step("phone"); while not "Answer" in now: await f(1)
+	await act(W.things.phone); while not "low door" in now: await f(1)
+	if k in ["rush", "dark"]: step("out of the front door instead"); await go(W.on(-6.0, 22.0, 0.05))
+	else: W.doors.crawl.use()
+	while Game.chapter != 3: await f(1)
+	print("   in Chapter Three at ", P.global_position.snapped(Vector3.ONE * 0.1)); await want("Cross the field"); step("the barn"); if k == "rush": await go(W.barn(Vector3(-7.15, 0.15, 6.2)))   # round the field and not through it
+	else: await go(W.at(18.9, 35.0)); W.use_gate(); await f(120); await go(W.at(-10, 60))
+	if k != "rush": while not Game.flag("counted"): await f(1)
+	await go(W.barn(Vector3(-7.15, 0.15, 6.2))); await want("The crank is up in the loft", 40.0)
+## Stands wherever there is floor round a thing, and finds somewhere you can really point at it from.
+func aim(b: Node3D, n: String) -> bool:
+	var P = m.P; var at: Vector3 = b.global_position; var sp: PhysicsDirectSpaceState3D = m.W.get_world_3d().direct_space_state; P.velocity = Vector3.ZERO
+	for r in [1.15, 1.5, 0.9]:
+		for k in 16:
+			var q: Vector3 = at + Vector3(sin(k * TAU / 16.0), 0, cos(k * TAU / 16.0)) * r; var ry := PhysicsRayQueryParameters3D.create(q + Vector3(0, 0.35, 0), q - Vector3(0, 3.0, 0), 1); var hit := sp.intersect_ray(ry); if hit.is_empty(): continue
+			q.y = hit.position.y + 0.03; var d: Vector3 = at - (q + Vector3(0, P.eye, 0)); P.put(q, rad_to_deg(atan2(-d.x, -d.z)), rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length()))); await f(6); if P.target == b and P.global_position.distance_to(q) < 0.3: print("   aimed at ", n, " (", P.prompt, ") from ", q.snapped(Vector3.ONE * 0.1)); return true
+	print("FAIL cannot aim at ", n, " at ", at.snapped(Vector3.ONE * 0.1)); return false
+## Chapter Seven, as far as one of its endings.
+func seven(k: String) -> void:
+	while m.S.get_node_or_null("Answer") == null: await f(1)
+	var a = m.S.get_node("Answer"); var P = m.P; var W = m.W; step("ch7 " + k); Game.flags["god"] = true; Game.tilts = 0 if k == "listen" else 1
+	while a.stage != "yard": await f(1)
+	step("down"); await f(30); await toward(W.on(6.3, 9.9)); await toward(W.on(5.2, 7.9)); await toward(Vector3(5.2, 0, 5.3)); var cr = W.doors.crawl; if not cr.is_open: cr.use(); await f(70)
+	await toward(Vector3(4.85, 0, 3.8)); await toward(Vector3(4.85, 0, 1.6)); print("   in the room at ", P.global_position.snapped(Vector3.ONE * 0.1), " it is ", m.S.hush.st); while a.stage != "tape": await f(1)
+	await aim(W.things.nagra2, "the tape"); P.use(); while a.stage != "choose": await f(1)
+	step("choose"); print("   has ", Game.inv); await f(20); if k == "listen": await go(W.on(5.2, 8.4, 0.05)); await f(10)
+	var b = a.picks[k]; await aim(b, k); print("   picks ", a.picks.keys(), " among ", P.among, " hush ", m.S.hush.st); P.use(); await f(4)
+	match k:
+		"answer":
+			step("dishes"); if not Game.test: await careful(a)
+			while a.up[1] < 1.0: await f(1)
+			print("   dishes up ", W.things.dish.map(func(d): return d.h.rotation_degrees.snapped(Vector3.ONE))); await go(Vector3(4.7, -2.05, 0.9)); while a.job_b == null: await f(1)
+			step("talk"); await aim(a.job_b, "the microphone"); P.use(); if not Game.test: await f(60); P.use_held = true
+			while a.stage != "after": await f(1)
+			P.use_held = false
+			step("morning"); while P.freeze: await f(1)
+			await f(20); await toward(W.on(3.0, 11.6))
+		"silence":
+			for i in 6:
+				step("blow %d" % i); while a.job_b == null or not is_instance_valid(a.job_b) or a.busy_: await f(1)
+				await f(2); await aim(a.job_b, "a dish"); var h: int = a.hits[0] + a.hits[1]; P.use(); while a.hits[0] + a.hits[1] == h: await f(1)
+			print("   hits ", a.hits); step("crystal"); while a.job_b == null or not "crystal" in now: await f(1)
+			await f(4); await aim(a.job_b, "the crystal"); P.use(); while a.stage != "house" or P.freeze: await f(1)
+			step("house"); while a.todo.size(): var q: Dictionary = a.todo[0]; await f(8 if Game.test else 420); await aim(q.b, q.t); P.use(); await f(40); print("   left ", a.todo.size(), " it is at ", m.S.hush.position.snapped(Vector3.ONE * 0.1))
+			while a.job_b == null or not "more" in now: await f(1)
+			await aim(a.job_b, "the recorder"); P.use()
+	while not Game.flag("end7"): await f(1)
+	if P.idle or P.among or P.stiff != 0.0 or P.deck or P.pos_hold != Vector3.INF or W.sky.get_shader_parameter("lid"): print("FAIL left something behind: ", [P.idle, P.among, P.stiff, P.deck, P.pos_hold])
+## The ways it can have you in Chapter Seven, and where you get up again.
+func fall() -> void:
+	while m.S.get_node_or_null("Answer") == null: await f(1)
+	var a = m.S.get_node("Answer"); var P = m.P; var W = m.W; var S = m.S; Game.tilts = 1
+	var died := func(what: String, p: Vector3):
+		var t := 0; while not S.dying and t < 6000: await f(1); t += 1
+		if not S.dying: print("FAIL nothing caught her: ", what); return
+		while S.dying: await f(1)
+		await f(30); print("   caught: ", what, " after ", t, ". Back at ", P.global_position.snapped(Vector3.ONE * 0.1), " cine ", Game.cine, " frozen ", P.freeze); if P.global_position.distance_to(p) > 2.0: print("FAIL wrong place, wanted ", p)
+	step("she breathes"); deaf = true; await died.call("breathing beside it", a.start_at()); deaf = false; step("she holds it"); while a.stage != "yard": await f(1)
+	await f(60); step("running about in the yard"); var tm := Timer.new(); add_child(tm); tm.wait_time = 0.5; tm.timeout.connect(func(): if not S.dying: Game.make_noise(P.global_position, 14.0, "step")); tm.start(); await go(W.on(1.0, 9.0, 0.05)); await died.call("running", a.start_at()); tm.stop()
+	step("standing with them"); S.hush.start(W.on(-6.0, 12.5), "yard"); var q: Dictionary = a.K.people[9]; P.put(q.p + Vector3(0.9, 0.05, 0.2), 90.0); var hits := 0; var nearest := 99.0
+	for i in 2400:
+		await f(1); nearest = minf(nearest, S.hush.position.distance_to(P.global_position)); if i % 300 == 200: S.hush.heard = P.global_position; S.hush.reflex = 2.6; S.hush.st = S.hush.HUNT; S.hush.path = []
+		if S.dying: hits += 1; break
+	print("   among ", P.among, ", nearest it came ", snappedf(nearest, 0.01), ", caught ", hits); if hits: print("FAIL it can tell you from them")
+	step("the dishes"); await go(Vector3(4.7, -2.05, 0.9)); while a.stage != "tape": await f(1)
+	Game.test = true; await aim(W.things.nagra2, "the tape"); P.use(); while a.stage != "choose": await f(1)
+	await f(10); await aim(a.picks.answer, "answer"); P.use(); Game.test = false; while a.up[0] + a.up[1] > 0.0 or not "Turn" in now: await f(1)
+	await f(30); await aim(W.things.dish[0].box, "dish"); P.use_held = true; await died.call("cranking without stopping", a.ROOM); P.use_held = false; await careful(a)
+## Turns both dishes the way a player has to: stop when the needle drops.
+func careful(a) -> void:
+	var P = m.P; var W = m.W; while not "Turn" in now: await f(1)
+	await go(W.on(a.mid.x, a.mid.z, 0.05)); var t := 0
+	for i in 2:
+		await aim(W.things.dish[i].box, "dish %d" % i); while a.up[i] < 1.0 and t < 9000: P.use_held = a.heat < 0.6 and (P.use_held or a.heat < 0.15); await f(1); t += 1; if m.S.dying: print("FAIL died while being careful"); return
+	P.use_held = false; print("   both dishes, carefully, in ", t / 60, " s")
 func walls(nov) -> void:   # lean on every wall of the cottage for two seconds
 	var bad := 0
 	var P = m.P

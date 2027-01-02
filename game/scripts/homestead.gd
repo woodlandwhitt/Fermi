@@ -169,7 +169,7 @@ func pull_chain(k: float) -> void:   # from lying about to straight as a rod
 		was = p; var B := Basis.looking_at(d.normalized(), Vector3.UP if absf(d.normalized().y) < 0.9 else Vector3.RIGHT); links.set_instance_transform(i, Transform3D(B * Basis(Vector3.BACK, PI / 2 * (i % 2)) * Basis().scaled(Vector3(0.72, 1.0, 1.25)), p))
 # ---------------------------------------------------------------- trees
 func _trees() -> void:
-	var ms: Dictionary = W.things.pm; var b := StaticBody3D.new(); add_child(b); var s: Array = W.lay.spruce; var sp := Vector3(s[0], s[1], s[2]); W.multi(ms.spruce, [Transform3D(Basis(Vector3.UP, 2.214), sp)], 260.0); W._trunk(b, sp, 0.32)
+	var ms: Dictionary = W.things.pm; var b := StaticBody3D.new(); add_child(b); var s: Array = W.lay.spruce; var sp := Vector3(s[0], s[1], s[2]); W.things.spruce_x = Transform3D(Basis(Vector3.UP, 1.97), sp); W.multi(ms.spruce, [W.things.spruce_x], 260.0); W._trunk(b, sp, 0.34)
 	var l: Array = W.lay.leaner; var lp := Vector3(l[0], l[1], l[2]); var y: Mesh = ms.maple.duplicate(); var lm: ShaderMaterial = Mats.surface("leaf_yellow").duplicate(); lm.set_shader_parameter("tint", Color(0.72, 0.86, 0.42))   # the one beside the spring house, three trunks, all leaning the same way
 	for i in y.get_surface_count(): if y.surface_get_material(i) == Mats.surface("leaf_red"): y.surface_set_material(i, lm)
 	var xs := []; for q in [[0.30, 0.2, 1.0, 0.0], [0.16, 1.3, 0.88, 0.32]]: xs.append(Transform3D(Basis(Vector3(cos(q[1]), 0, sin(q[1])), q[0]) * Basis(Vector3.UP, q[1] * 3.0) * Basis().scaled(Vector3.ONE * q[2]), lp + Vector3(q[3], -0.1, q[3] * 0.5)))

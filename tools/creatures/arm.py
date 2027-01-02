@@ -32,7 +32,7 @@ def lathe(name,prof,mats,seg=28):
     V_=[];F_=[];U_=[];M_=[]
     for y,r,_ in prof: V_+=[(r*math.cos(k/seg*6.2832),y,r*math.sin(k/seg*6.2832)) for k in range(seg)]
     for i in range(len(prof)-1):
-        for k in range(seg): F_.append((i*seg+k,i*seg+(k+1)%seg,(i+1)*seg+(k+1)%seg,(i+1)*seg+k));M_.append(prof[i][2]);U_+=[(k/seg*3,i*.2),((k+1)/seg*3,i*.2),((k+1)/seg*3,i*.2+.2),(k/seg*3,i*.2+.2)]
+        for k in range(seg): F_.append(((i+1)*seg+k,(i+1)*seg+(k+1)%seg,i*seg+(k+1)%seg,i*seg+k));M_.append(prof[i][2]);U_+=[(k/seg*3,i*.2+.2),((k+1)/seg*3,i*.2+.2),((k+1)/seg*3,i*.2),(k/seg*3,i*.2)]   # facing outwards
     ob=mkmesh(name,V_,F_,U_);[ob.data.materials.append(bpy.data.materials.new(m)) for m in mats];ob.data.polygons.foreach_set('material_index',M_);return ob
 P_=[(-.115,.0,0),(-.115,.017,0),(-.108,.0205,0),(-.09,.0205,0),(-.088,.019,0)]
 for i in range(9): y=-.082+i*.0125;P_+=[(y,.0193,1),(y+.004,.0203,1),(y+.009,.0203,1),(y+.0115,.0193,1)]

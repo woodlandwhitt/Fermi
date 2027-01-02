@@ -41,6 +41,10 @@ var deck: Deck            # Chapter Six: the recorder, and the lamp in it
 var pat_t := 0.0
 var pos_hold := Vector3.INF   # climbing: the story moves her, and she can look about
 var look_hold := false
+var among := false        # Chapter Seven: standing with the others, and as still as they are
+var stiff := 0.0          # how hard it is to turn her head
+var zoom := 1.0           # looking hard at something a long way off
+var idle := false         # her hands are busy. The button does nothing else
 signal hid(n: String)
 signal left(n: String)
 var bounce: OmniLight3D
@@ -68,7 +72,7 @@ func put(p: Vector3, y: float, x := 0.0) -> void: global_position = p; yaw = y; 
 func _aim() -> void: rotation_degrees.y = yaw; head.rotation_degrees.x = pitch
 func look_by(d: Vector2) -> void:
 	if freeze or Game.busy or Game.cine: return
-	yaw -= d.x * Game.sets.sens; pitch = clampf(pitch - d.y * Game.sets.sens * (-1.0 if Game.sets.invert else 1.0), -86, 86)
+	d *= 1.0 - stiff; yaw -= d.x * Game.sets.sens; pitch = clampf(pitch - d.y * Game.sets.sens * (-1.0 if Game.sets.invert else 1.0), -86, 86)
 	if hidden: yaw = hide_look + clampf(wrapf(yaw - hide_look, -180, 180), -48, 48); pitch = clampf(pitch, -30, 25)
 	_aim()
 func _unhandled_input(e: InputEvent) -> void:
@@ -90,7 +94,7 @@ func reload() -> void:
 func toggle_light() -> void:
 	if Game.ruth: return
 	if deck and deck.on: pat(); return
-	if not Game.has("flashlight"): Game.toast.emit("You haven't got a flashlight yet."); return
+	if not Game.has("flashlight"): Game.toast.emit("You haven't got a flashlight yet." if Game.chapter < 7 else "It's at the bottom of the sink."); return
 	if loading > 0.0: return
 	if charge <= 0.0 and not light_on and Game.batteries > 0: reload(); return
 	if charge <= 0.0 and not light_on:   # shake it
@@ -103,6 +107,7 @@ func pat() -> void:
 	if pat_t > 0.0: return
 	pat_t = 0.32; Snd.at("pat", global_position + Vector3(0, 1.3, 0), 1.0, 18.0, randf_range(0.94, 1.06)); Game.make_noise(global_position, 9.5, "pat"); shake = maxf(shake, 0.02)
 func use() -> void:
+	if idle: return
 	if hidden: leave_hide(); return
 	if held: drop(false); return
 	if target == null or not is_instance_valid(target): return
@@ -163,17 +168,17 @@ func _process(dt: float) -> void:
 			holding = false; var bad := breath < 0.12; Snd.ui("gasp_a" if bad else "breath_out", -4.0 if bad else -16.0, 1.0, "SFX"); Game.make_noise(global_position, 8.5 if bad else 1.6, "gasp")
 	else: breath = minf(1.0, breath + dt / 7.0)
 	breath_t -= dt; pat_t -= dt
-	if breath_t < 0.0 and not holding and not freeze: breath_t = 1.15; Game.make_noise(global_position, (0.55 if hidden else 1.15) + 2.6 * pant, "breath")
+	if breath_t < 0.0 and not holding and not freeze and not among: breath_t = 1.15; Game.make_noise(global_position, (0.55 if hidden else 1.15) + 2.6 * pant, "breath")
 	Snd.bed("breath", -80.0 if holding or Game.cine else lerpf(-44.0, -13.0, clampf(maxf(pant, Snd.fear * 0.75), 0, 1)))
 	# head
 	var ey := 0.92 if crouching else 1.6; if hidden: ey = 1.6
 	eye = lerpf(eye, ey, 1.0 - exp(-dt * 8.0)); shake = move_toward(shake, 0.0, dt * 0.7); var b: float = 1.0 if Game.sets.bob else 0.0; var hv := Vector2(velocity.x, velocity.z).length()
 	head.position = Vector3(0, eye, 0)
 	if not cam.top_level: cam.position = Vector3(sin(bob) * 0.016 * b * minf(hv, 2.4) / 2.0, absf(cos(bob)) * 0.028 * b * minf(hv, 3.0) / 2.0 + sin(Time.get_ticks_msec() * 0.0011) * 0.004, 0) + (Vector3(randf() - 0.5, randf() - 0.5, 0) * shake * 0.09 if Game.sets.shake else Vector3.ZERO); cam.rotation = Vector3(sin(Time.get_ticks_msec() * 0.0009) * 0.003, 0, sin(bob) * 0.004 * b * minf(hv, 3.0))
-	cam.fov = lerpf(cam.fov, Game.sets.fov - (7.0 if holding else 0.0) + (4.0 if hv > 3.5 else 0.0), dt * 4.0)
+	cam.fov = lerpf(cam.fov, Game.sets.fov * zoom - (7.0 if holding else 0.0) + (4.0 if hv > 3.5 else 0.0), dt * 4.0)
 	# flashlight: heavier than the eye, so it lags
 	var q := cam.global_basis.get_rotation_quaternion(); lamp_rot = lamp_rot.slerp(q, 1.0 - exp(-dt * 13.0)); var g := Transform3D(Basis(lamp_rot), cam.global_position); lamp.global_transform = Transform3D(Basis(lamp_rot * Quaternion(Vector3.RIGHT, -0.015) * Quaternion(Vector3.UP, 0.02)), g * Vector3(0.20, -0.17, -0.1))
-	if light_on and not Game.cine: charge = maxf(0.0, charge - dt / 330.0)
+	if light_on and not Game.cine: charge = maxf(0.0, charge - dt / (330.0 if not Game.hard else 210.0))
 	flick -= dt; var e := 34.0 * clampf(charge * 5.0 + 0.25, 0.0, 1.0); var danger := maxf(Snd.hush, 1.0 if charge < 0.1 else 0.0)
 	if flick < -0.35 and randf() < dt * (0.12 + danger * 3.2): flick = randf_range(0.03, 0.16)
 	if flick > 0.0: e *= randf_range(0.05, 0.6)

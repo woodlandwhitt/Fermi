@@ -81,7 +81,7 @@ def barn():
     clear();k=Kit();X=11.45;Z=7.0;F=2.75;E=7.95;R=12.55;fz=5.45;st='stone_wall';wb='barn_board';PL=F+.70;PT=F+.86;XA,XB=4.6,5.4;rd='barn_red'   # at the lane end the siding stops higher up, front and back
     yt=lambda z:E+(R-E)*(1-abs(z)/Z);zo=Z+.016;full=lambda a:E;op=lambda q:(q[0]-q[1]/2,q[0]+q[1]/2,q[2],q[3])
     # ---------------------------------------------------------------- the stable
-    k.quad('dirt_floor',(-X,.04,-Z),(X,.04,-Z),(X,.04,Z),(-X,.04,Z),n=(0,1,0),cut=1);k.wall('x',-Z+.25,.5,-X,X,-.9,F-.25,[],st,'white_stone',ends=False);k.wall('z',-X+.25,.5,-Z,fz,-.9,F-.25,[(-1.0,0,1.0,1.7)],st,'white_stone',ends=False);k.wall('z',X-.25,.5,-Z,fz-.01,-.9,F-.25,[],'white_stone',st,ends=False)
+    k.quad('dirt_floor',(-X,.04,-Z),(X,.04,-Z),(X,.04,Z),(-X,.04,Z),n=(0,1,0),cut=1);k.wall('x',-Z+.25,.5,-X,X,-.9,F-.055,[],st,'white_stone',ends=False);k.wall('z',-X+.25,.5,-Z,fz,-.9,F-.055,[(-1.0,0,1.0,1.7)],st,'white_stone',ends=False);k.wall('z',X-.25,.5,-Z,fz-.01,-.9,F-.055,[],'white_stone',st,ends=False)
     FD=((-11.05,-8.80,0,2.2),(-7.70,-6.60,0,2.1),(-4.20,-3.10,0,2.1),(-.40,1.0,0,2.15),(2.65,3.75,0,2.1))   # open bay, door, door, open doorway, door
     k.wall('x',fz-.15,.3,-X,4.06,-.9,F-.25,FD,wb,st,reveal='beam',ends=True)
     k.box('white_stone',-X,-.9,fz,-X+.42,F-.3,Z-.06)   # the white end wall comes forward to meet the overhang
@@ -100,11 +100,15 @@ def barn():
     for x in(4.16,6.4,9.2,11.1): k.box('beam',x-.11,0,fz-.2,x+.11,F-.25,fz)
     for x in(-9.6,-6.0,-2.0,1.8): k.box('trim',x-.09,-.1,Z-.22,x+.09,F-.3,Z-.04)
     k.box('trim',4.52,-.1,Z-.26,4.74,F-.3,Z-.04);k.box('trim',9.64,-.1,Z-.26,9.86,PL,Z-.04);k.box('trim',11.16,-.1,Z-.26,11.38,PL,Z-.04)   # the white posts at the open bay
-    for i in range(28): x=-X+.4+i*.82;k.box('beam',x-.05,F-.25,-Z+.3,x+.05,F-.05,fz-.02 if x>XA-.1 else Z-.03,col=False,cut=2.5)
+    hx0,hx1,hz0,hz1=-10.1,-6.9,-6.4,-5.35   # the stairs come up through here
+    for i in range(28):   # the joists stop either side of the stairs, and hang on a beam along each edge of the hole
+        x=-X+.4+i*.82;e=fz-.02 if x>XA-.1 else Z-.03
+        for a,b in (((-Z+.3,hz0-.09),(hz1+.09,e)) if hx0-.06<x<hx1+.06 else ((-Z+.3,e),)): k.box('beam',x-.05,F-.25,a,x+.05,F-.05,b,col=False,cut=2.5)
+    for z in(hz0-.05,hz1+.05): k.box('beam',hx0-.5,F-.27,z-.045,hx1+.5,F-.05,z+.045,col=False,cut=2.5)
+    for x in(hx0-.05,hx1+.05): k.box('beam',x-.045,F-.27,hz0,x+.045,F-.05,hz1,col=False)
     for a,b in((-9.6,-7.0),(-6.9,-4.4),(-4.3,-1.6)):   # stall dividers
         k.box('barn_wood',a,.0,-2.4,a+.06,1.35,1.2);k.box('barn_wood',a+.1,.55,-Z+.55,b-.1,.95,-Z+1.05)
     # ---------------------------------------------------------------- loft floor with a stair hole, and the raised deck over the open bay
-    hx0,hx1,hz0,hz1=-10.1,-6.9,-6.4,-5.35
     for a,b,c,d in((-X,-Z,hx0,Z),(hx1,-Z,XA,Z),(XA,-Z,X,fz),(hx0,-Z,hx1,hz0),(hx0,hz1,hx1,Z)): k.quad('barn_floor',(a,F,b),(c,F,b),(c,F,d),(a,F,d),n=(0,1,0),cut=1);k.quad('barn_floor',(a,F-.05,b),(c,F-.05,b),(c,F-.05,d),(a,F-.05,d),n=(0,-1,0),cut=1.4)
     for p,q,nn in(((hx0,hz0),(hx0,hz1),(1,0,0)),((hx1,hz0),(hx1,hz1),(-1,0,0)),((hx0,hz0),(hx1,hz0),(0,0,1)),((hx0,hz1),(hx1,hz1),(0,0,-1))): k.quad('beam',(p[0],F-.28,p[1]),(q[0],F-.28,q[1]),(q[0],F,q[1]),(p[0],F,p[1]),n=nn,col=False)
     k.quad('barn_floor',(XA,PT,fz),(X,PT,fz),(X,PT,Z),(XA,PT,Z),n=(0,1,0),cut=1);k.quad('barn_wood',(XA,F,fz),(X,F,fz),(X,PT,fz),(XA,PT,fz),n=(0,0,-1),uv=[(XA,0),(X,0),(X,.8),(XA,.8)],cut=1);k.quad('barn_wood',(XA,F,fz),(XA,F,Z),(XA,PT,Z),(XA,PT,fz),n=(-1,0,0),cut=1);k.box('beam',XA-.03,PT-.05,fz-.04,X,PT+.02,fz+.06,col=False)
@@ -113,6 +117,7 @@ def barn():
     k.quad('soffit',(-X,F-.3,fz),(XA,F-.3,fz),(XA,F-.3,Z),(-X,F-.3,Z),n=(0,-1,0),uv=[(-X,fz),(XA,fz),(XA,Z),(-X,Z)],cut=1.2)
     for i in range(13): x=hx0+.22+i*.222;y=.05+(i+1)*(F-.05)/13;k.box('barn_wood',x,y-.04,hz0+.08,x+.25,y,hz1-.05,col=False,along='z')
     for z in(hz0+.06,hz1-.06): k.beam('beam',(hx0+.2,.0,z),(hx1+.1,F-.02,z),.05,.24)
+    k.box('white_stone',11.2,-.9,fz-.05,X+.002,F-.055,fz+.004,col=False);k.box('trim',X-.07,-.9,fz-.06,X+.030,PL-.03,fz+.016,col=False)   # the end of the wall, and the board that finishes off the siding
     k.col.append([np.array(p,float) for p in((hx0-.1,0,hz0),(hx0-.1,0,hz1),(hx1,F,hz1),(hx1,F,hz0))])
     k.box('beam',hx0-.05,F,hz1,hx1,F+.95,hz1+.06);k.box('beam',hx0-.08,F,hz0,hx0-.02,F+.95,hz1)
     # ---------------------------------------------------------------- outside: flat white siding with dark red lines at the eave, the corners and the lower edge

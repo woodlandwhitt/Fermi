@@ -71,7 +71,7 @@ func _ready() -> void:
 	var m: Node3D = load("res://assets/creatures/hush.glb").instantiate(); add_child(m); an = m.find_children("*", "AnimationPlayer", true, false)[0]; var mt := Mats.creature("hush_d.jpg", "hush_n.jpg", Color(0.60, 0.60, 0.62), 0.36, 0.75, 0.0, 9.0)
 	for o in m.find_children("*", "MeshInstance3D", true, false): o.material_override = mt; o.extra_cull_margin = 2.0; vis.append(o)
 	var ga: Animation = an.get_animation("grab"); for i in ga.get_track_count(): if String(ga.track_get_path(i)).ends_with(":head") and ga.track_get_type(i) == Animation.TYPE_ROTATION_3D: ga.track_set_enabled(i, false)
-	for a in an.get_animation_list(): if not a in ["grab"]: an.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	for a in an.get_animation_list(): if not a in ["grab", "shh"]: an.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	an.playback_default_blend_time = 0.35; var i := 0
 	for k in N: names[k] = i; g.add_point(i, Vector3(N[k][0], N[k][1], N[k][2])); i += 1
 	var e := E.split(" "); for j in range(0, e.size(), 2): g.connect_points(names[e[j]], names[e[j + 1]])
@@ -118,10 +118,11 @@ var yg := AStar3D.new()
 func _on_noise(p: Vector3, reach: float, what: String) -> void:
 	if st in [OFF, KILL] or mind == null: return
 	var d := position.distance_to(p); if absf(position.y - p.y) > 1.8: d += 3.5
-	reach *= {LISTEN: 1.45, LEAN: 2.1, HUNT: 0.65}.get(st, 1.0) * (1.0 - 0.10 * minf(mercy, 4)); if d > reach: return
+	reach *= {LISTEN: 1.45, LEAN: 2.1, HUNT: 0.65}.get(st, 1.0) * (1.0 - 0.10 * minf(mercy, 4) if not Game.hard else 1.3); if d > reach: return
 	if what in ["alarm", "tv", "ring", "chime"]:   # it can't bear it. It has to go and make it stop
 		ears.append([clock, p, 1.0, what]); heard = p if zone != "house" or p.y > -0.6 else Vector3(-1.4, 0.5, -2.95); bait = true; patience = 14.0; if st != SEEK: path = []
 		st = SEEK; return
+	if Game.player.among and p.distance_to(Game.player.global_position) < 1.5 and reach < 6.0: return   # one of them
 	var you: bool = what in ["step", "breath", "gasp", "creak", "heart"]
 	if you and st == LEAN and Game.player.hidden and Game.player.hide_n == lean_n: kill(); return
 	if you and d < 2.4 or what in ["gasp", "step"] and d < reach * 0.4:
@@ -184,8 +185,11 @@ func _physics_process(dt: float) -> void:
 			_play("listen", 0.6); yaw = lerp_angle(yaw, atan2(lean_at.x - position.x, lean_at.z - position.z), 1.0 - exp(-dt * 4.0)); var to := mind.X[mind.out[mind.tgt]].lerp(lean_at, 0.34); to.y = position.y; position = position.lerp(to, 1.0 - exp(-dt * 1.6))
 			if t < 0.0: if p.hidden and p.hide_n == lean_n: near_miss = "again" if float(Mind.liked.get(lean_n, 0.0)) > 1.7 else "once"
 			if t < 0.0: mind.seen[mind.id(lean_n)] = 1.0; st = ROAM; mt = 0.0; position = Vector3(position.x, mind.X[mind.here].y if zone != "yard" else position.y, position.z)
-	if st == HUNT and d < 1.55 and absf(position.y - pp.y) < 1.3 and (not p.hidden or reflex > 0.0): kill(); return
-	if d < 0.62 and absf(position.y - pp.y) < 1.2 and not p.hidden: kill(); return   # you let it walk into you
+	if p.among:   # it has come to a lot of people standing still, and it can't tell which of them it heard
+		if st == HUNT and d < 2.4: st = LISTEN; t = 3.6; reflex = 0.0; path = []; mind.stood(mind.here, 4.0)
+		if d < 0.95: var aw := (position - pp) * Vector3(1, 0, 1); position += aw.normalized() * (0.95 - d)
+	elif st == HUNT and d < 1.55 and absf(position.y - pp.y) < 1.3 and (not p.hidden or reflex > 0.0): kill(); return
+	elif d < 0.62 and absf(position.y - pp.y) < 1.2 and not p.hidden: kill(); return   # you let it walk into you
 	if call_t < 0.0: call_t = randf_range(40.0, 70.0); if zone == "house" and st in [ROAM, LISTEN] and mind.since > 15.0 and mind.sure < 0.25 and d > 5.0: called.emit()
 	if not path.is_empty() and sp > 0.0:
 		var to := path[0]; var v := to - position; var h := Vector2(v.x, v.z).length()

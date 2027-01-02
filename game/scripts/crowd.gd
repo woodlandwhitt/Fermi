@@ -27,6 +27,16 @@ static func make(k: String) -> Node3D:
 			else: mt = Mats.creature(n + "_d.jpg", n + "_n.jpg", Color(0.46, 0.45, 0.41), 0.9, 0.25, 0.44, 7.0)
 			o.set_surface_override_material(i, mt)
 	return m
+## Skin, hair and cloth the colour they were.
+static func wake(n: Node3D, kind: String) -> void:
+	for o in n.find_children("*", "MeshInstance3D", true, false):
+		for i in o.mesh.get_surface_count():
+			var q: Material = o.get_surface_override_material(i); if not q is ShaderMaterial: continue
+			q = q.duplicate()
+			if q.get_shader_parameter("hollow") != null: q.set_shader_parameter("hollow", 0.0); q.set_shader_parameter("clay_amt", 0.0); q.set_shader_parameter("wet", 0.12); q.set_shader_parameter("tint", Color(0.95, 0.80, 0.70))
+			elif q.get_shader_parameter("tint") != null: q.set_shader_parameter("clay_amt", 0.06); q.set_shader_parameter("wet", 0.1); q.set_shader_parameter("tint", Color(0.84, 0.82, 0.78) if not kind.begins_with("nell") else Color(0.66, 0.72, 0.58))
+			elif kind in ["walt", "nellold"]: q.set_shader_parameter("grey", 0.85)
+			o.set_surface_override_material(i, q)
 func setup() -> void:
 	if not people.is_empty(): return
 	for i in KIND.size(): var m := make(KIND[i]); add_child(m); var a: AnimationPlayer = m.find_children("*", "AnimationPlayer", true, false)[0]; a.play(["stand", "stand_b", "stand_c"][i % 3]); m.scale = Vector3.ONE * randf_range(0.96, 1.04); people.append({"n": m, "a": a, "p": Vector3.ZERO, "y": 0.0, "k": KIND[i], "act": true, "t": randf() * 3.0, "s": randf_range(0.8, 1.25), "mv": Vector3.ZERO, "since": 3.0, "th": randf() * 0.25})
