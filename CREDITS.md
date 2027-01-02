@@ -28,7 +28,7 @@ Each was simplified and resized for the game. The cat was re-rigged and its coat
 
 ## Textures and props, CC0
 
-Surface textures and most furniture come from [Poly Haven](https://polyhaven.com). The peeling clapboard, painted barn boards, brick, flagstone and rug were made for this game by `tools/world/made_tex.py`, and the trees by `tools/world/land.py`.
+Surface textures and most furniture come from [Poly Haven](https://polyhaven.com). The peeling clapboard, painted barn boards, brick, flagstone and rug were made for this game by `tools/world/made_tex.py`, and the trees by `tools/world/land.py` and `garden.py`. The cave was sculpted by `tools/world/cave.py`, and the water, heartbeats and everything else you hear in it were made by `tools/audio/build.py`. The ears are from the MakeHuman base mesh (CC0).
 
 ## People
 

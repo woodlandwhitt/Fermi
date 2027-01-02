@@ -42,11 +42,14 @@ static func shadow(m: MeshInstance3D, wall := false) -> MeshInstance3D:
 			var q: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var n := ix.size(); ix.resize(n + q.size()); for j in q.size(): ix[n + j] = q[j] + k
 		if ix.is_empty(): solid[me] = null
 		else: var o := []; o.resize(Mesh.ARRAY_MAX); o[Mesh.ARRAY_VERTEX] = v; o[Mesh.ARRAY_INDEX] = ix; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o); solid[me] = am
-	if dark_m == null:
+	if dark_m == null or dark_b == null:
 		dark_m = StandardMaterial3D.new(); dark_m.cull_mode = BaseMaterial3D.CULL_DISABLED; dark_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		dark_b = dark_m.duplicate(); dark_b.cull_mode = BaseMaterial3D.CULL_FRONT   # solid things are drawn from behind, so they never shade their own faces
 	if solid[me] == null: return null
 	var s_ := MeshInstance3D.new(); s_.mesh = solid[me]; s_.material_override = dark_m if wall else dark_b; s_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; s_.visibility_range_end = m.visibility_range_end; m.add_child(s_); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return s_
+static func dark() -> Material:
+	if dark_b == null: dark_b = StandardMaterial3D.new(); dark_b.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; dark_b.cull_mode = BaseMaterial3D.CULL_FRONT
+	return dark_b
 static func shadows(n: Node) -> void:   # walls, which have only one side
 	for m in n.find_children("*", "MeshInstance3D", true, false): if m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON: shadow(m, true)
 static func tex(n: String) -> Texture2D: return load(T + n) if ResourceLoader.exists(T + n) else null

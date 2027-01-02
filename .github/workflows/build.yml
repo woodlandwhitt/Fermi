@@ -1,9 +1,11 @@
 name: Build
 
+# Every push to main that touches the game tests it, builds it, and publishes a release named build-N with the APK on it.
+# A run started by hand on another branch only leaves the files on the run's page.
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    paths: ["game/**", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 permissions:
@@ -61,6 +63,14 @@ jobs:
           grep -q "PAWS OK" paws.txt && ! grep -q "SCRIPT ERROR" paws.txt
           timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/again.tscn 2>&1 | head -c 4000000 | grep -E "^(OK|FAIL|AGAIN)|SCRIPT ERROR" | tee again.txt
           grep -q "AGAIN OK" again.txt && ! grep -qE "FAIL|SCRIPT ERROR" again.txt
+          timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/play.tscn -- five 2>&1 | head -c 4000000 | grep -E "^ *press|FAIL|STUCK|PLAYED|SCRIPT ERROR" | tee five.txt
+          grep -q "PLAYED FIVE" five.txt && ! grep -qE "FAIL|STUCK|SCRIPT ERROR" five.txt
+          timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/play.tscn -- six 2>&1 | head -c 4000000 | grep -E "^ *press|FAIL|STUCK|PLAYED|SCRIPT ERROR" | tee six.txt
+          grep -q "PLAYED SIX" six.txt && ! grep -qE "FAIL|STUCK|SCRIPT ERROR" six.txt
+          timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/play.tscn -- doom 2>&1 | head -c 4000000 | grep -E "caught|FAIL|STUCK|DOOMED|SCRIPT ERROR" | tee doom.txt
+          grep -q "DOOMED OK" doom.txt && ! grep -qE "FAIL|STUCK|SCRIPT ERROR" doom.txt
+          timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/holes.tscn 2>&1 | head -c 4000000 | grep -E "^HOLE|SCRIPT ERROR" | tee holes.txt
+          grep -q "HOLES 0" holes.txt && ! grep -q "SCRIPT ERROR" holes.txt
 
       - name: Quit to the title and start again, in a release build
         run: |   # a script left waiting outside the tree only hangs there
@@ -91,18 +101,18 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: Fermi-linux, path: build/linux }
 
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish to Releases
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |   # the Android build goes on the Releases page. The tag has to be the version the title screen shows
-          V="${GITHUB_REF_NAME#v}"; grep -qF "\"Build $V\"" game/scripts/game.gd
+          N: ${{ github.run_number }}
+        run: |
+          V=$(sed -n 's/^const VERSION := "Build \(.*\)"$/\1/p' game/scripts/game.gd); test -n "$V"
           cat > notes.md <<END
-          Fermi for Android, Build $V.
+          Fermi $V for Android, build $N.
 
-          Download **Fermi-android.apk** on your phone and open it. Android will ask you to allow installs from the app you downloaded it with. It needs Android 7.0 or newer.
+          Tap **Fermi-android.apk** below to install it. Android will ask you to allow installs from the app you downloaded it with. It needs Android 7.0 or newer.
 
           It installs over an earlier build and keeps your save.
           END
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Fermi $V" --notes-file notes.md --latest
-          gh release upload "$GITHUB_REF_NAME" build/Fermi-android.apk --clobber
+          gh release create "build-$N" build/Fermi-android.apk --title "Fermi $V (build $N)" --notes-file notes.md --target "$GITHUB_SHA" --latest

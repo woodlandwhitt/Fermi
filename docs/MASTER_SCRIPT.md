@@ -138,7 +138,7 @@ The dog. Her shed, her chain and her dish are still in the white shed's yard. So
 
 Nobody has lived there since Nell was six. The porch light is on its own meter and has never been off.
 
-- **Rule:** every knock gets a different answer, and there are five of them. After that it doesn't answer any more.
+- **Rule:** every knock gets a different answer, and there are five of them. After that it doesn't answer any more. Chapter 5 shows who was doing it, and where from.
 - **Tell:** now and then a light comes on behind the third blind. Somebody is standing there. There are four different people, one time each.
 
 ### Ruth
@@ -250,11 +250,34 @@ A third network learns what makes you jump. After every fright it watches what y
 
 ### Chapter 5: November 8
 
-*A bright, warm afternoon, ten years earlier.* It opens in the cottage at the end of the lane, whose porch light has never been off. Walter soundproofed every wall of it. It holds the pilot's negatives: every photograph he ever sold of this valley has somebody standing in it. Nell holds one up to the light, and the light does not stop. Then the player is Ruth. There is washing to hang, a pie in the oven and a small plane going over. There is no music, no fog and no monster on screen. The chapter lasts exactly fifty-one minutes of farm time, and the sounds of the day go out one at a time.
+*One light in the valley, and then a bright, warm afternoon ten years earlier.*
+
+- Nell got out through the cellar. The only light left is the cottage porch. Before she touches the door something knocks on it three times, and then it unlocks.
+- **Inside there is no sound at all.** Walter covered every wall in foam. A chair faces the door, and the inside of the door is dented by knuckles, in threes. All the knocking was from in here.
+- **The darkroom.** A red light, strips of film on a line, and the pilot's picture of every farm in the valley. Somebody is standing in each of them. The red light goes out twice. The second time there is one more thing hanging on the line.
+- One negative is on the light box. Nell leans in, and the light does not stop.
+- **Now you are Ruth.** It is 1:23. There is a pie for the oven and washing for the line. There is no flashlight, no fog and no monster on screen. The whole thing takes fifty-one minutes of farm time.
+- **The sounds of the day go out one at a time.** The radio stops in the middle of a sentence, then the refrigerator, the birds, the dog and the wind. At the end you can't hear your own feet.
+- **The rule is turned round.** All night you held your breath so it wouldn't hear you. Ruth hums, all the time, without thinking. Hold her breath and she stops. The humming doesn't.
+- In the house: it is her own voice in the cellar, and Walter on the other side of the door, begging her not to stop. Upstairs, Nell has her headphones on.
+- **2:14.** One sheet left. A small plane goes over. The shutter.
+- Back in the cottage, somebody is at the door, and it isn't outside. Then the knocking is under the floor. A piece of the wall opens, and there are steps.
 
 ### Chapter 6: The Sink
 
-*Underground.* The cave under the cottonwood. It is so quiet that Nell can hear her blood, and so can it. There are no words in this chapter. The meter is the only light. The roots have ears of their own. Walter is here, and he has been listening the whole time.
+*Underground, and without a word.* Nobody speaks, nothing is written down, and the screen says nothing either.
+
+- **Down.** Steps go from the soundproofed wall into a crack in the limestone. Walter's boots are at the edge of a flooded shaft, side by side, and his microphone cable runs out over three planks. The planks don't hold.
+- **The light goes down.** Nell hangs over the edge and watches her flashlight sink, still lit. There are people in the shaft, one below another, and they are all looking up.
+- **Sound is light.** All she has left is the lamp behind the needle of her recorder, and it is as bright as whatever the recorder hears. Her steps light the floor. Her heart lights the walls, faintly, on every beat. A knuckle on the case lights the whole cave for a second. To see, she has to be heard.
+- **When it is close, the light goes out.** The needle drops below zero, and so does the lamp.
+- **The ears.** The cottonwood's roots come down through the roof, and there are ears growing on them. They turn towards a noise. Walk past them and they tell it where you are. Creep, and they don't.
+- **The big room.** The thing that listens is in here. Threads of water fall from the roof, and under them there is light to see by and noise to hide in, so the way across is from one to the next. Follow the cable. People stand among the columns who have been there long enough to turn to stone. They move when it's dark.
+- **The tight place.** The light fails. When it comes back there is an ear in front of her face. Hold your breath.
+- **The sink.** A round chamber, a still black pool, a ring of stone people with their backs to the wall. Each of her heartbeats makes a ring on the water. So does something else's.
+- **Walter.** He is at his recorder with the headphones on, and the ears have found him. He gives her the headphones. This is everything she has done since she got here, recorded from underneath: the car door, the gravel, the knock, the stairs. Each sound lights the room for as long as it lasts, and each time something behind him is nearer.
+- **The crystal.** He took it out of the transmitter so that nobody could ever answer. He lets her take it. Then he pulls out the headphone plug, and Ruth's humming comes out of the loudspeaker as loud as it will go, and the whole cave lights up. It comes up out of the pool and walks towards him. That is what he wanted.
+- **Up the roots,** with something coming up behind her, towards a grey patch of morning. She comes out under the tree. Everybody is standing in the yard with their backs to her, and Walter is beside his wife. Then they turn round.
 
 ### Chapter 7: Answer
 
@@ -283,15 +306,18 @@ There is a fourth ending for players who never once let the needle touch red.
 | The neural networks | The hunter, the people in the field and the director. See section 5 | Yes |
 | What it heard | After it gets you, the floor plan, your noises and the way it came | Yes |
 | The cats | One watches the Hush through walls. One wants to be let in. Can be petted, if she'll have you, and plays fetch | Yes |
-| The cottage | A porch light that never goes off, two doors to knock on, a blind that lights up | Yes, from outside |
-| The tree house | Up a climbing wall on the tree side, with a swing set against it | Yes |
+| The cottage | A porch light that never goes off, two doors to knock on, a blind that lights up, and in Chapter 5 the soundproofed rooms inside | Yes |
+| The tree house | Up a climbing wall on the tree side, with three swings running out past the spruce | Yes |
 | The woods | The real track behind the house, a footpath, a deer stand, a fallen tree, about a thousand trunks you can walk between | Yes |
 | The fire pit | Stones, chairs, a lantern you can put out. After dark it can be lit, once | Yes |
 | The Uprights | Copy your legs. Stand, walk, run or get down, and so do they | Yes |
 | The small shed | The square red-roofed building by the big tree, where he hung up everybody's coats. One has a hat on it, and boots. Read the note on the far wall and it will have moved | Yes |
 | The director | Watches where you are and plants something there. Frights are on a clock, so there is always quiet before one | Yes |
 | Tapes | Found through the house, replayable from the bag | Yes |
-| Chapters 5 to 7 | Written above | Next builds |
+| Playing as Ruth | Chapter 5. Different hands, different rules, the same farm in daylight | Yes |
+| The cave | Chapter 6. Sculpted limestone, water that shows every sound as a ring, and a light you have to make a noise to use | Yes |
+| The ears | They grow on the roots and turn towards you. What they hear, it hears | Yes |
+| Chapter 7 | Written above | Next build |
 
 ## 8. The farm
 
@@ -306,7 +332,7 @@ The game world follows the real place it is based on, from satellite measurement
 - **The patio.** A wide apron of pale concrete filling the corner between the house and the kitchen, with two round iron tables and a parasol. It has no walls.
 - **The shelter.** A long open shed on posts beyond the kitchen, for firewood, with the washing line behind it.
 - **The path.** Flagstones from the front steps along the right-hand side of the house to the side door and the kitchen.
-- **The tree house.** On four posts against a big spruce behind the patio, with a climbing wall on the tree side and a swing set fixed to the left of it.
+- **The tree house.** On four posts against a big spruce behind the patio, with a climbing wall on the tree side and a swing set running out past the spruce to the left, as you see it from the patio. An old pear tree stands behind it, on the lane side.
 - **The barn hill.** A grass ramp up to the big doors, held in on both sides by low walls of the same grey limestone that comes up everywhere else here.
 - **The fire pit.** At the tree line, straight back from the middle of the house, under one long low limb.
 - **The woods and the track.** The tree line is traced from winter aerial photographs, and the ground is laser survey. An old wide track runs through the trees about sixty metres behind the house, on a slightly raised bed with two ruts, with limestone breaking the surface in rows beside it.
@@ -323,6 +349,6 @@ The game never names the road, the town or the address.
 1. **Build 1:** prologue, Chapters 1 to 3, free roam.
 2. **Build 1.2:** the barn and spring house corrected, the woods, the track and the fire pit, Chapter 4, and the director.
 3. **Build 1.3:** the house, patio, kitchen wing, attic, cellar, barn hill, tree house and sheds rebuilt from aerial photographs, laser survey and video. The neural networks. A new opening. New voices.
-4. **Next:** Chapter 5, the cottage and the daytime farm as Ruth.
-5. **Then:** Chapter 6, the cave.
+4. **Build 1.4:** Chapter 5, the inside of the cottage and the daytime farm as Ruth.
+5. **Build 1.5:** Chapter 6, the cave. The pear tree and the swings. Every tree given a proper top, the cottonwood given roots that follow the ground, and a hunt through the whole game for missing walls and floating things.
 6. **Last:** Chapter 7, four endings and a harder "Noise Floor" mode.

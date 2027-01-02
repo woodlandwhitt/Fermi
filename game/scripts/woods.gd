@@ -55,7 +55,8 @@ func _under() -> void:
 		i += 1; var k: String = u[0]; var n: String = k if ms.has(k) else "%s_%d" % [k, i % 2]; var id := "%s_%d_%d" % [n, floori(u[1] / 14.0), floori(u[3] / 14.0)]
 		if not cells.has(id): cells[id] = [n, k, []]
 		var b := Basis(Vector3.UP, u[5]); if k in ["rock", "ledge"]: b = b * Basis(Vector3.RIGHT, sin(i * 1.7) * 0.18)
-		cells[id][2].append(Transform3D(b.scaled(Vector3.ONE * u[4]), Vector3(u[1], u[2] - (0.02 if k != "fern" else 0.0), u[3])))
+		var low: float = maxf(0.0, ms[n].get_aabb().position.y + 0.05) * u[4] if k != "fern" else 0.0   # some of them were grown from a little above their own roots
+		cells[id][2].append(Transform3D(b.scaled(Vector3.ONE * u[4]), Vector3(u[1], u[2] - low - (0.02 if k != "fern" else 0.0), u[3])))
 		if k in ["ledge", "rock"]: var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = (Vector3(1.6, 0.66, 0.7) if k == "ledge" else Vector3(0.5, 0.6, 0.4)) * u[4]; c.shape = s; c.position = Vector3(u[1], u[2] + 0.02, u[3]); c.rotation.y = u[5]; body.add_child(c)
 	for id in cells:
 		var q: Array = cells[id]; var m: MultiMeshInstance3D = W.multi(ms[q[0]], q[2], {"fern": 22.0, "sapling": 36.0, "bramble": 32.0, "stick": 26.0, "vine": 90.0, "rock": 70.0, "ledge": 90.0}[q[1]]); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; W.tiny[m] = m.visibility_range_end
@@ -79,7 +80,7 @@ void vertex(){ sd = MODEL_MATRIX[3].x*3.7+MODEL_MATRIX[3].z*5.1; } void fragment
 	for q in [[2.05, 205.0, "painted_wooden_chair_01"], [2.15, 262.0, "painted_wooden_chair_02"], [2.0, 322.0, "painted_wooden_chair_01"]]:
 		var a := deg_to_rad(q[1]); var at_: Vector3 = W.on(pit.x + sin(a) * q[0], pit.z + cos(a) * q[0], -0.02); var c: Node3D = W.prop(q[2], at_, 0.0, {"move": 1, "prompt": "Sit", "act": sit.bind(at_, a)}); chairs.append([c, a]); c.rotation_degrees.y = rad_to_deg(atan2(pit.x - at_.x, pit.z - at_.z))
 	seat = chairs[0][0].position; var lg: Node3D = W.prop("dead_tree_trunk", W.on(pit.x + 2.35, pit.z + 0.9, -0.06), 62.0, {"s": 0.62, "prompt": "Log", "act": func(): Game.toast.emit("Worn smooth in the middle. Years of one person.")}); lg.name = "log"
-	var st: Node3D = W.prop("tree_stump_01", W.on(pit.x + 2.75, pit.z - 1.5, -0.05), 40.0, {"s": 0.75, "prompt": "Stump", "act": func(): Game.toast.emit("Something has been burning its initials into it. They aren't letters.")}); st.name = "stump"; var hh: Node3D = W.prop("hatchet", W.on(pit.x + 2.75, pit.z - 1.5, 0.34), 20.0, {"roll": 62.0, "metal": true}); hh.name = "hatchet"
+	var st: Node3D = W.prop("tree_stump_01", W.on(pit.x + 2.75, pit.z - 1.5, -0.05), 40.0, {"s": 0.75, "prompt": "Stump", "act": func(): Game.toast.emit("Something has been burning its initials into it. They aren't letters.")}); st.name = "stump"; var hh: Node3D = W.prop("hatchet", W.on(pit.x + 2.75, pit.z - 1.5, 0.22), 20.0, {"roll": 62.0, "metal": true}); hh.name = "hatchet"
 	W.prop("modified_thermos", W.on(pit.x + 1.72, pit.z + 1.55, 0.0), 30.0, {"prompt": "Dad's thermos", "act": func(): Snd.at("drop_metal_0", pit, -16.0, 10.0, 1.5); Game.toast.emit("Coffee. Still warm.")})
 func can_light() -> bool: return Game.flag("ash") and W.cur.day < 0.1 and not Game.flag("ring") and (Game.chapter in [0, 1]) and W.tod != "dusk"
 func stir() -> void:
