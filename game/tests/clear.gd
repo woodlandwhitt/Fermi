@@ -10,7 +10,7 @@ func away(q: Vector3, b: AABB) -> float:
 	var e := b.end; var a := b.position
 	return Vector3(maxf(maxf(a.x - q.x, q.x - e.x), 0.0), maxf(maxf(a.y - q.y, q.y - e.y), 0.0), maxf(maxf(a.z - q.z, q.z - e.z), 0.0)).length()
 func _ready() -> void:
-	Game.test = true; Game.set_meta("fast", true); var m = load("res://main.tscn").instantiate(); add_child(m)
+	Game.test = true; Snd.mute = true; Game.set_meta("fast", true); var m = load("res://main.tscn").instantiate(); add_child(m)
 	while m.S == null or m.load_l.visible: await get_tree().process_frame
 	var W = m.W; var ms: Dictionary = W.things.pm; var L: Dictionary = {}; var boxes := []
 	L["leaning spruce"] = pts(ms.spruce, W.things.spruce_x); L["pine"] = pts(ms.pine, Transform3D(Basis.IDENTITY, W.on(-13.55, -2.95))); L["pear"] = pts(ms.pear, W.things.pear_x)   # headless, a MultiMesh forgets its transforms

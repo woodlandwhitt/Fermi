@@ -7,7 +7,7 @@ const PLAN := [
 	[[-5.76, 0.45, 1.3, 5.26, "front room"], [-2.14, 0.45, -3.51, 1.18, "hall"], [-5.76, -2.26, -3.51, 1.18, "study"], [0.75, 6.46, -3.51, 2.91, "den"], [3.32, 8.23, -9.73, -3.99, "kitchen"], [6.8, 8.4, -3.67, -0.85, "side door"], [0.75, 6.46, 3.25, 5.6, "porch"]],
 	[[-5.76, -2.26, 1.3, 5.26, "your room"], [-2.14, 0.45, -3.51, 5.26, "landing"], [-5.76, -2.26, -3.51, 1.18, "their room"], [0.75, 3.64, -3.51, -0.2, "sewing room"], [0.75, 3.64, -0.08, 2.91, "bathroom"], [3.76, 6.46, -3.51, 2.91, "spare room"], [0.75, 6.46, 3.25, 5.6, "balcony"]],
 	[[-5.76, 6.46, -3.51, 5.26, "attic"]]]
-const SAID := {"step": "You walked", "run": "You ran", "creak": "A floorboard", "breath": "You breathed", "gasp": "You gasped", "door": "A door", "drawer": "A drawer", "battery": "You changed the batteries", "alarm": "The clock", "tv": "The television", "ring": "The telephone", "chime": "The chimes", "drop": "Something landed", "tap": "The tap", "switch": "A switch", "chair": "A chair", "glass": "Glass", "knock": "A knock"}
+const SAID := {"step": "You walked", "run": "You ran", "creak": "A floorboard", "breath": "You breathed", "gasp": "You gasped", "door": "A door", "drawer": "A drawer", "battery": "You changed the batteries", "alarm": "The clock", "tv": "The television", "wings": "The birds going up", "ring": "The telephone", "chime": "The chimes", "drop": "Something landed", "tap": "The tap", "switch": "A switch", "chair": "A chair", "glass": "Glass", "knock": "A knock"}
 var K: Dictionary = {}       # the recording it is showing
 var live: Node = null        # or the thing itself, while it hunts
 var at := 0.0

@@ -40,7 +40,7 @@ static func wake(n: Node3D, kind: String) -> void:
 func setup() -> void:
 	if not people.is_empty(): return
 	for i in KIND.size(): var m := make(KIND[i]); add_child(m); var a: AnimationPlayer = m.find_children("*", "AnimationPlayer", true, false)[0]; a.play(["stand", "stand_b", "stand_c"][i % 3]); m.scale = Vector3.ONE * randf_range(0.96, 1.04); people.append({"n": m, "a": a, "p": Vector3.ZERO, "y": 0.0, "k": KIND[i], "act": true, "t": randf() * 3.0, "s": randf_range(0.8, 1.25), "mv": Vector3.ZERO, "since": 3.0, "th": randf() * 0.25})
-func place(i: int, x: float, z: float, y: float, act := true) -> void: var q: Dictionary = people[i]; q.p = Game.world.on(x, z); q.y = y; q.act = act; q.n.position = q.p; q.n.rotation.y = y; q.n.visible = act; q.n.reset_physics_interpolation()
+func place(i: int, x: float, z: float, y: float, act := true) -> void: var q: Dictionary = people[i]; q.p = Game.world.unstick(Game.world.on(x, z), 0.24); q.y = y; q.act = act; q.n.position = q.p; q.n.rotation.y = y; q.n.visible = act; q.n.reset_physics_interpolation()
 func pose(i: int, a: String) -> void: people[i].a.play(a, 0.0)
 func lit(p: Vector3) -> bool:   # is this one being looked at?
 	var c: Camera3D = get_viewport().get_camera_3d(); var d := c.global_position.distance_to(p); if d > 46.0: return true
@@ -59,7 +59,7 @@ func _physics_process(dt: float) -> void:
 		for k in L: if first.size() < tokens and people[k].since > 0.0: first.append(k)
 	for i in people.size():
 		var q: Dictionary = people[i]; if not q.act: continue
-		var d: float = Vector2(pp.x - q.p.x, pp.z - q.p.z).length(); near = minf(near, d)
+		var was: Vector3 = q.p; var d: float = Vector2(pp.x - q.p.x, pp.z - q.p.z).length(); near = minf(near, d)
 		if lit(q.p): seen += 1; q.since = 0.0; continue
 		q.since += dt
 		if d > 60.0: continue
@@ -79,6 +79,7 @@ func _physics_process(dt: float) -> void:
 			elif mode in ["turned", "ring"]: a = ["stare", "stare", "stand_c", "lean", "reach"].pick_random() if d < 9.0 else ["stand_b", "stare", "stand"].pick_random()
 			if d < 2.6 and mode != "ring": a = "reach"
 			q.a.play(a, 0.0); if d < 14.0: Snd.at("corn_%d" % (randi() % 7) if Game.world.mask(q.p.x, q.p.z).g > 0.5 else "step_leaves_%d" % (randi() % 7), q.p, -8.0, 16.0, 0.8)
+		if d < 34.0 and q.p.distance_squared_to(was) > 0.0000001: q.p = Game.world.squeeze(was, q.p, 0.25); q.p.y = Game.world.ground(q.p.x, q.p.z)
 		q.n.position = q.p; q.n.rotation.y = q.y; q.n.reset_physics_interpolation()
 		if d < 1.05 and q.since > 0.5 and mode != "ring" and min_d < 1.0: mode = "off"; Game.set_flag("crowd_got"); caught.emit(); return
 	Snd.bed("murmur", lerpf(-52.0, -13.0, smoothstep(16.0, 2.5, near))); if Snd.hush_goal < 0.05: Snd.fear = smoothstep(7.0, 1.5, near)

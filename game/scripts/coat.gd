@@ -56,7 +56,7 @@ func _physics_process(dt: float) -> void:
 			if an.current_animation != "run": an.play("run", 0.12)
 			var pv := Vector2(P.velocity.x, P.velocity.z).length(); var ahead: bool = P.global_position.distance_to(goal) < position.distance_to(goal) + 0.5
 			var s := 6.1 if d > 7.0 else (4.95 if d > 3.4 else (4.45 if pv > 3.6 and ahead else 5.4)); spd = lerpf(spd, minf(s, 2.0 + t * 3.0), dt * 5.0); an.speed_scale = clampf(spd / 4.6, 0.6, 1.25)
-			yaw = lerp_angle(yaw, atan2(to.x, to.z), dt * 8.0); position = w.woods.clear_of(position + to / maxf(d, 0.01) * spd * dt, 0.35); var pit: Vector3 = w.woods.pit; var fp := Vector2(position.x - pit.x, position.z - pit.z); if fp.length() < 1.25: fp = fp.normalized() * 1.25; position.x = pit.x + fp.x; position.z = pit.z + fp.y
+			yaw = lerp_angle(yaw, atan2(to.x, to.z), dt * 8.0); position = w.squeeze(position, w.woods.clear_of(position + to / maxf(d, 0.01) * spd * dt, 0.35), 0.28); var pit: Vector3 = w.woods.pit; var fp := Vector2(position.x - pit.x, position.z - pit.z); if fp.length() < 1.25: fp = fp.normalized() * 1.25; position.x = pit.x + fp.x; position.z = pit.z + fp.y
 			step += spd * dt; if step > 1.15: step = 0.0; Snd.at("step_leaves_%d" % (randi() % 7) if position.z < -19.0 else "step_grass_%d" % (randi() % 6), position, 4.0, 30.0, 0.7)
 			if d < 1.25: st = KILL; caught.emit(); return
 	position.y = w.ground(position.x, position.z); rotation.y = yaw

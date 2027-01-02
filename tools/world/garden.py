@@ -69,4 +69,38 @@ def pear():
                 lf=-u*.4+np.array([0,-.5,0])
                 if G.random()<.16 and not _card(W_,pts[j],lf,sd,.62,.62,.16): m.card(pts[j],lf,sd,.62,.62,2,1.,bend=.2)
     limb((0,-.3,0),(.06,1,-.04),3.6,.27,0,0.);P=np.array(m.V);print('pear',P.min(0).round(1),P.max(0).round(1));return m.obj('pear',['bark_grey','twigs','leaf_yellow'])
-clear();export(OUT+'garden.glb',[roots(),pear(),pine(),cotton()[0],spruce(_lean)]+standing());print(os.path.getsize(OUT+'garden.glb')/1e6)
+def yew(n,sx,sy,sz,cnt,card,pw=5.,seed=4,run=False,sag=0.):
+    """Clipped yew: a solid dark core, and a close skin of needle sprays lying the way the shears left them. A long hedge is square with its shoulders taken off; a mound is round.  run: the ends are open, so lengths of it join."""
+    G=np.random.default_rng(seed);m=Mesh();S=np.array([sx,sy,sz])
+    def skin(a,e):   # a point on the outside, and which way is out
+        d=np.array([math.cos(a)*math.cos(e),math.sin(e),math.sin(a)*math.cos(e)]);r=(abs(d[0])**pw+abs(d[1])**pw+abs(d[2])**pw)**(-1/pw);p=d*r;q=np.sign(p)*np.abs(p)**(pw-1)/S;return p*S,q/np.linalg.norm(q)
+    def put(p,o,k=1.):
+        p=p*(1+.025*math.sin(p[0]*3.1+seed)*math.sin(p[2]*2.7+p[1]*4.));t=np.cross(o,G.normal(size=3));t/=np.linalg.norm(t);up=o*G.uniform(.25,.6)+np.cross(o,t)*.8+np.array([0,.25,0]);up/=np.linalg.norm(up);s=np.cross(up,o);s/=np.linalg.norm(s)+1e-9;c=card*G.uniform(.75,1.25)*k;m.card(p-o*card*.42,up,s,c*.8,c,0,.10)
+    if run:   # one length of hedge, along x: sides and a flat top with soft edges
+        per=2*sy+2*sz
+        for i in range(cnt):
+            x=G.uniform(-sx,sx);u=G.uniform(0,per);R_=.16
+            if u<sy: y,z,o=u,sz,np.array([0,.12,1.])
+            elif u<sy+2*sz: y,z,o=sy,sz-(u-sy),np.array([0,1.,0])
+            else: y,z,o=sy-(u-sy-2*sz),-sz,np.array([0,.12,-1.])
+            c=max(0,y-(sy-R_))+max(0,abs(z)-(sz-R_))-R_
+            if c>0: y-=c*.45;z-=np.sign(z)*c*.45;o=o+np.array([0,.8,np.sign(z)*.8])
+            z*=1-.10*max(0,.35-y)/.35;put(np.array([x,y,z]),o/np.linalg.norm(o),1.25 if y>sy-.1 and G.random()<.25 else 1.)
+        a,b=sy-.10,sz-.10;V=[(x,y,z) for x in(-sx,sx) for y,z in((0,b*.9),(a-.1,b),(a,b-.1),(a,.1-b),(a-.1,-b),(0,-b*.9))]
+        b0=len(m.V)
+        for v in V: m.V.append(np.array(v));m.U.append((0,0));m.C.append((0,1,1,1))
+        for i in range(5): m.F.append((b0+i,b0+i+1,b0+i+7,b0+i+6));m.M.append(1)
+    else:
+        for i in range(cnt):
+            e=math.asin(G.uniform(0.,1.));p,o=skin(G.uniform(0,6.283),e);put(p,o)
+        N=18
+        for j in range(6):
+            for i in range(N):
+                b0=len(m.V)
+                for jj,ii in((j,i),(j,i+1),(j+1,i+1),(j+1,i)): p,_=skin(ii/N*6.283,min(jj/6*math.pi/2,1.569));m.V.append(p*.93);m.U.append((0,0));m.C.append((0,1,1,1))
+                m.F.append((b0,b0+1,b0+2,b0+3));m.M.append(1)
+    return m.obj(n,['needles_yew','hedge_core'])
+def lighter(n,src):
+    """The maple again for a distance: the same seed, so the same shape, with bigger and fewer leaves."""
+    return tree(n,7,6.8,.17,['bark','twigs','leaf_red'],depth=3,leafy=1.,nb=(13,6,0,0),tw=5,twig=1.7,crown=.24,spread=.55,sides=6)[0]
+clear();export(OUT+'garden.glb',[roots(),pear(),pine(),cotton()[0],spruce(_lean),lighter('maple_lo','maple'),yew('yew_run',.5,1.42,.55,620,.20,run=True),yew('yew_run_lo',.5,1.42,.55,110,.46,run=True,seed=6),yew('yew_end',.55,1.42,.55,620,.20,5.,7),yew('yew_end_lo',.55,1.42,.55,110,.46,5.,8),yew('yew_mound',1.95,2.15,2.75,3600,.24,2.35,9),yew('yew_mound_lo',1.95,2.15,2.75,420,.62,2.35,10),yew('yew_ball',.78,1.05,.70,900,.17,2.3,11)]+standing());print(os.path.getsize(OUT+'garden.glb')/1e6)

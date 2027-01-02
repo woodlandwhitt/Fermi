@@ -167,3 +167,10 @@ static func a7_lid(m) -> void:
 	var a := a7(m); var W = m.W; a._hub(); a._lean(); var me: Vector3 = W.on(a.H.position.x - 1.2, a.H.position.z + 0.9, 0.05); a7_it(a, a.H.position, me, "shh", 1.9); W.sky.set_shader_parameter("lid_dir", Vector3(0.55, 0.0, 0.84)); W.sky.set_shader_parameter("lid", 0.5); a7_thin(W); m.P.put(me, m.S.face(me, a.H.position), 18.0)
 static func a7_lid2(m) -> void: var a := a7(m); var W = m.W; a._hub(); a._look_up(); a.H.visible = false; W.sky.set_shader_parameter("lid_dir", Vector3(0.55, 0.0, 0.84)); W.sky.set_shader_parameter("lid", 0.50); a7_thin(W); m.P.put(W.on(1.0, 9.6, 0.05), 200.0, 12.0)
 static func a7_thin(W) -> void: W.env.volumetric_fog_enabled = false; W.env.fog_sky_affect = 0.0; W.env.fog_density *= 0.30; W.env.fog_height_density *= 0.3; W.env.ambient_light_energy *= 0.7
+# ---------------------------------------------------------------- the birds
+static func birds(m) -> void:
+	var B = m.W.homestead.buzz; Game.chapter = 1; B.set_process(false); var c: Vector3 = m.W.on(3.0, 14.0); B.visible = true
+	for v in B.birds:
+		v.n.visible = false; v.f.visible = true; var a: float = v.i * 0.8; v.f.position = c + Vector3(cos(a) * (3.0 + v.i * 0.5), 5.0 + v.i * 0.7, sin(a) * (3.0 + v.i * 0.5)); v.f.rotation = Vector3(0, a + 1.5, 0.25); B._wings(v.f, [0.24, 0.9, -0.5, 0.24][v.i % 4], [0.05, 0.3, -0.3, 0.05][v.i % 4])
+static func meal(m) -> void:
+	var B = m.W.homestead.buzz; Game.chapter = 1; B.dead.visible = true; for i in 4: var v: Dictionary = B.birds[i]; v.st = 3; v.f.visible = false; v.n.visible = true; v.n.position = B.meal + Vector3(cos(i * 1.7), 0, sin(i * 1.7)) * 1.2; v.n.position.y = m.W.ground(v.n.position.x, v.n.position.z); v.n.reset_physics_interpolation()

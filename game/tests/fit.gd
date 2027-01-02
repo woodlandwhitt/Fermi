@@ -3,7 +3,7 @@ extends Node
 var S   # the HUD looks for the story on the running scene, and here that is this
 func _ready() -> void:
 	var A := OS.get_cmdline_user_args(); var thumb := not "keys" in A; DirAccess.make_dir_recursive_absolute("/tmp/shots")
-	Game.test = true; Game.touch = thumb; Game.sets.quality = 0; Game.set_meta("fast", true); Game.sets.think = true; AudioServer.set_bus_mute(0, true); var m = load("res://main.tscn").instantiate(); add_child(m)
+	Game.test = true; Snd.mute = true; Game.touch = thumb; Game.sets.quality = 0; Game.set_meta("fast", true); Game.sets.think = true; AudioServer.set_bus_mute(0, true); var m = load("res://main.tscn").instantiate(); add_child(m)
 	RenderingServer.render_loop_enabled = false   # drawn only for the last few frames: needs --fixed-fps 60
 	while m.S == null or m.load_l.visible: await get_tree().process_frame
 	S = m.S; var H = m.hud; var P = m.P; P.cam.current = true; H.black.color.a = 0.0; Game.cine = false; for k in ["flashlight", "housekey"]: if not k in Game.inv: Game.inv.append(k)

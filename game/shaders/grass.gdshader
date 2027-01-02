@@ -6,7 +6,7 @@ uniform float sway = 0.12; uniform float far = 26.0; uniform float dry = 0.3; un
 varying vec3 c;
 void vertex(){
 	vec3 o = MODEL_MATRIX[3].xyz; vec3 w = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; float u = COLOR.r; float d = distance(o.xz, CAMERA_POSITION_WORLD.xz);
-	float k = smoothstep(far, far*0.72, d); VERTEX *= k;
+	float k = smoothstep(far, far*0.72, d); VERTEX.xz *= 1.0 + 0.75*smoothstep(8.0, far*0.8, d); VERTEX *= k;
 	float g = wind*(0.55+0.45*sin(wind_t*1.6 + o.x*0.35 + o.z*0.22)); vec3 q = vec3(0.86,0.0,0.5)*(g + 0.12*sin(wind_t*3.0+o.x*2.0+o.z*1.7)*(0.3+wind))*sway*u*u;
 	vec2 pd = w.xz - push.xz; float pl = length(pd); q += vec3(pd.x,-0.35,pd.y)/max(pl,0.05)*smoothstep(0.65,0.1,pl)*u*0.32;
 	VERTEX += (inverse(MODEL_MATRIX)*vec4(q*k,0.0)).xyz;

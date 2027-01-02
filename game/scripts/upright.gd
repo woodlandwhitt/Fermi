@@ -23,5 +23,5 @@ func _physics_process(dt: float) -> void:
 		stop(); Game.set_flag("upright_seen")
 	# it keeps the distance you keep: walk at it and it walks back into the trees
 	var pv: Vector3 = Game.player.velocity if Game.player else Vector3.ZERO; var toward := pv.dot(-v.normalized()) if v.length() > 0.1 else 0.0
-	if v.length() < 15.0 and toward > 0.5: position -= v.normalized() * toward * dt; position.y = Game.world.ground(position.x, position.z); an.play("walk", 0.3)
+	if v.length() < 15.0 and toward > 0.5: position = Game.world.squeeze(position, position - v.normalized() * toward * dt, 0.3); position.y = Game.world.ground(position.x, position.z); an.play("walk", 0.3)
 	elif an.current_animation == "walk": an.play("stand", 0.4)

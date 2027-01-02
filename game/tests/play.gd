@@ -13,7 +13,7 @@ func act(b) -> void: var a = b.get_meta("act"); await a.call()
 func go(p: Vector3, y := 0.0) -> void: m.P.put(p, y); await f(6)
 func shut() -> void: if Game.busy: m.hud.close_all(); await f(3)
 func _ready() -> void:
-	Game.test = true; Game.objective.connect(func(x): now = x; print("   goal: ", x)); Game.subtitle.connect(func(a, b, c): if b != "": print("   say: ", b.left(60))); m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
+	Game.test = true; Snd.mute = true; Game.objective.connect(func(x): now = x; print("   goal: ", x)); Game.subtitle.connect(func(a, b, c): if b != "": print("   say: ", b.left(60))); m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
 	step("built"); var W = m.W; var S = m.S
 	if "crash" in OS.get_cmdline_user_args(): await deaths(); return
 	if "five" in OS.get_cmdline_user_args(): await m.to_menu(); await f(10); m.start(5); Game.test = not "slow" in OS.get_cmdline_user_args(); await five(); print("PLAYED FIVE"); get_tree().quit(); return

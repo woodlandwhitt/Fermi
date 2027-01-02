@@ -220,7 +220,7 @@ def shed():
             for i in range(1,11):
                 t=i/11*L;k.beam('trim',(x0+d*t*.92,E-.14,z+.008),(x0+d*.0,E-.14-t,z+.008),.008,.028)
                 q=t/L;k.beam('trim',(x0,E-.14-t,z-.006),(x0+d*(L-t)*.46,E-.14-t+(L-t)*.5,z-.006),.008,.028);k.beam('trim',(x0+d*t*.92,E-.14,z-.006),(x0+d*(t+(L-t)*.0+0)*.92-d*t*.46,E-.14-t*.5,z-.006),.008,.028) if i%2 else None
-    k.box('brick_wall',-3.4,-.35,-3.05,-.30,.20,-2.78);k.box('brick_wall',.72,-.35,-3.05,3.7,.20,-2.78);k.box('flag',-.30,-.35,-3.05,.72,.06,-2.40)
+    k.box('flag',-.30,-.35,-3.05,.72,.06,-2.40)
     for q in((-.30,.06,-.18,2.14),(.58,.06,.70,2.14),(-.30,2.02,.70,2.16)): k.box('trim_peel',q[0],q[1],-2.44,q[2],q[3],-2.40,col=False)   # the door on the far side, set deep, with the pump beside it
     k.box('grey_wood',.86,.34,-2.72,1.95,.40,-2.44,col=False);[k.box('grey_wood',x,.0,-2.68,x+.05,.34,-2.48,col=False) for x in(.94,1.82)]
     for i in range(7): x=-3.5+i*1.15;[k.beam('grey_wood',(x,E,s*2.4),(x,R-.05,0),.05,.1) for s in(1,-1)]

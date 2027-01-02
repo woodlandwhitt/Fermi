@@ -2,7 +2,7 @@ extends Node
 ## Two checks nobody has the patience for. Can the thing in the house get everywhere it thinks it can, and does any object sit inside another one.
 var m
 func _ready() -> void:
-	Game.test = true; m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
+	Game.test = true; Snd.mute = true; m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
 	var W = m.W; var sp: PhysicsDirectSpaceState3D = W.get_world_3d().direct_space_state; var H = m.S.hush; var a := OS.get_cmdline_user_args(); for i in 5: await get_tree().physics_frame
 	if a.is_empty() or a[0] == "nav":
 		var e: PackedStringArray = H.E.split(" "); var bad := 0; var ex: Array[RID] = []; for k in W.doors: ex.append(W.doors[k].leaf.get_rid())

@@ -140,6 +140,10 @@ func _tricks() -> void:
 		["mom_sewing", "voice", true, false, ground, func(_p): hit("voice"); Snd.at("voice/r3", Vector3(2.4, 4.9, -2.0), 1.0, 30.0)],
 		["tap", "thing", true, false, func(p, _s): return p.y < 1.5 and p.y > -0.5 and W.zone_of(P.cam.global_position) != "kitchen" and not (W.tap_s and W.tap_s.playing), func(_p): hit("thing"); W.tap()],
 		["chairs", "thing", true, false, func(p, _s): return p.distance_to(Vector3(5.7, 0.2, -6.6)) > 6.0 and not view(Vector3(5.7, 1.0, -6.6)), _chairs],
+		["hedge_walk", "far", false, true, func(p, _s): return p.z < 19.4 and p.z > 10.5 and p.x > -4.0 and p.x < 2.6, _hedge_walk],
+		["mound_hand", "near", false, true, func(p, _s): var d: float = Vector2(p.x - W.things.mound.origin.x, p.z - W.things.mound.origin.z).length(); return d > 3.4 and d < 7.5, _mound_hand],
+		["wall_sitter", "far", false, true, func(p, _s): var d: float = Vector2(p.x + 9.2, p.z - 20.7).length(); return d > 9.0 and d < 24.0 and not view(W.on(-9.2, 20.7, 1.0)), func(_p): var y: float = W.ground(-9.2, 20.7) + 0.09; _place(Vector3(-9.2, y, 20.62), "sit", "far", Vector3(-9.2, 0, 30.0), "ruth", {"y": y, "near": 7.0, "glow": 0.5})],
+		["birds_up", "thing", false, true, func(p, _s): var b: Buzzards = W.homestead.buzz; return b.visible and b.at in ["barn", "house", "spring", "lane", "porch", "path"] and b.flushed <= 0.0 and b.birds[0].n.visible and b.birds[0].n.position.distance_to(p) < 30.0, _birds_up],
 		["window_g", "near", true, true, func(p, _s): return p.y < 1.5 and p.y > -0.5, func(p): _at_window(p, "boy")],
 		["window_u", "near", true, true, ups, func(p): _at_window(p, "farmer")],
 		["window_m", "near", true, true, yes, func(p): _at_window(p, "meter")],
@@ -212,6 +216,30 @@ func _far(pp: Vector3, kind: String) -> void:   # somewhere at the edge of what 
 		var a := randf_range(-0.62, 0.62); var d := randf_range(17.0, 25.0) * (0.75 if W.tod == "deep" else 1.0); var p: Vector3 = pp + (f * cos(a) + r * sin(a)) * d
 		if W.space_at(p + Vector3(0, 0.8, 0)) in ["yard", "woods", "field"] and not W.paved(p.x, p.z): _place(p, ["stand", "stand_c", "stare", "stand_b"].pick_random(), "far", pp if randf() < 0.6 else p + (p - pp), kind); return
 	next_t = 5.0; Game.seen.pop_back()
+## Somebody on the far side of the hedge, keeping level with you. All there is to see is the head and the shoulders. It stops when you stop.
+func _hedge_walk(p: Vector3) -> void:
+	var z := 21.75; var x := clampf(p.x + (2.6 if p.x < -1.0 else -2.6), -4.2, 2.0); _place(W.on(x, z), "walk", "hold", Vector3(p.x, 0, z), "farmer", {"glow": 0.45, "y": W.ground(x, z) - 0.02}); var t := 0.0; var told := false; var go := 0.0; var st := 0.0; var got := false
+	while t < 16.0 and man_mode == "hold" and not S.dying:
+		var dt := get_process_delta_time(); t += dt; var pp: Vector3 = P.global_position; var want := clampf(pp.x, -4.4, 2.2) - man.position.x; go = lerpf(go, clampf(want * 1.6, -1.5, 1.5) if absf(P.velocity.x) > 0.3 else 0.0, 1.0 - exp(-dt * 5.0))
+		man.position.x += go * dt; man.position.y = W.ground(man.position.x, z) - 0.02; man_l.global_position = man.position + Vector3(0, 1.75, -0.8); st += absf(go) * dt; if st > 0.72: st = 0.0; _tread(man.position)
+		var mv := absf(go) > 0.15; man.rotation.y = lerp_angle(man.rotation.y, signf(go) * PI / 2 if mv else atan2(pp.x - man.position.x, pp.z - z), 1.0 - exp(-dt * (6.0 if mv else 2.2))); var an := "walk" if mv else "stare"
+		if man_a.current_animation != an: man_a.play(an, 0.3)
+		if man_seen > 0.3 and not told: told = true; hit("far"); Snd.ui("hit_b", -9.0, 0.7, "SFX")
+		if man_seen > 3.4 or pp.z > 18.7 and man_seen > 0.4: got = true; break
+		await get_tree().process_frame
+	if man_mode != "hold": return
+	if got:   # it goes down behind the hedge, straight down, and then the hedge moves, nearer
+		for i in 12: man.position.y -= 0.13; await get_tree().process_frame
+		for i in 4: Snd.at("step_leaves_%d" % i, W.on(lerpf(man.position.x, clampf(P.global_position.x, -4.4, 2.2), (i + 1) / 4.0), 20.7, 0.6), 3.0, 18.0, 0.7); await later(0.16)
+		P.shake = 0.12
+	_dismiss()
+## The big round yew is hollow, like they all are. There is room in it for somebody.
+func _mound_hand(p: Vector3) -> void:
+	var c: Vector3 = W.things.mound.origin; var d := (p - c) * Vector3(1, 0, 1); d = d.normalized(); var q := c + d * 1.25; _place(Vector3(q.x, W.ground(q.x, q.z) - 0.12, q.z), "reach", "wait", p, "ruth", {"y": W.ground(q.x, q.z) - 0.12, "hold": 1.25, "close": 2.3, "glow": 0.5, "go": d * -1.3, "snd": "step_leaves_2", "sting": "hit_b", "wait": 40.0})
+## They all go up, and then you hear what put them up. It is running, and it goes round behind you.
+func _birds_up(p: Vector3) -> void:
+	hit("thing"); W.homestead.buzz.flush("it"); await later(1.9); var b: Vector3 = P.cam.global_basis.z * Vector3(1, 0, 1); var r := b.cross(Vector3.UP)
+	for i in 9: _tread(P.global_position + b.normalized() * (5.5 - 0.15 * i) + r.normalized() * (i - 4) * 1.5); await later(0.19)
 ## On its hands and knees, across in front of you, much too fast.
 func _crawler(pp: Vector3) -> void:
 	var f: Vector3 = (-P.cam.global_basis.z * Vector3(1, 0, 1)).normalized(); var r := f.cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0); var a := pp + f * 11.0 - r * 9.0; var b := pp + f * 9.0 + r * 11.0
@@ -295,7 +323,8 @@ func _place(p: Vector3, pose: String, mode: String, look_at_: Vector3, kind := "
 	if man == null or man_kind != kind or not is_instance_valid(man): if man: man.queue_free()
 	if man == null or man_kind != kind or not is_instance_valid(man) or man.is_queued_for_deletion(): man = load("res://scripts/crowd.gd").make(kind); add_child(man); man_a = man.find_children("*", "AnimationPlayer", true, false)[0]; man_kind = kind; for m: MeshInstance3D in man.find_children("*", "MeshInstance3D", true, false): m.layers = 1 | 1 << 10
 	if man_l == null: man_l = OmniLight3D.new(); man_l.light_cull_mask = 1 << 10; man_l.light_color = Color(0.62, 0.72, 0.92); man_l.omni_range = 2.6; man_l.light_specular = 0.0; add_child(man_l)
-	man_o = o; man_id = now_id; now_id = ""; man.visible = true; var q: Vector3 = p if o.has("y") else W.woods.clear_of(p, 0.3); man.position = Vector3(p.x, o.y, p.z) if o.has("y") else W.on(q.x, q.z, -0.02); man.rotation.y = atan2(look_at_.x - q.x, look_at_.z - q.z); man_a.speed_scale = 1.0; man_a.play(pose, 0.0); man_a.seek(0.03 if pose in ["press", "peek", "sit", "lie", "fours"] else 0.5, true); man.reset_physics_interpolation(); man_mode = mode; man_t = 0.0; man_seen = 0.0
+	man_o = o; man_id = now_id; now_id = ""; man.visible = true; var q: Vector3 = p if o.has("y") else W.woods.clear_of(p, 0.3); if not o.has("y"): q = W.unstick(W.on(q.x, q.z), 0.24)
+	man.position = Vector3(p.x, o.y, p.z) if o.has("y") else W.on(q.x, q.z, -0.02); man.rotation.y = atan2(look_at_.x - q.x, look_at_.z - q.z); man_a.speed_scale = 1.0; man_a.play(pose, 0.0); man_a.seek(0.03 if pose in ["press", "peek", "sit", "lie", "fours"] else 0.5, true); man.reset_physics_interpolation(); man_mode = mode; man_t = 0.0; man_seen = 0.0
 	man_l.visible = o.has("glow"); man_l.light_energy = o.get("glow", 0.0); man_l.global_position = man.position + man.basis.z * 0.9 + Vector3(0, 1.75, 0)
 func _dismiss() -> void:
 	man_mode = ""; if man: man.visible = false

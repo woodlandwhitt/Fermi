@@ -123,7 +123,7 @@ func _fences() -> void:
 	var bush := []; for i in 5: bush.append(Transform3D(Basis(Vector3.UP, i * 1.7).scaled(Vector3(0.95, 1.1 - 0.12 * i, 0.95)), W.on(-24.9 + 0.3 * cos(i * 1.4), 20.9 + 0.25 * sin(i * 1.4), 0.0)))
 	for i in 4: bush.append(Transform3D(Basis(Vector3.UP, i * 1.5).scaled(Vector3(1.25, 1.3 - 0.15 * i, 1.25)), W.on(-7.45 + 0.14 * cos(i * 1.57), 5.9 + 0.14 * sin(i * 1.57), 0.0)))   # the round evergreen by the corner of the house
 	W.soft.append(W.multi(W.things.pm.hedge_lo, bush, 80.0)); var red := []; for i in 5: red.append(Transform3D(Basis(Vector3.UP, i * 1.3).scaled(Vector3(0.17, 0.15, 0.17)), W.on(-7.0 + 0.2 * cos(i * 1.25), 4.3 + 0.2 * sin(i * 1.25), -0.05)))
-	W.soft.append(W.multi(W.things.pm.maple, red, 60.0))
+	W.multi(W.things.pm.maple, red, 9.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var rl: MultiMeshInstance3D = W.multi(W.things.pm.maple_lo, red, 60.0); rl.visibility_range_begin = 9.0; rl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 var link_m: StandardMaterial3D
 var tall: Mesh
 func _link(runs: Array, hi: float) -> StaticBody3D:   # chain link on iron posts
@@ -173,13 +173,15 @@ func _trees() -> void:
 	var l: Array = W.lay.leaner; var lp := Vector3(l[0], l[1], l[2]); var y: Mesh = ms.maple.duplicate(); var lm: ShaderMaterial = Mats.surface("leaf_yellow").duplicate(); lm.set_shader_parameter("tint", Color(0.72, 0.86, 0.42))   # the one beside the spring house, three trunks, all leaning the same way
 	for i in y.get_surface_count(): if y.surface_get_material(i) == Mats.surface("leaf_red"): y.surface_set_material(i, lm)
 	var xs := []; for q in [[0.30, 0.2, 1.0, 0.0], [0.16, 1.3, 0.88, 0.32]]: xs.append(Transform3D(Basis(Vector3(cos(q[1]), 0, sin(q[1])), q[0]) * Basis(Vector3.UP, q[1] * 3.0) * Basis().scaled(Vector3.ONE * q[2]), lp + Vector3(q[3], -0.1, q[3] * 0.5)))
-	W.multi(y, xs, 160.0); W._trunk(b, lp, 0.38)
+	W.multi(y, xs, 21.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var yl: Mesh = ms.maple_lo.duplicate()   # near, the real thing. Far off, and for its shadow, a lighter one of the same shape
+	for i in yl.get_surface_count(): if yl.surface_get_material(i) == Mats.surface("leaf_red"): yl.surface_set_material(i, lm)
+	var far_: MultiMeshInstance3D = W.multi(yl, xs, 160.0); far_.visibility_range_begin = 21.0; far_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var sh: MultiMeshInstance3D = W.multi(yl, xs, 60.0); sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; W._trunk(b, lp, 0.38)
 func _snag() -> void:
 	var s: Array = W.lay.snag; var o := Vector3(s[0], s[1], s[2]); var B := Basis(Vector3.UP, 0.6); W.multi(W.things.pm.snag, [Transform3D(B, o)], 260.0); var b := StaticBody3D.new(); add_child(b); W._trunk(b, o, 0.4); var pts := []
 	for q in JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/perch.json")): pts.append(o + B * Vector3(q[0], q[1], q[2]))
 	buzz = Buzzards.new(); add_child(buzz); buzz.setup(W, pts)
-	var t: StaticBody3D = W.box_body(o + Vector3(0, 1.2, 0), Vector3(1.0, 2.4, 1.0)); W.act_on(t, "Dead tree", func(): Game.toast.emit("They don't leave. They don't even open their wings." if buzz.at == "tree" else "Every branch is bare. You never heard them go."))
-	W.note(o + B * Vector3(0.0, 1.55, 0.42), Vector3(0, rad_to_deg(0.6), -2.0), "The birds", "Buzzards have no voice box. Look it up. They can't so much as croak.\n\nIt has taken every other bird on this place. It has never touched one of them.\n\nThey always know where it is. They look at the worst thing there is and they don't look away.\n\nWatch which way they're facing.\n\nIf they're all facing you, stand very still.", "birds", Vector2(0.24, 0.32))
+	var t: StaticBody3D = W.box_body(o + Vector3(0, 1.2, 0), Vector3(1.0, 2.4, 1.0)); W.act_on(t, "Dead tree", func(): Game.toast.emit("They shuffle along the branch and look at you. None of them makes a sound. They can't." if buzz.at == "tree" else "Every branch is bare. They've gone somewhere they like better."))
+	W.note(o + B * Vector3(0.0, 1.55, 0.42), Vector3(0, rad_to_deg(0.6), -2.0), "The birds", "Buzzards have no voice box. Look it up. They can't so much as croak.\n\nIt has taken every other bird on this place. It has never touched one of them.\n\nThey always know where it is. They look at the worst thing there is and they don't look away.\n\nWatch which way they're facing. By day, watch where they circle.\n\nAnd if they all go up at once, and it wasn't you, then it was something else.\n\nIf they're all facing you, stand very still.", "birds", Vector2(0.24, 0.32))
 func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d(); if cam == null: return
 	var p := cam.global_position; var dc := p.distance_to(lamp.position); var day: float = W.cur.get("day", 0.0); var near := dc < 120.0

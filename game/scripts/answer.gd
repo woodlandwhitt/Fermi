@@ -205,7 +205,7 @@ func _dishes() -> void:
 ## It goes round the outside of them, towards whoever is making that noise.
 func _stuck(d: float, h: float) -> void:
 	var to: Vector3 = P.global_position - mid; var in_ := Vector2(to.x, to.z).length() < RING + 0.9; var want := atan2(to.x, to.z) if in_ and Vector2(to.x, to.z).length() > 0.3 else -PI / 2; ang = rotate_toward(ang, want, d * 0.55)
-	var R := lerpf(5.6, RING + 0.45, h) if in_ else 6.4; var g: Vector3 = W.on(mid.x + sin(ang) * R, mid.z + cos(ang) * R); var v := g - H.position; v.y = 0.0; var l := v.length(); var sp := 1.3 + 2.2 * h; if l > 0.06: H.position += v / l * minf(l, sp * d); H.position.y = W.ground(H.position.x, H.position.z)
+	var R := lerpf(5.6, RING + 0.45, h) if in_ else 6.4; var g: Vector3 = W.on(mid.x + sin(ang) * R, mid.z + cos(ang) * R); var v := g - H.position; v.y = 0.0; var l := v.length(); var sp := 1.3 + 2.2 * h; if l > 0.06: H.position = W.squeeze(H.position, H.position + v / l * minf(l, sp * d), 0.3); H.position.y = W.ground(H.position.x, H.position.z)
 	H.yaw = lerp_angle(H.yaw, atan2(mid.x - H.position.x, mid.z - H.position.z), 1.0 - exp(-d * 4.0)); H.rotation.y = H.yaw; H._play("walk_out" if l > 0.35 and h < 0.55 else ("charge" if h > 0.72 else ("listen" if h > 0.35 else "idle_out")), 0.8); Snd.hush_goal = h * 0.95 if in_ else 0.0; Snd.fear = h
 	for i in 13: var q: Dictionary = K.people[i]; var a: String = "lean" if h > 0.3 and q.p.distance_to(H.position) < 1.7 else ["stand", "stand_b", "stare"][i % 3]; if q.a.assigned_animation != a: q.a.play(a, 0.25)
 const SPEECH := ["n701", "n702", "n703", "n704", "n705", "n706", "n707"]
@@ -305,7 +305,7 @@ func _swing(i: int, rest_: Transform3D) -> void:
 ## It comes at a run, and then it stands there with its hand out, and waits for her to finish.
 func _arrive(d: float) -> void:
 	if not H.visible: H.position = W.on(-11.0, 13.5); H.visible = true; H.heed.active = true; H.st = Hush.OFF; H.reset_physics_interpolation()
-	var v: Vector3 = P.global_position - H.position; v.y = 0.0; var l := v.length(); var sp := 4.4 if l > 5.0 else (1.5 if l > 2.1 else 0.0); H.yaw = lerp_angle(H.yaw, atan2(v.x, v.z), 1.0 - exp(-d * 5.0)); H.rotation.y = H.yaw; if sp > 0.0: H.position += v / l * sp * d; H.position.y = W.ground(H.position.x, H.position.z)
+	var v: Vector3 = P.global_position - H.position; v.y = 0.0; var l := v.length(); var sp := 4.4 if l > 5.0 else (1.5 if l > 2.1 else 0.0); H.yaw = lerp_angle(H.yaw, atan2(v.x, v.z), 1.0 - exp(-d * 5.0)); H.rotation.y = H.yaw; if sp > 0.0: H.position = W.squeeze(H.position, H.position + v / l * sp * d, 0.3); H.position.y = W.ground(H.position.x, H.position.z)
 	H._play("charge" if sp > 3.0 else ("walk_out" if sp > 0.0 else "listen"), 1.1); Snd.hush_goal = 0.5 * smoothstep(9.0, 2.0, l); Snd.fear = smoothstep(12.0, 2.0, l)
 ## Nothing is making any noise now but her heart. It gets down on its haunches to hear it.
 func _inspected() -> void:

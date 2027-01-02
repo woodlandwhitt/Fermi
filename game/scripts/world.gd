@@ -12,6 +12,7 @@ var lay: Dictionary
 var H: PackedFloat32Array
 var M: PackedByteArray
 var K: PackedFloat32Array   # metres from the old track and from the footpath, two numbers a cell
+var cot_inv := Transform3D()   # kept, because the grass asks from another thread, and a node can't answer there
 var woods: Woods
 var story: Node
 var dims: Dictionary
@@ -110,7 +111,7 @@ func space_at(p: Vector3) -> String:
 	if woods and woods.in_smoke(p): return "shed"
 	var w: Vector3 = wagon_x.affine_inverse() * p; if absf(w.x) < 4.7 and absf(w.z) < 3.5 and w.y > -0.5 and w.y < 3.5: return "shed"
 	if p.x < -8.0 and p.x > -16.0 and p.z < -7.0: var t: Vector3 = tree_x.affine_inverse() * p; if t.x > -1.75 and t.x < 1.25 and absf(t.z) < 1.4 and t.y > 2.3 and t.y < 5.0: return "shed"
-	if p.x < -15.0 and p.z < -14.0: var q: Vector3 = things.cottage.transform.affine_inverse() * p; if q.x > -4.6 and q.x < 4.6 and q.z > 2.1 and q.z < 4.2: return "porch"
+	if p.x < -15.0 and p.z < -14.0: var q: Vector3 = cot_inv * p; if q.x > -4.6 and q.x < 4.6 and q.z > 2.1 and q.z < 4.2: return "porch"
 	var m := mask(p.x, p.z)
 	if p.z < -28.0 and p.x < 95.0 and (m.b > 0.4 or absf(track(p.x, p.z)) < 3.5) or m.b > 0.6 and Vector2(p.x - lay.cottonwood[0], p.z - lay.cottonwood[2]).length() > 9.0: return "woods"
 	return "field" if m.g > 0.5 and Vector2(p.x - lay.pool[0], p.z - lay.pool[2]).length() > 4.0 else "yard"
@@ -147,7 +148,7 @@ func paved(x: float, z: float) -> bool:   # nothing grows here
 	if x > 19.8 and x < 28.0 and z > 7.2 and z < 18.2 and fposmod(x * 5.1 + z * 9.7, 1.0) < 0.88: return true    # and where the dog was kept
 	for e in [[shed_x, 3.9, 2.6], [wagon_x, 4.8, 3.6], [woods.smoke_x if woods else shed_x, 2.3, 2.2]]: var s: Vector3 = e[0].affine_inverse() * Vector3(x, 0, z); if absf(s.x) < e[1] and absf(s.z) < e[2]: return true
 	var l: Vector3 = wagon_x.affine_inverse() * Vector3(x, 0, z); if l.x > -4.5 and l.x < 1.4 and l.z > 3.4 and l.z < 4.6: return true
-	if things.has("cottage"): var q: Vector3 = things.cottage.transform.affine_inverse() * Vector3(x, 0, z); if q.x > -4.8 and q.x < 8.9 and q.z > -4.4 and q.z < 2.35 or q.x > -4.8 and q.x < 4.7 and q.z > 0.0 and q.z < 4.35: return true
+	if things.has("cottage"): var q: Vector3 = cot_inv * Vector3(x, 0, z); if q.x > -4.8 and q.x < 8.9 and q.z > -4.4 and q.z < 2.35 or q.x > -4.8 and q.x < 4.7 and q.z > 0.0 and q.z < 4.35: return true
 	return false
 func inside(p: Vector3) -> bool: return space_at(p) in ["room", "hall", "closet", "bath", "cellar", "attic", "padded", "cave"]
 # ---- sky and light
@@ -195,7 +196,8 @@ func set_tod(n: String, secs := 0.0) -> void:
 		_apply(), 0.0, 1.0, secs)
 func _apply() -> void:
 	sky.set_shader_parameter("top", cur.top); sky.set_shader_parameter("hor", cur.hor); sky.set_shader_parameter("stars", cur.stars); sky.set_shader_parameter("clouds", cur.clouds); sky.set_shader_parameter("moon", cur.moon); sky.set_shader_parameter("sun_glow", cur.glow); sky.set_shader_parameter("moon_dir", Vector3(cur.dir).rotated(Vector3.UP, deg_to_rad(-48.0)))
-	sun.light_color = cur.lc; sun.look_at_from_position(Vector3(cur.dir).rotated(Vector3.UP, deg_to_rad(-48.0)) * 50.0, Vector3.ZERO); _amb()
+	sun.light_color = cur.lc; sun.light_specular = lerpf(0.10, 0.6, cur.day)   # the moon was lighting the tin roof like a lamp
+	sun.look_at_from_position(Vector3(cur.dir).rotated(Vector3.UP, deg_to_rad(-48.0)) * 50.0, Vector3.ZERO); _amb()
 	env.fog_light_color = cur.fc; env.fog_density = cur.fd * fog_mul; env.fog_sky_affect = 0.75; env.volumetric_fog_albedo = Color(0.85, 0.88, 0.92); env.volumetric_fog_density = cur.fd * 0.55 * fog_mul; env.volumetric_fog_length = 48.0; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_anisotropy = 0.35
 	if things.has("ridge"): things.ridge.set_shader_parameter("hor", cur.hor); things.ridge.set_shader_parameter("day", cur.day)
 	Snd.day = cur.day; Snd.insects = cur.ins; far_corn(false); far_trees()
@@ -225,6 +227,8 @@ func zone_of(p: Vector3) -> String:
 func put_zone(n: Node3D, z: String) -> void:
 	if not zoned.has(z): zoned[z] = []
 	zoned[z].append(n)
+var in_g := false        # whether the rooms are drawn from outside. Once they are, they stay a little longer, so that standing on the line doesn't flicker
+var in_k := false
 func _zones(c: Vector3) -> void:
 	var z := zone_of(c); var v := {"yard": true}; var dh := Vector2(c.x - 0.35, c.z - 0.9).length(); var db := (barn_x.affine_inverse() * c); var ds := (shed_x.affine_inverse() * c); v[z] = true; var hall := c.x < 0.5 and c.x > -2.3
 	match z:
@@ -233,7 +237,7 @@ func _zones(c: Vector3) -> void:
 		"upper": v["ground"] = hall or c.z > 3.0 and c.x > 0.7; v["attic"] = c.x > -1.6 and c.x < 0.5 and c.z > 0.8
 		"attic": v["upper"] = c.x > -2.6 and c.x < 2.2
 		"cellar": v["yard"] = doors.crawl.is_open or cur.day > 0.3; v["ground"] = doors.cellar.is_open and c.x < 0.3 or c.x < -1.0 and c.z > -2.6 and c.z < 2.2
-		"yard": v["ground"] = dh < near_in; v["upper"] = dh < near_in; v["kitchen"] = Vector2(c.x - 5.8, c.z + 6.5).length() < near_in; v["cellar"] = doors.crawl.is_open and dh < 13.0 or c.x > 0.4 and c.z > 2.9 and c.z < 12.0 and c.x < 9.0 and c.y < 2.4
+		"yard": var nk := Vector2(c.x - 5.8, c.z + 6.5).length(); in_g = dh < near_in + (2.0 if in_g else 0.0); in_k = nk < near_in + (2.0 if in_k else 0.0); v["ground"] = in_g; v["upper"] = in_g; v["kitchen"] = in_k; v["cellar"] = doors.crawl.is_open and dh < 13.0 or c.x > 0.4 and c.z > 2.9 and c.z < 12.0 and c.x < 9.0 and c.y < 2.4
 	v["stable"] = v.has("stable") or (z in ["yard", "loft"] and absf(db.x) < 19 and absf(db.z) < 16); v["loft"] = v.has("loft") or (z in ["yard", "stable"] and absf(db.x) < 17 and absf(db.z) < 15); v["shed"] = v.has("shed") or (z in ["yard", "ground", "upper", "kitchen"] and Vector2(ds.x, ds.z).length() < 15.0)
 	v["white"] = v.has("white") or z in ["yard", "ground", "upper"] and Vector2(c.x - wagon_x.origin.x, c.z - wagon_x.origin.z).length() < 15.0; v["tree"] = v.has("tree") or z == "yard" and Vector2(c.x - tree_x.origin.x, c.z - tree_x.origin.z).length() < 12.0
 	for k in zoned:
@@ -263,7 +267,30 @@ func _buildings() -> void:
 	var o := _glb("outbuildings"); add_child(o); Mats.dress(o); things.outb = o
 	for k in [["Wagon", "wagon"], ["Cottage", "cottage"], ["Treehouse", "thouse"], ["Shelter", "shelter"], ["Doghouse", "doghouse"]]:
 		for c in o.find_children(k[0] + "*", "", true, false): if c.get_parent() == o: things[{"thouse": "treehouse"}.get(k[1], k[1])] = c; place.call(c, k[1])
-	wagon_x = things.wagon.transform; tree_x = things.treehouse.transform; for q in [h, b, s, o]: Mats.shadows(q)
+	cot_inv = things.cottage.transform.affine_inverse(); wagon_x = things.wagon.transform; tree_x = things.treehouse.transform; for q in [h, b, s, o]: Mats.shadows(q)
+# ---- nothing walks through anything
+var body_q: PhysicsShapeQueryParameters3D
+func _body(r: float) -> PhysicsShapeQueryParameters3D:
+	if body_q == null: body_q = PhysicsShapeQueryParameters3D.new(); var c := CylinderShape3D.new(); c.height = 1.3; body_q.shape = c; body_q.collision_mask = 1; body_q.margin = 0.0
+	body_q.shape.radius = r; body_q.exclude = [Game.player.get_rid()] if Game.player else []; return body_q
+## From a to b for something r wide, sliding along whatever is in the way: a wall, a hedge, a shut door, a parked car.
+func squeeze(a: Vector3, b: Vector3, r := 0.28) -> Vector3:
+	var from := a; var sp := get_world_3d().direct_space_state; var q := _body(r); var up := Vector3(0, 1.05, 0); var mo := Vector3(b.x - a.x, 0, b.z - a.z); if mo.length_squared() < 0.000001: return b
+	for i in 2:
+		q.transform = Transform3D(Basis(), a + up); q.motion = mo; var k := sp.cast_motion(q); if k[0] >= 1.0: a += mo; break
+		if i == 0 and k[0] <= 0.0: q.motion = Vector3.ZERO; var out := unstick(a, r); if out.distance_squared_to(a) > 0.0001: return Vector3(move_toward(a.x, out.x, 0.06), b.y, move_toward(a.z, out.z, 0.06))   # already in something. Ease out of it
+		q.transform.origin = a + up + mo * k[1]; q.motion = Vector3.ZERO; var h := sp.get_rest_info(q); a += mo * k[0]; if h.is_empty(): break
+		var n := Vector3(h.normal.x, 0, h.normal.z); if n.length() < 0.2: break
+		n = n.normalized(); mo = mo * (1.0 - k[0]); mo -= n * minf(0.0, mo.dot(n)); a += n * 0.004
+	q.motion = Vector3.ZERO; q.transform.origin = Vector3(a.x, ground(a.x, a.z) if absf(ground(a.x, a.z) - b.y) < 0.9 else b.y, a.z) + up; if sp.intersect_shape(q, 1).is_empty(): return Vector3(a.x, b.y, a.z)
+	var free := unstick(from, r); return from if free == from else Vector3(move_toward(from.x, free.x, 0.06), b.y, move_toward(from.z, free.z, 0.06))   # the ground may have dropped away and put its knees in a step. Or it was in something already, and has to ease out
+## The nearest place to p where something r wide can stand without being inside anything.
+func unstick(p: Vector3, r := 0.28) -> Vector3:
+	var sp := get_world_3d().direct_space_state; var q := _body(r); q.motion = Vector3.ZERO; var up := Vector3(0, 1.05, 0); q.transform = Transform3D(Basis(), p + up); if sp.intersect_shape(q, 1).is_empty(): return p
+	for d in [0.15, 0.3, 0.5, 0.75, 1.05, 1.4, 1.9, 2.5, 3.2]:
+		for i in 12:
+			var o: Vector3 = p + Vector3(cos(i * TAU / 12.0), 0, sin(i * TAU / 12.0)) * d; o.y = p.y + ground(o.x, o.z) - ground(p.x, p.z); q.transform.origin = o + up; if sp.intersect_shape(q, 1).is_empty(): return o
+	return p
 func hereabouts() -> Vector3: return Game.player.global_position if Game.player else Vector3.ZERO
 func barn(p: Vector3) -> Vector3: return barn_x * p
 func shed(p: Vector3) -> Vector3: return shed_x * p
@@ -274,6 +301,8 @@ func _leaves() -> void:
 	gt.free(); things.dm = ms
 func _door(par: Node3D, e: Array) -> void:
 	var d := Door.new(); par.add_child(d); d.position = e[2]; d.setup(things.dm[e[1]], e[5], e[3], e[4]); doors[e[0]] = d; d.name = "Door_" + e[0]
+	var w := d.global_position; if w.x > -5.5 and w.x < 6.2 and w.z > -3.2 and w.z < 4.9 and w.y > -3.0 and w.y < 7.0 and not e[0] in ["front", "rear", "crawl"]:
+		for m in d.find_children("*", "MeshInstance3D", true, false): m.visibility_range_end = 18.0   # a door between two rooms can't be seen from across the yard
 	if String(e[0]).begins_with("stable"):   # the ones under the overhang are red
 		for m in d.find_children("*", "MeshInstance3D", true, false): for i in m.mesh.get_surface_count(): if m.mesh.surface_get_material(i).resource_name in ["barn_white", "barn_wood"]: m.set_surface_override_material(i, Mats.surface("red_door"))
 var rear_mode := "bolt"   # bolt: from the inside only. held: something has the handle. open: anybody
@@ -478,7 +507,7 @@ func _plants() -> void:
 	g2.free(); things.pm = ms; for c in rooms.coats: c.mesh = ms.hung_coat
 	var cells := {}; var body := StaticBody3D.new(); add_child(body)
 	for t in lay.trees:
-		var lo: bool = String(t[3]).ends_with("_lo"); var z := 48.0 if lo else (24.0 if ms.has(t[3] + "_lo") else 34.0); var k := "%s_%d_%d" % [t[3], floori(t[0] / z), floori(t[2] / z)]
+		var lo: bool = String(t[3]).ends_with("_lo"); var z := 80.0 if lo else (24.0 if ms.has(t[3] + "_lo") else 34.0); var k := "%s_%d_%d" % [t[3], floori(t[0] / z), floori(t[2] / z)]
 		if not cells.has(k): cells[k] = [t[3], []]
 		var tb2 := Basis(Vector3.UP, t[5]); if t.size() > 6: tb2 = Basis(Vector3(cos(t[5]), 0, sin(t[5])), t[6]) * tb2
 		cells[k][1].append(Transform3D(tb2.scaled(Vector3.ONE * t[4]), Vector3(t[0], t[1], t[2])))
@@ -499,18 +528,37 @@ func _plants() -> void:
 	for k in cc: corn.append(multi(ms["corn_" + k[0]], cc[k], 58.0)); soft.append(corn[-1])
 	var ct: Array = lay.cottonwood; things.tree = Vector3(ct[0], ct[1] + 0.4, ct[2]); multi(ms.cottonwood, [Transform3D(Basis(Vector3.UP, 0.9).scaled(Vector3.ONE * 1.27), Vector3(ct[0], ct[1], ct[2]))], 240.0); multi(ms.cotton_roots, [Transform3D(Basis(), Vector3(ct[0], ct[1], ct[2]))], 90.0); var rs: ConcavePolygonShape3D = ms.cotton_roots.create_trimesh_shape(); var rc := CollisionShape3D.new(); rc.shape = rs; rc.position = Vector3(ct[0], ct[1], ct[2]); body.add_child(rc); _pear(ms, body)
 	_trunk(body, things.tree, 1.62); var tb := box_body(things.tree + Vector3(0, 1.5, 0), Vector3(3.6, 3.0, 3.6)); act_on(tb, "Put your ear to it", func(): ear())
-	var mp := on(-5.4, 55.2); maple = multi(ms.maple, [Transform3D(Basis().scaled(Vector3.ONE * 1.05), mp)], 160.0); _trunk(body, mp, 0.25)
+	var mp := on(-5.4, 55.2); var mx := [Transform3D(Basis().scaled(Vector3.ONE * 1.05), mp)]; multi(ms.maple, mx, 30.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; maple = multi(ms.maple_lo, mx, 160.0); maple.visibility_range_begin = 30.0; maple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; multi(ms.maple_lo, mx, 60.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; _trunk(body, mp, 0.25)
 	var hb := StaticBody3D.new(); add_child(hb); var hx := []
 	for h in lay.hedges:
-		var a := Vector2(h[0], h[1]); var b := Vector2(h[2], h[3]); var n := int(a.distance_to(b) / 0.62) + 1
-		for i in n + 1: var p := a.lerp(b, float(i) / n); hx.append(Transform3D(Basis(Vector3.UP, randf() * 6.0).scaled(Vector3(1.75, h[4], 1.75)), on(p.x, p.y, -0.05)))
-		var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = Vector3(a.distance_to(b) + 1.2, 2.2, 1.3); c.shape = s; var mid := (a + b) / 2; c.position = on(mid.x, mid.y, 0.8); c.rotation.y = -atan2(b.y - a.y, b.x - a.x); hb.add_child(c)
-	for q in [[-5.45, 6.15, 0.95, 1.15], [-4.55, 6.10, 1.15, 1.25], [6.35, 7.9, 0.0, 0.0]]: if q[2] > 0.0: hx.append(Transform3D(Basis(Vector3.UP, q[0]).scaled(Vector3(q[3], q[2], q[3])), on(q[0], q[1], -0.05)))
-	var bw := on(-13.3, 13.5, -0.1); for i in 16: var q := Vector3(sin(i * 2.4) * 1.9 * sqrt((i + 0.5) / 16.0), 0.0, cos(i * 2.4) * 1.5 * sqrt((i + 0.5) / 16.0)); hx.append(Transform3D(Basis(Vector3.UP, i * 1.3).scaled(Vector3(1.9, 1.95 - 0.85 * pow(q.length() / 2.0, 2.0), 1.9)), on(bw.x + q.x, bw.z + q.z, -0.1)))   # the big round boxwood
-	var bb := StaticBody3D.new(); add_child(bb); _trunk(bb, bw, 1.7)
+		var a := Vector2(h[0], h[1]); var b := Vector2(h[2], h[3]); var n := maxi(1, roundi(a.distance_to(b))); var yaw := -atan2(b.y - a.y, b.x - a.x); var k := a.distance_to(b) / n; var runs := []; var ends := [a, b].map(func(p): return Transform3D(Basis(Vector3.UP, yaw), on(p.x, p.y, -0.06)))
+		for i in n:   # a metre at a time, each one sheared to the slope so that they meet
+			var p := a.lerp(b, float(i) / n); var q := a.lerp(b, float(i + 1) / n); var u := on(p.x, p.y); var v := on(q.x, q.y); var flip := -1.0 if i % 2 else 1.0
+			runs.append(Transform3D(Basis((v - u) * 1.02 * flip, Vector3.UP, Basis(Vector3.UP, yaw).z * flip), (u + v) * 0.5 - Vector3(0, 0.06, 0)))
+		for q in [["yew_run", runs], ["yew_end", ends]]:
+			soft.append(multi(ms[q[0]], q[1], 20.0)); var lo := multi(ms[q[0] + "_lo"], q[1], 180.0); lo.visibility_range_begin = 20.0; lo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; trees_far.append(lo)
+		var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = Vector3(a.distance_to(b) + 1.0, 2.2, 1.05); c.shape = s; var mid := (a + b) / 2; c.position = on(mid.x, mid.y, 0.6); c.rotation.y = yaw; hb.add_child(c)
+	for q in [[-5.45, 6.25, 0.86, 1.0], [-4.0, 6.22, 0.98, 1.08]]: hx.append(Transform3D(Basis(Vector3.UP, q[0]).scaled(Vector3(q[3], q[2], q[3])), on(q[0], q[1], -0.05)))
+	var bw := on(-13.3, 13.5, -0.1); things.mound = Transform3D(Basis(Vector3.UP, 0.35), bw)   # the big one by the spring house, as long as a car
+	var mh := multi(ms.yew_mound, [things.mound], 24.0); soft.append(mh); var ml := multi(ms.yew_mound_lo, [things.mound], 200.0); ml.visibility_range_begin = 24.0; ml.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; trees_far.append(ml)
+	var bb := StaticBody3D.new(); add_child(bb); var bc := CollisionShape3D.new(); var bs := CapsuleShape3D.new(); bs.radius = 1.72; bs.height = 5.0; bc.shape = bs; bc.transform = things.mound * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.55, 0)); bb.add_child(bc)
 	_shrubs(ms); _ivy(ms)
-	soft.append(multi(ms.hedge, hx, 90.0))
+	soft.append(multi(ms.yew_ball, hx, 90.0)); _garden_wall()
 	grass = load("res://scripts/grass.gd").new(); add_child(grass); grass.setup(self, ms)
+## The low brick wall beside the spring house: eight courses, a white coping, and a pier at the end nearest the hedge.
+func _garden_wall() -> void:
+	var a := on(-11.3, 20.95); var b := on(-7.25, 20.45); var d := b - a; d.y = 0; var L := d.length(); var yaw := rad_to_deg(-atan2(d.z, d.x)); var top := maxf(a.y, b.y) + 0.50; var bot := minf(a.y, b.y) - 0.35; var w := Node3D.new(); add_child(w); w.position = Vector3((a.x + b.x) * 0.5, 0, (a.z + b.z) * 0.5); w.rotation_degrees.y = yaw
+	var br: Material = Mats.surface("brick_wall"); var st: Material = Mats.surface("lime_stone"); var B := StaticBody3D.new(); w.add_child(B); B.collision_layer = 1 | 2
+	for q in [[Vector3(L, top - bot, 0.24), Vector3(0, (top + bot) * 0.5, 0), br], [Vector3(0.46, top + 0.24 - bot, 0.46), Vector3(L * 0.5, (top + 0.24 + bot) * 0.5, 0), br], [Vector3(0.58, 0.09, 0.58), Vector3(L * 0.5, top + 0.285, 0), st]]:
+		_bricks(q[0], q[1], q[2], w); var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = q[0]; c.shape = s; c.position = q[1]; B.add_child(c)
+	for i in 6: var l := L / 6.0; var m := _bricks(Vector3(l - 0.012, 0.07, 0.36), Vector3(-L * 0.5 + l * (i + 0.5) - 0.02, top + 0.035 + 0.004 * (i % 3), 0.006 * (i % 2)), st, w); m.rotation_degrees.y = [0.5, -0.4, 0.2][i % 3]
+	act_on(B, "Low wall", func(): Game.toast.emit("Your mother sat here to shell peas. The mortar is soft. Somebody has been working a brick loose from the other side."))
+func _bricks(s: Vector3, at_: Vector3, m: Material, par: Node3D) -> MeshInstance3D:   # a box whose texture is in metres, so that the courses are the size of courses
+	var t := SurfaceTool.new(); t.begin(Mesh.PRIMITIVE_TRIANGLES); var h := s * 0.5
+	for q in [[Vector3(0, 0, 1), Vector3(1, 0, 0)], [Vector3(0, 0, -1), Vector3(-1, 0, 0)], [Vector3(1, 0, 0), Vector3(0, 0, -1)], [Vector3(-1, 0, 0), Vector3(0, 0, 1)], [Vector3(0, 1, 0), Vector3(1, 0, 0)]]:
+		var n: Vector3 = q[0]; var u: Vector3 = q[1]; var v := n.cross(u); var c := n * h; var U := u * absf(u.dot(h)); var V := v * absf(v.dot(h)); var P := [c - U - V, c + U - V, c + U + V, c - U + V]
+		for i in [0, 2, 1, 0, 3, 2]: var p: Vector3 = P[i]; t.set_normal(n); t.set_tangent(Plane(u, 1.0)); t.set_uv(Vector2(p.dot(u) + at_.dot(u), -(p.dot(v) + at_.dot(v)))); t.add_vertex(p)
+	var o := MeshInstance3D.new(); o.mesh = t.commit(); o.material_override = m; par.add_child(o); o.position = at_; o.visibility_range_end = 120.0; return o
 ## A glossy holly by the steps, the rose bush across from it, leaf mulch between.
 func _treeline() -> void:   # the ridge of woods past the fields, all the way round
 	var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 215.0; c.bottom_radius = 215.0; c.height = 34.0; c.radial_segments = 48; c.rings = 1; c.cap_top = false; c.cap_bottom = false; m.mesh = c; m.position = Vector3(-10, 6, 30); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -660,7 +708,10 @@ func turn_dish(i: int, dt: float) -> bool:
 	d.t = minf(1.0, d.t + dt / 11.0); var to: Vector3 = things.tree - d.n.global_position; d.h.rotation_degrees.y = lerpf(d.y0, rad_to_deg(atan2(to.x, to.z)), smoothstep(0, 1, d.t)); d.h.rotation_degrees.x = lerpf(0.0, 26.0, d.t)
 	if d.t >= 1.0: d.done = true
 	return d.done
+var fog_n := 0
+var fog_in := PackedByteArray()
 func _fog() -> void:
+	fog_in.resize(80)
 	fogm = ShaderMaterial.new(); fogm.shader = load("res://shaders/fogcard.gdshader"); fogm.set_shader_parameter("puff", Mats.tex("puff.png")); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var q := QuadMesh.new(); q.size = Vector2(1, 1); q.material = fogm; mm.mesh = q; mm.instance_count = 80; fog = MultiMeshInstance3D.new(); fog.multimesh = mm; fog.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; fog.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fog.custom_aabb = AABB(Vector3(-400, -50, -400), Vector3(800, 100, 800)); add_child(fog)
 	for i in 80: fog_pts.append(Vector3(randf_range(-22, 22), randf_range(-0.2, 2.2), randf_range(-22, 22)))
 	_apply()
@@ -675,9 +726,11 @@ func _process(dt: float) -> void:
 		fog.visible = not inside(c) and cur.ca > 0.001
 		if fog.visible:
 			var w := Vector3(0.86, 0, 0.5) * (0.25 + Snd.wind * 2.4) * dt
+			fog_n += 1
 			for i in fog.multimesh.visible_instance_count:
 				var p := fog_pts[i] + w * (0.6 + (i % 5) * 0.2); p.x = wrapf(p.x - c.x, -22, 22) + c.x; p.z = wrapf(p.z - c.z, -22, 22) + c.z; fog_pts[i] = p; var s := 5.0 + (i % 7) * 1.3; var gy := ground(p.x, p.z) + p.y + 0.6
-				if inside(Vector3(p.x, 1.0, p.z)) or space_at(Vector3(p.x, 1.0, p.z)) in ["stable", "shed", "crawl"]: gy = -60.0
+				if (i + fog_n) % 5 == 0: var sp := space_at(Vector3(p.x, 1.0, p.z)); fog_in[i] = 1 if sp in ["stable", "shed", "crawl", "room", "hall", "closet", "bath", "cellar", "attic", "padded", "cave"] else 0   # a fifth of them a frame. They don't move fast
+				if fog_in[i]: gy = -60.0
 				fog.multimesh.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(s, s * 0.62, 1)), Vector3(p.x, gy, p.z)))
 	var nl := ""; var nd := 1e9; if power: for k in lamps: if lamps[k].on: var d := c.distance_to(lamps[k].n.global_position); if d < nd: nd = d; nl = k
 	for k in lamps:

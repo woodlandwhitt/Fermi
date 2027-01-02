@@ -73,7 +73,7 @@ func _way(q: Dictionary, at: PackedVector3Array, who: Array, pp: Vector3, straig
 	if who.size() < 3 or d < 2.6: return straight
 	q.th = q.get("th", 0.0) - dt; if q.th <= 0.0: q.th = 0.25; var i := who.find(q); q.mv = pack.step(at, i, pp, 3.0, q.s, true) if i >= 0 else straight
 	var m: Vector3 = q.get("mv", straight); return m.normalized() if m.length() > 0.2 else straight
-func _go(p: Vector3, v: Vector3) -> Vector3: return Game.world.woods.clear_of(p + v, 0.35)
+func _go(p: Vector3, v: Vector3) -> Vector3: return Game.world.squeeze(p, Game.world.woods.clear_of(p + v, 0.35), 0.3)
 func _tread(q: Dictionary, dt: float, every := 0.95) -> void:
 	q.step += q.spd * dt if q.st != GONE else 5.2 * dt
 	if q.step > every: q.step = 0.0; Snd.at("step_leaves_%d" % (randi() % 7), q.p, 1.0, 26.0, randf_range(0.6, 0.8))

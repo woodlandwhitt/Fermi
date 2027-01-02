@@ -21,13 +21,13 @@ func leg(n: String, pts: Array, run := false) -> bool:
 	m.hud.stick = Vector2.ZERO; if ok: print("OK ", n, " ended ", P.global_position.snapped(Vector3.ONE * 0.01))
 	return ok
 func _ready() -> void:
-	Game.test = true; m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
+	Game.test = true; Snd.mute = true; m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
 	var W = m.W; m.hud.show_game(true); m.hud.black.color.a = 0; Game.cine = false; m.P.freeze = false; m.P.cam.current = true; W.unbolt()
 	for k in W.doors: W.doors[k].lock = ""; if not k in ["porch", "back", "kennel"]: W.doors[k].toggle(false, true, true)
 	W.doors.back.toggle(false, true, true); W.doors.kennel.toggle(false, true, true)
 	if is_instance_valid(W.things.bar): W.things.bar.queue_free()
 	W.things.gate.rotation_degrees.y -= 100.0; await f(130); var G := 0.5; var C := -2.1; var U := 3.42; var A := 6.07; var KF := 0.18
-	await leg("lane to the front door", [W.on(-14.2, 30.5), W.on(-9.0, 21.0), W.on(-3.4, 11.0), W.on(-2.8, 8.9), Vector3(-2.8, 0.42, 6.4), Vector3(-2.8, G, 4.4), Vector3(-1.4, G, 2.7)])
+	await leg("lane to the front door", [W.on(-14.2, 30.5), W.on(-9.2, 23.0), W.on(-5.9, 21.9), W.on(-5.9, 19.2), W.on(-3.4, 11.0), W.on(-2.8, 8.9), Vector3(-2.8, 0.42, 6.4), Vector3(-2.8, G, 4.4), Vector3(-1.4, G, 2.7)])
 	await leg("down the front steps", [Vector3(-2.8, 0.42, 6.2), W.on(-2.8, 9.6)]); await leg("porch steps up", [W.on(1.4, 8.8), Vector3(1.4, G, 4.6), Vector3(5.6, G, 4.4)]); await leg("porch steps down", [Vector3(5.6, G, 4.4), Vector3(1.4, G, 4.6), W.on(1.4, 8.8)])
 	await leg("round the ground floor", [Vector3(-1.3, G, 2.5), Vector3(-0.38, G, 1.5), Vector3(-0.45, G, -0.4), Vector3(-0.6, G, -2.95), Vector3(-2.2, G, -2.98), Vector3(-3.2, G, -2.7), Vector3(-3.35, G, -0.6), Vector3(-3.35, G, 0.5), Vector3(-4.05, G, 0.85), Vector3(-4.15, G, 2.0), Vector3(-2.9, G, 3.5), Vector3(-0.9, G, 2.3), Vector3(0.6, G, 2.1), Vector3(1.7, G, 1.9), Vector3(2.2, G, -0.4), Vector3(2.3, G, -2.2), Vector3(0.6, G, -2.3), Vector3(-0.5, G, -2.3)])
 	await leg("kitchen and entry", [Vector3(4.6, G, -2.4), Vector3(5.0, KF, -4.5), Vector3(7.1, KF, -5.1), Vector3(7.1, KF, -7.7), Vector3(6.1, KF, -7.9), Vector3(4.4, KF, -7.9), Vector3(4.42, KF, -6.4), Vector3(4.5, KF, -5.0), Vector3(3.3, KF, -4.8), W.on(1.2, -4.9)]); await leg("patio to the kitchen", [W.on(0.8, -7.0), W.on(1.8, -4.8), Vector3(4.2, KF, -4.8), Vector3(5.0, KF, -4.4), Vector3(5.0, G, -3.0)])
