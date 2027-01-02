@@ -6,7 +6,7 @@ signal noise(pos: Vector3, reach: float, what: String)
 signal subtitle(who: String, text: String, secs: float)
 signal toast(text: String)
 signal objective(text: String)
-const VERSION := "Build 1.3.1"
+const VERSION := "Build 1.4"
 const ITEMS := {
 	"flashlight": ["Flashlight", "Dad's. The switch sticks. Shake it when it dies.", "flashlight"],
 	"battery": ["Batteries", "Two D cells.", "battery"],
@@ -24,7 +24,7 @@ const ITEMS := {
 	"tape6": ["Tape: Biscuit", "From the dog's shed. There is barking on it.", "tape"],
 }
 const TAPES := {"tape1": ["t11", "t12", "t13"], "tape2": ["t21", "t22", "t23"], "tape3": ["t31", "t32", "t33"], "tape4": ["t61", "t62", "t63", "t64", "t65"], "tape5": ["t71", "t72", "t73"], "tape6": ["t81", "t82", "t83"]}
-const NAMES := {"nell": "Nell", "whis": "Nell", "walt": "Dad", "dale": "Dale", "carol": "Pharmacy", "mach": "", "ruth": "Mom"}
+const NAMES := {"nell": "Nell", "whis": "Nell", "walt": "Dad", "dale": "Dale", "carol": "Pharmacy", "mach": "", "ruth": "Mom", "ruthday": "", "radio": "Radio"}
 var flags := {}
 var seen: Array = []     # every fright you have already had
 var inv: Array = []
@@ -40,6 +40,7 @@ var busy := false      # reading, inspecting or in the bag
 var cine := false      # a cutscene has control
 var tilts := 0         # times the needle touched red
 var test := false
+var ruth := false       # Chapter Five: you are somebody else, ten years ago
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	lines = JSON.parse_string(FileAccess.get_file_as_string("res://assets/lines.json"))
@@ -86,6 +87,6 @@ func make_noise(pos: Vector3, reach: float, what := "") -> void:
 	var r := reach * lerpf(1.0, 0.3, Snd.cover)
 	noise.emit(pos, r, what)
 	if hud: hud.needle_kick(r)
-	if player and pos.distance_to(player.global_position) < 2.5 and r > 13.0: tilts += 1
+	if player and not ruth and pos.distance_to(player.global_position) < 2.5 and r > 13.0: tilts += 1
 
 func _pairs(d: Dictionary) -> Array: return d.keys().map(func(k): return [k, d[k]])

@@ -96,7 +96,7 @@ func _process(dt: float) -> void:
 	tst_t -= dt; tst.modulate.a = clampf(tst_t * 2.0, 0, 1)
 	var p := Game.player; if p and game_on:
 		ptxt.text = p.prompt; ptxt.modulate.a = 0.95 if p.prompt != "" else 0.0; dot.modulate.a = 1.0 if p.prompt != "" else 0.4; bat.visible = Game.has("flashlight"); bat.text = "Loading..." if p.loading > 0.0 else "Light %d%%   Batteries %d" % [roundi(p.charge * 100), Game.batteries]; bat.modulate = Color(1, 0.45, 0.35, 0.9) if p.charge < 0.12 else Color(1, 1, 1, 0.5)
-		for c in [dot, ptxt, meter, bat]: c.visible = not (Game.cine or Game.busy) and (c != bat or Game.has("flashlight"))
+		for c in [dot, ptxt, meter, bat]: c.visible = not (Game.cine or Game.busy) and (c != bat or Game.has("flashlight")) and not (c == meter and Game.ruth)
 		if touchc: touchc.visible = not (Game.cine or Game.busy); if can_reload() != re_was: re_was = not re_was; touchc.queue_redraw()
 	if pv_node: pv_node.rotation.y += dt * 0.7
 func _unhandled_input(e: InputEvent) -> void:
@@ -135,6 +135,7 @@ func show_photo(t: Texture2D) -> void:
 	var a := _panel(1120, 760, Color("1b2f27")); photo = a[0]; _open(); var i := TextureRect.new(); i.texture = t; i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; i.position = Vector2(70, 60); i.size = Vector2(980, 640); i.clip_contents = true; a[1].add_child(i); a[1].mouse_filter = Control.MOUSE_FILTER_IGNORE; i.mouse_filter = Control.MOUSE_FILTER_IGNORE; _tapclose(a[0])
 func bag() -> void:
 	if bagp: return
+	if Game.ruth: Game.toast.emit("Clothes pegs."); return
 	var a := _panel(1080, 660); bagp = a[0]; _open(); Snd.ui("cloth", -14.0); var p: Panel = a[1]; var h := _label(34, "title", p); h.text = "What you're carrying"; h.position = Vector2(40, 24); h.size = Vector2(700, 50); h.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var sv := SubViewportContainer.new(); sv.stretch = true; sv.position = Vector2(480, 96); sv.size = Vector2(560, 360); p.add_child(sv); preview = SubViewport.new(); preview.own_world_3d = true; preview.transparent_bg = true; preview.msaa_3d = Viewport.MSAA_4X if Game.sets.quality >= 2 else Viewport.MSAA_DISABLED; sv.add_child(preview); var c := Camera3D.new(); c.fov = 32; preview.add_child(c); c.position = Vector3(0, 0.12, 1.0); c.look_at_from_position(Vector3(0, 0.16, 1.0), Vector3.ZERO); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0, 0, 0, 0); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.5, 0.55, 0.65); e.ambient_light_energy = 0.5; c.environment = e
 	for q in [[Vector3(0.7, 0.9, 0.9), Color(1, 0.86, 0.66), 2.6], [Vector3(-1, 0.3, -0.6), Color(0.5, 0.65, 1), 1.6]]: var o := OmniLight3D.new(); o.position = q[0]; o.light_color = q[1]; o.light_energy = q[2]; o.omni_range = 4; preview.add_child(o)

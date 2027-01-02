@@ -63,6 +63,8 @@ jobs:
           grep -q "PAWS OK" paws.txt && ! grep -q "SCRIPT ERROR" paws.txt
           timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/again.tscn 2>&1 | head -c 4000000 | grep -E "^(OK|FAIL|AGAIN)|SCRIPT ERROR" | tee again.txt
           grep -q "AGAIN OK" again.txt && ! grep -qE "FAIL|SCRIPT ERROR" again.txt
+          timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/play.tscn -- five 2>&1 | head -c 4000000 | grep -E "^ *press|FAIL|STUCK|PLAYED|SCRIPT ERROR" | tee five.txt
+          grep -q "PLAYED FIVE" five.txt && ! grep -qE "FAIL|STUCK|SCRIPT ERROR" five.txt
 
       - name: Quit to the title and start again, in a release build
         run: |   # a script left waiting outside the tree only hangs there

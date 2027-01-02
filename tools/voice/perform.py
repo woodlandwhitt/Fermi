@@ -11,10 +11,15 @@ CAST={'walt':(TH,{'identity.age':2,'texture.raspy':2,'delivery.conversational':2
  'dale':(WY,{'identity.age':1.2,'pitch.pitch':1,'delivery.conversational':4,'texture.husky':1}),
  'ruth':(SA,{'identity.age':1.3,'texture.soft':2.5,'delivery.tempo':-.5,'emotions.serene':3}),
  'ruthday':(SA,{'identity.age':1.0,'texture.soft':1,'delivery.conversational':2}),
+ 'radio':(TH,{'delivery.conversational':1,'mood.valence':1,'delivery.tempo':.2}),
  'carol':(SA,{'pitch.pitch':1,'identity.age':-.3,'delivery.conversational':2,'emotions.happy':1.5})}
 sad=lambda d=3:{'emotions.sad':d,'delivery.conversational':1};fear=lambda d=5:{'emotions.scared':d};slow=lambda d=-.6:{'delivery.tempo':d};low={'texture.soft':2.0,'delivery.whisper':.5};warm={'mood.valence':1.2,'delivery.conversational':3.5};panic={'emotions.scared':8,'mood.arousal':1.5,'delivery.tempo':.4}
 # |1 to |4 are silences of a quarter, a half, one and two seconds
-D={'p01':(warm,"Summer of nineteen fifty.|2 Four men are walking to lunch at Los Alamos.|2 One of them's got a cartoon out of the paper. Flying saucers.|1 They have a laugh about it."),
+D={'n501':(slow(-.3),"I went out through the cellar.|2 I didn't run."),'n502':(None,"One light.|2 In the whole valley,|1 one light."),'n504':(fear(3),None),'n505':(fear(6),"Those are from knuckles.|2 In threes.|3 All that knocking|1 was from in here."),'n507':(fear(5),None),
+ 'n508':({'emotions.sad':4},"November eighth.|2 That's the washing.|3 That's Mom's washing."),'n509':({'emotions.sad':4},None),'n510':({'emotions.sad':7},"She came up to my door.|3 I had my headphones on."),'n511':(fear(6),None),
+ 'u01':({'emotions.happy':1.5},"There.|1 Pie, and then the wash,|1 and then I'm sitting down."),'u02':(warm,"I don't know.|1 I don't know where I got it.|2 I've always hummed it."),'u03':({'emotions.happy':2},None),'u05':({'delivery.loud':1,'mood.arousal':1},None),'u06':(sad(1.5),None),'u08':(slow(-.3),None),'u10':(fear(2),"Walt?|2 That's me.|2 Why have you got me on?"),'u11':(fear(3),None),'u12':(None,"Nell?|2 Honey?|2 There's pie."),'u14':({**fear(4),**low},None),'u15':({**fear(7),**low},None),
+ 'w01':(warm,None),'w02':(warm,None),'w03':({**fear(6),**sad(3)},"Don't stop.|2 Ruthie, please.|1 Whatever you do, don't stop.|3 It's answering."),
+ 'p01':(warm,"Summer of nineteen fifty.|2 Four men are walking to lunch at Los Alamos.|2 One of them's got a cartoon out of the paper. Flying saucers.|1 They have a laugh about it."),
  'p02':(warm,"They sit down.|2 They order.|2 They're onto something else entirely.|2 And then one of them puts down his fork and says, out of nowhere..."),
  'p03':({**slow(-.9),**low},None),'p04':({'mood.valence':.6},"That was Enrico Fermi.|2 And everyone at the table laughed, because they knew just what he meant.|3 All those stars.|2 All that time.|2 Somebody should have said something by now."),
  'p05':(sad(),"I listened for thirty-one years.|3 I want you to know that.|2 Thirty-one years, and I never heard a thing."),'p06':({**slow(),**low,**fear(3)},"And then it came to me to wonder|1 what they were all being so quiet about."),

@@ -90,6 +90,7 @@ func start_at() -> Vector3: return on(-14.2, 30.5, 0.05)   # just inside the lan
 ## Map position: metres east and south of the house, as read off the satellite picture.
 func at(x: float, z: float, up := 0.0) -> Vector3: return on(x * MC - z * MS + 1.7, x * MS + z * MC, up)
 func space_at(p: Vector3) -> String:
+	if QuietRooms.holds(p): return "padded"
 	if p.x > -6.0 and p.x < 6.7 and p.z > -3.75 and p.z < 5.5 and p.y < 8.7:
 		if p.x > 0.7 and p.z > 3.1 and p.y < 6.0: return "crawl" if p.y < 0.35 else "porch"
 		if p.y < 0.1: return "cellar"
@@ -112,6 +113,7 @@ func space_at(p: Vector3) -> String:
 	return "field" if m.g > 0.5 and Vector2(p.x - lay.pool[0], p.z - lay.pool[2]).length() > 4.0 else "yard"
 func surface_at(p: Vector3) -> String:
 	match space_at(p):
+		"padded": return "foam"
 		"cellar": return "stone"
 		"room", "hall", "closet", "bath", "attic": return "wood"
 		"barn": return "hay" if randf() < 0.35 else "wood"
@@ -143,7 +145,7 @@ func paved(x: float, z: float) -> bool:   # nothing grows here
 	var l: Vector3 = wagon_x.affine_inverse() * Vector3(x, 0, z); if l.x > -4.5 and l.x < 1.4 and l.z > 3.4 and l.z < 4.6: return true
 	if things.has("cottage"): var q: Vector3 = things.cottage.transform.affine_inverse() * Vector3(x, 0, z); if q.x > -4.8 and q.x < 8.9 and q.z > -4.4 and q.z < 2.35 or q.x > -4.8 and q.x < 4.7 and q.z > 0.0 and q.z < 4.35: return true
 	return false
-func inside(p: Vector3) -> bool: return space_at(p) in ["room", "hall", "closet", "bath", "cellar", "attic"]
+func inside(p: Vector3) -> bool: return space_at(p) in ["room", "hall", "closet", "bath", "cellar", "attic", "padded"]
 # ---- sky and light
 func _sky() -> void:
 	env = Environment.new(); sky = ShaderMaterial.new(); sky.shader = load("res://shaders/sky.gdshader"); var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_64; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -199,8 +201,10 @@ func _amb() -> void:   # indoors the sky has no say
 	var k := 1.0 - indoor * (1.0 if cur.day < 0.2 else 0.0); sun.light_energy = maxf(cur.le * k, 0.0005); sun.shadow_enabled = k > 0.02;   # left on, just barely: with no sun at all the phone renderer stops lighting ordinary materials
 	sun.directional_shadow_max_distance = lerpf(sun_far, minf(sun_far, 18.0), indoor)
 	env.ambient_light_color = cur.ac.lerp(Color(0.34, 0.33, 0.32), indoor * 0.8); env.ambient_light_energy = cur.ae * lerpf(1.0, 0.55, indoor)
+	if Game.ruth: env.ambient_light_color = cur.ac.lerp(Color(0.80, 0.68, 0.52), indoor); env.ambient_light_energy = lerpf(cur.ae, 0.92, indoor)   # curtains open, and the sun in every room
 ## Only the floor you are on is drawn, plus whatever can be seen from it.
 func zone_of(p: Vector3) -> String:
+	if QuietRooms.holds(p): return "padded"
 	if p.x > -6.1 and p.x < 6.8 and p.z > -3.85 and p.z < 5.6:
 		if p.y < 0.35 and p.x > 0.7 and p.z > 3.1: return "yard"
 		return "cellar" if p.y < 0.1 else ("ground" if p.y < 3.2 else ("upper" if p.y < 6.0 else "attic"))
@@ -554,7 +558,7 @@ void fragment(){ NORMAL_MAP=texture(weave,UV*vec2(5.0,6.2)).rgb; NORMAL_MAP_DEPT
 		var t := 0.17 + i * 0.22; var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(1.25, 1.55); q.orientation = PlaneMesh.FACE_Z; q.subdivide_width = 34; q.subdivide_depth = 18; m.mesh = q; var mt := ShaderMaterial.new(); mt.shader = sh; mt.set_shader_parameter("weave", Mats.tex("hessian_230_n.jpg")); mt.set_shader_parameter("seed", i * 1.7); mt.set_shader_parameter("tint", [Color(0.84, 0.83, 0.79), Color(0.86, 0.85, 0.81), Color(0.84, 0.82, 0.77), Color(0.72, 0.76, 0.80)][i]); mt.set_shader_parameter("stripe", [Color(0.60, 0.68, 0.76), Color(0.86, 0.85, 0.81), Color(0.84, 0.82, 0.77), Color(0.72, 0.76, 0.80)][i]); m.material_override = mt; add_child(m); var p := a.lerp(b2, t); m.position = p + Vector3(0, 2.12 - 0.775, 0); m.rotation.y = -atan2(b2.z - a.z, b2.x - a.x); sheets.append(m)
 		# a sheet in its own shadow never lights up from behind, so something just behind it throws the shadow instead
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var dk := MeshInstance3D.new(); var dq := PlaneMesh.new(); dq.size = q.size; dq.orientation = PlaneMesh.FACE_Z; dk.mesh = dq; dk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.add_child(dk); dk.position = Vector3(0, 0, -0.16); dk.name = "shade"
-	var ln := box_body((a + b2) / 2 + Vector3(0, 1.9, 0), Vector3(7.0, 0.7, 0.5)); ln.rotation.y = -atan2(b2.z - a.z, b2.x - a.x); act_on(ln, "Washing line", func(): once("f06")); for o in [-0.45, 0.45]: var dr := Vector3(b2.x - a.x, b2.y - a.y, b2.z - a.z); boxm(Vector3(dr.length(), 0.008, 0.008), (a + b2) / 2 + Vector3(0, 2.18, 0) + Vector3(-dr.z, 0, dr.x).normalized() * o, Mats.plain(Color("8a8a84")), self, Vector3(0, rad_to_deg(-atan2(dr.z, dr.x)), rad_to_deg(asin(dr.y / dr.length()))))
+	var ln := box_body((a + b2) / 2 + Vector3(0, 1.9, 0), Vector3(7.0, 0.7, 0.5)); ln.rotation.y = -atan2(b2.z - a.z, b2.x - a.x); things.sheets_line = ln; act_on(ln, "Washing line", func(): once("f06")); for o in [-0.45, 0.45]: var dr := Vector3(b2.x - a.x, b2.y - a.y, b2.z - a.z); boxm(Vector3(dr.length(), 0.008, 0.008), (a + b2) / 2 + Vector3(0, 2.18, 0) + Vector3(-dr.z, 0, dr.x).normalized() * o, Mats.plain(Color("8a8a84")), self, Vector3(0, rad_to_deg(-atan2(dr.z, dr.x)), rad_to_deg(asin(dr.y / dr.length()))))
 	# fences: thick posts and a top rail by the barn and the lane, old wire everywhere else
 	var posts := []; var rails := []; var thin := []; var wires := []; var fb := StaticBody3D.new(); add_child(fb)
 	for wi in 2:

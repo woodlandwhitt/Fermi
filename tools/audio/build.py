@@ -34,6 +34,10 @@ def voices(only=None):
         if i[0]=='m' and i[1:].isdigit(): save('voice/'+i,mimic(nrm(x,-20),i),.45);continue
         if who=='walt' and i[0]=='p':   # the opening: in the room with him, with the machine running
             x=level(np.pad(x,(int(.1*SR),int(.3*SR))),-18);n=len(x);x=nrm(verb(x,.42,.07,5200)[:n],-18)+bp(noise(n/SR+.01)[:n],700,7000)*.0022
+        elif i[0]=='w':   # through a cellar door and a floor
+            x=level(np.pad(x,(int(.05*SR),int(.5*SR))),-17);n=len(x);x=nrm(verb(bp(x,110,820),.5,.22,900)[:n],-16)
+        elif who=='radio':   # a small speaker on a kitchen counter. It stops dead
+            x=nrm(bp(soft(nrm(x,-14),2.4),420,3300),-18)+bp(noise(len(x)/SR+.01)[:len(x)],500,4000)*.005;x[-int(.004*SR):]*=np.linspace(1,0,int(.004*SR))
         elif who=='walt':
             x=level(x,-18);n=len(x)+int(.35*SR);x=np.pad(x,(int(.12*SR),n-len(x)-int(.12*SR)));t=np.arange(n)/SR
             w=t+.0008*np.sin(2*np.pi*.7*t)+.00008*np.sin(2*np.pi*9.3*t+1);x=np.interp(w*SR,np.arange(n),x);x=bp(soft(x,1.5),95,7600)*(1-.07*np.clip(np.interp(t,np.arange(0,t[-1]+1,.13),R.normal(size=len(np.arange(0,t[-1]+1,.13)))),0,2))

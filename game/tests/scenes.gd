@@ -59,3 +59,24 @@ static func hands(m) -> void:   # two of them, feeding, from where you would be 
 	for o in [[36.3, 0.55, -0.5, "graze"], [38.6, -0.9, 0.7, "four"]]: var q: Dictionary = H.add(wd.along(o[0], o[1])); var d: Vector3 = eye - q.p; q.y = atan2(d.x, d.z) + o[2]; q.n.rotation.y = q.y; q.a.play(o[3], 0.0); q.a.seek(0.6, true); q.a.speed_scale = 0.0
 static func cat_mat(m: Node) -> void:   # on the mat, looking up, the way she does
 	var C = m.W.grey; C.position = C.MAT + Vector3(-0.02, 0, 0.16); C.rotation.y = PI; C.mode = "x"; C.path = []; C.pose = "idle"; C.turn = 180.0; C.st = "rest"; C.an.play("idle"); C.an.seek(0.6, true)
+static func quiet(m: Node) -> QuietRooms:   # the inside of the cottage
+	if m.has_meta("quiet"): return m.get_meta("quiet")
+	m.W.things.first_uv = m.first_uv; var q := QuietRooms.new(); m.W.add_child(q); q.build(m.W); m.set_meta("quiet", q); return q
+static func quiet_sit(m: Node) -> void: var q := quiet(m); q.sit(true); q.bulb.visible = true; q.open_down()
+static func nov(m: Node) -> Node:   # the afternoon, without the story running
+	if m.has_meta("nov"): return m.get_meta("nov")
+	var n = load("res://scripts/november.gd").new(); n.S = m.S; n.W = m.W; n.P = m.P; m.W.things.first_uv = m.first_uv; m.S.add_child(n); m.set_meta("nov", n); n._then(); Game.hud.black.color = Color(0, 0, 0, 0); m.W.quality(); return n
+static func nov_kitchen(m: Node) -> void:
+	var n := nov(m); var pie: Node3D = n._pie(); m.W.add_child(pie); pie.position = n.PIE; n._mic(); m.W.prop("vintage_radio_transceiver", Vector3(7.62, 1.098, -6.62), -78.0, {"s": 0.55, "dead": 1}); var bk: Node3D = load("res://assets/props/wicker_basket_01.glb").instantiate(); m.W.add_child(bk); bk.position = Vector3(3.72, 0.19, -5.35); bk.scale = Vector3.ONE * 1.35; n._linen(bk)
+static func nov_line(m: Node) -> void:
+	var n := nov(m); for i in 4: m.W.sheets[i].visible = true
+	m.W.wind_hold = 0.0; n._tall(1, 1.0)
+static func neg_room(m: Node) -> void:   # with a real aerial picture, which this machine is too slow to take
+	if m.W.ptex.size() and FileAccess.file_exists("/tmp/shots/aerial.png"): m.W.ptex[0] = ImageTexture.create_from_image(Image.load_from_file("/tmp/shots/aerial.png"))
+	quiet(m)
+static func neg_card(m: Node) -> void: var n := nov(m); n._card(1.0)
+static func pos_card(m: Node) -> void: nov(m).im.material.set_shader_parameter("neg", 0.0)
+static func last_shot(m: Node) -> void:
+	var n := nov(m); n.card.queue_free(); var W = m.W; for q in W.sheets: q.visible = true
+	var mid: Vector3 = (n.spot(1) + n.spot(2)) / 2.0; var ax: Vector3 = W.sheets[1].global_basis.x.normalized(); var nz := Vector3(-ax.z, 0, ax.x); if nz.z > 0.0: nz = -nz
+	var bk: Node3D = load("res://assets/props/wicker_basket_01.glb").instantiate(); W.add_child(bk); bk.scale = Vector3.ONE * 1.35; bk.position = W.on(mid.x + nz.x * 1.5, mid.z + nz.z * 1.5, 0.0) + ax * 0.5; m.cam.fov = 46.0; m.cam.look_at_from_position(W.on(mid.x + nz.x * 6.2, mid.z + nz.z * 6.2, 1.25) + ax * 0.9, mid + Vector3(0, -0.15, 0)); m.cam.current = true

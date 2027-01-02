@@ -3,6 +3,7 @@ extends Node
 var m
 var last := ""
 var T := 0.0
+var now := ""
 func step(n: String) -> void: last = n; T = 0.0; print("STEP ", n)
 func _process(dt: float) -> void:
 	T += dt
@@ -12,9 +13,10 @@ func act(b) -> void: var a = b.get_meta("act"); await a.call()
 func go(p: Vector3, y := 0.0) -> void: m.P.put(p, y); await f(6)
 func shut() -> void: if Game.busy: m.hud.close_all(); await f(3)
 func _ready() -> void:
-	Game.test = true; Game.objective.connect(func(x): print("   goal: ", x)); Game.subtitle.connect(func(a, b, c): if b != "": print("   say: ", b.left(60))); m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
+	Game.test = true; Game.objective.connect(func(x): now = x; print("   goal: ", x)); Game.subtitle.connect(func(a, b, c): if b != "": print("   say: ", b.left(60))); m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
 	step("built"); var W = m.W; var S = m.S
 	if "crash" in OS.get_cmdline_user_args(): await deaths(); return
+	if "five" in OS.get_cmdline_user_args(): await m.to_menu(); await f(10); m.start(5); Game.test = not "slow" in OS.get_cmdline_user_args(); await five(); print("PLAYED FIVE"); get_tree().quit(); return
 	if "four" in OS.get_cmdline_user_args(): await m.to_menu(); await f(10); m.start(4); Game.flags["god"] = true; while Game.chapter != 4: await f(1)
 	if "four" in OS.get_cmdline_user_args(): Game.flags["god"] = true; await four(); step("end"); print("PLAYED FOUR"); get_tree().quit(); return
 	step("menu"); await m.to_menu(); await f(10); step("intro"); m.start(0); while Game.chapter != 1 or Game.cine: await f(1)
@@ -28,7 +30,7 @@ func _ready() -> void:
 	step("hatch ok"); W.doors.crawl.use(); while Game.chapter != 3: await f(1)
 	step("ch3"); await f(60); await go(W.at(18.9, 35.0)); W.use_gate(); await f(60); step("gate"); m.P.toggle_light() if not m.P.light_on else null; await go(W.at(-10, 60)); await f(300); step("counted"); await go(W.barn(Vector3(-7.15, 0.15, 6.2))); await f(20); W.doors.stable.use(); await f(20); await act(W.things.barn_tape); await f(30); m.P.light_on = false; await go(W.barn(Vector3(-6.2, 2.85, -5.8))); await f(60); step("loft"); await go(W.barn(Vector3(10, 2.85, 0))); await act(W.things.crank); await f(200); print("crank ", Game.has("crank")); W.lift_bar(); await f(60); await go(W.barn(Vector3(-0.3, 2.9, -8.8))); step("bar"); await f(60); await go(W.on(7.4, 14.2)); step("dishes"); await f(500); step("signal"); await f(300); await go(W.on(14.0, 12.0)); while Game.chapter != 4: await f(1)
 	await four()
-	step("end"); await f(60); print("PLAYED THROUGH. rafter ", S.rafter.st, " hush ", S.hush.st); get_tree().quit()
+	await five(); step("end"); await f(60); print("PLAYED THROUGH. rafter ", S.rafter.st, " hush ", S.hush.st); get_tree().quit()
 ## Chapter Four on its own, with real controls where it matters.
 func four() -> void:
 	var W = m.W; var S = m.S; var P = m.P; var wd = W.woods; step("ch4"); while Game.cine or P.freeze: await f(1)
@@ -40,6 +42,53 @@ func four() -> void:
 	await go(wd.along(-8.4, -1.0, 0.05), 180.0); await f(60); P.crouching = false; step("footpath"); await go(W.on(-4.0, -46.0, 0.05), 180.0); await f(120); await go(W.on(-2.4, -38.0, 0.05), 180.0); await f(200); await go(W.on(-0.9, -34.9, 0.05), 180.0); step("by the fire"); t = 0
 	while S.coat.st != S.coat.RUN and t < 2500: await f(1); t += 1
 	print("   it runs after ", t, " at ", S.coat.position.snapped(Vector3.ONE * 0.1)); await f(90); print("   then ", S.coat.position.snapped(Vector3.ONE * 0.1)); await go(Vector3(5.2, 0.25, -5.0)); step("door"); while not Game.flag("end"): await f(1)
+## Chapter Five. Goes where Ruth would go, and presses whatever there is to press.
+func five() -> void:
+	while m.S.get_node_or_null("November") == null: await f(1)
+	var W = m.W; var P = m.P; var nov = m.S.get_node("November"); step("ch5"); await f(30); var hs = W.homestead; await go(hs.c(-0.28, 0.05, 4.2), rad_to_deg(hs.cot.basis.get_euler().y)); await press(nov, "door"); while W.space_at(P.global_position + Vector3.UP) != "padded": await f(1)
+	step("in the cottage"); await f(60); await walls(nov); await go(nov.Q.at(0, 0.03, -3.0)); await f(20); await go(nov.Q.at(0, 0.03, -7.6)); await f(30); for b in nov.Q.prints.slice(0, 3): await act(b); await f(10); await shut()
+	step("pictures"); await press(nov, "negative"); while not Game.ruth: await f(1)
+	step("she is Ruth"); await f(30); print("   bag ", Game.inv, " in the ", W.space_at(P.global_position + Vector3.UP)); await press(nov, "pie"); await press(nov, "oven"); await go(Vector3(4.6, 0.25, -5.2)); await press(nov, "basket"); step("washing"); await go(W.on(8.6, -17.6, 0.05), 180.0); await press(nov, "sheet 1"); await press(nov, "sheet 2")
+	step("dog"); while not now.begins_with("1:46"): await f(1)
+	await go(W.on(19.0, 11.5, 0.05), -90.0); while not now.begins_with("1:52"): await f(1)
+	await go(W.on(8.6, -17.6, 0.05), 180.0); await press(nov, "sheet 3"); while not Game.flag("to_house"): await f(1)
+	step("house"); await go(Vector3(-1.4, 0.55, -1.2)); await W.doors.cellar.use(); while not Game.flag("answered"): await f(1)
+	await go(Vector3(-1.5, 3.47, 2.6)); await f(10); await W.doors.nell.use(); while not Game.flag("at_nell"): await f(1)
+	step("last sheet"); while not now.begins_with("2:08"): await f(1)
+	await go(W.on(8.6, -17.6, 0.05), 180.0); await press(nov, "sheet 4"); while Game.ruth: await f(1)
+	step("back"); print("   bag ", Game.inv, " sheets ", W.sheets.map(func(q): return q.visible)); while Game.cine or P.freeze: await f(1)
+	await go(nov.Q.at(0, 0.03, -4.4)); await f(30); await go(nov.Q.at(0, 0.03, -1.4)); while nov.Q.down.get_meta("leaf").rotation_degrees.y > -90.0: await f(1)
+	step("down"); await go(nov.Q.at(-1.1, -0.1, -3.17), 90.0); for i in 400: P.velocity = Vector3(-1.5, P.velocity.y, 0); P.move_and_slide(); await f(1); if Game.flag("end5"): break
+	print("   went down to ", P.global_position.y - 80.0); while not Game.flag("end5"): await f(1)
+func press(nov, n: String) -> void:
+	while nov.job_b == null or not is_instance_valid(nov.job_b): await f(1)
+	var b: Node3D = nov.job_b; var o: Vector3 = m.P.global_position; var best := ""; var at: Vector3 = b.global_position; m.P.velocity = Vector3.ZERO
+	for k in 12:   # somewhere round it, standing on the ground, there has to be a place where you can aim at it
+		var q: Vector3 = at + Vector3(sin(k * TAU / 12.0), 0, cos(k * TAU / 12.0)) * 1.15; var in_: bool = at.y > 60.0 or m.W.inside(at); q.y = (80.02 if at.y > 60.0 else (0.22 if in_ else m.W.ground(q.x, q.z) + 0.05)); if n == "door": q.y = at.y - 1.0
+		var d: Vector3 = at - (q + Vector3(0, 1.6, 0)); m.P.put(q, rad_to_deg(atan2(-d.x, -d.z)), rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length()))); await f(5); if m.P.target == b and m.P.global_position.distance_to(q) < 0.25: best = str(q.snapped(Vector3.ONE * 0.1)); break
+	print("   press ", n, ": ", b.get_meta("prompt"), " aimed from ", best) if best != "" else print("FAIL cannot aim at ", n); m.P.global_position = o; await act(b); await f(4)
+func walls(nov) -> void:   # lean on every wall of the cottage for two seconds
+	var bad := 0
+	var P = m.P
+	P.set_physics_process(false)
+	for r in [Vector3(0.9, 0.03, 1.8), Vector3(0, 0.03, -1.5), Vector3(0, 0.03, -5.0), Vector3(-1.2, 0.03, -8.3), Vector3(1.6, 0.03, -7.5)]:
+		for k in 16:
+			P.put(nov.Q.at(r.x, r.y, r.z), 0.0)
+			for i in 100:
+				P.velocity = Vector3(sin(k * TAU / 16.0) * 4.0, -3.0, cos(k * TAU / 16.0) * 4.0)
+				P.move_and_slide()
+				if i % 20 == 0: await f(1)
+			var l: Vector3 = nov.Q.to_local(P.global_position) - Vector3(0, 80, 0)
+			if absf(l.x) > 2.3 or l.z > 3.95 or l.z < -10.6 or absf(l.y) > 0.3:
+				bad += 1
+				print("FAIL out through the wall at ", l.snapped(Vector3.ONE * 0.1))
+	P.put(nov.Q.at(0, 0.03, 1.0), 0.0)
+	for i in 500:
+		P.velocity = Vector3(0, -3, -2.3)
+		P.move_and_slide()
+		if i % 40 == 0: await f(1)
+	print("   walls ", bad, " bad, and straight down the passage gets to ", snapped(nov.Q.to_local(P.global_position).z, 0.1))
+	P.set_physics_process(true)
 func deaths() -> void:
 	step("deaths"); m.start(2); while Game.chapter != 2: await f(1)
 	await f(200)

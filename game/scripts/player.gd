@@ -84,6 +84,7 @@ func reload() -> void:
 	loading = 1.5; light_on = false; Snd.ui("receiver", -6.0, 1.3, "SFX"); Game.make_noise(global_position, 3.0, "battery"); await get_tree().create_timer(0.75, false).timeout; Snd.ui("receiver", -4.0, 1.1, "SFX"); await get_tree().create_timer(0.75, false).timeout
 	loading = 0.0; Game.batteries = maxi(0, Game.batteries - 1); charge = 1.0; light_on = not hidden; Snd.ui("click", -2.0); Game.inv_changed.emit(); Game.toast.emit("Fresh batteries. %s" % ("None left." if Game.batteries == 0 else "%d more." % Game.batteries))
 func toggle_light() -> void:
+	if Game.ruth: return
 	if not Game.has("flashlight"): Game.toast.emit("You haven't got a flashlight yet."); return
 	if loading > 0.0: return
 	if charge <= 0.0 and not light_on and Game.batteries > 0: reload(); return
@@ -137,7 +138,7 @@ func _physics_process(dt: float) -> void:
 	pant = move_toward(pant, 1.0 if running else 0.0, dt * (0.14 if running else 0.09))
 	var c: CapsuleShape3D = col.shape; var hh := 0.95 if crouching else 1.62; c.height = lerpf(c.height, hh, dt * 9.0); col.position.y = c.height / 2 + 0.01
 func _step(run: bool) -> void:
-	var s: String = Game.world.surface_at(global_position); var l := 0.22 if crouching else (1.0 if run else 0.55); var m: float = {"leaves": 1.45, "corn": 1.5, "gravel": 1.25, "grass": 0.75, "wood": 1.0, "stone": 0.9, "hay": 1.1}[s]; Snd.step(s, global_position + Vector3(0, 0.05, 0), l); Game.make_noise(global_position, (1.7 if crouching else (13.0 if run else 5.2)) * m, "step")
+	var s: String = Game.world.surface_at(global_position); var l := 0.22 if crouching else (1.0 if run else 0.55); var m: float = {"leaves": 1.45, "corn": 1.5, "gravel": 1.25, "foam": 0.2, "grass": 0.75, "wood": 1.0, "stone": 0.9, "hay": 1.1}[s]; Snd.step(s, global_position + Vector3(0, 0.05, 0), l); Game.make_noise(global_position, (1.7 if crouching else (13.0 if run else 5.2)) * m, "step")
 	if s == "wood" and randf() < 0.09 and not crouching: Snd.at("creak_%d" % (randi() % 6), global_position, -5.0); Game.make_noise(global_position, 7.0, "creak")
 func _process(dt: float) -> void:
 	var sp: String = Game.world.space_at(global_position + Vector3(0, 0.6, 0)) if not hidden else "closet"
@@ -177,6 +178,6 @@ func _process(dt: float) -> void:
 	target = null; prompt = ""
 	if not (Game.busy or Game.cine or hidden) and held == null:
 		ray.force_raycast_update(); if ray.is_colliding():
-			var o := ray.get_collider(); if o and o.has_meta("act") and (o.get_meta("act") is Callable or o.get_meta("grab", false)) or o and o.get_meta("grab", false): target = o; var p = o.get_meta("prompt", "Use"); prompt = p.call() if p is Callable else p
+			var o := ray.get_collider(); if o and o.has_meta("act") and (o.get_meta("act") is Callable or o.get_meta("grab", false)) or o and o.get_meta("grab", false): if not Game.ruth or o.has_meta("ruth") or o.get_parent() is Door: target = o; var p = o.get_meta("prompt", "Use"); prompt = p.call() if p is Callable else p
 	elif hidden: prompt = "Step out"
 	elif held: prompt = "Put down"
