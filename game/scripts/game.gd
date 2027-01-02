@@ -6,7 +6,7 @@ signal noise(pos: Vector3, reach: float, what: String)
 signal subtitle(who: String, text: String, secs: float)
 signal toast(text: String)
 signal objective(text: String)
-const VERSION := "Build 1.4"
+const VERSION := "Build 1.5"
 const ITEMS := {
 	"flashlight": ["Flashlight", "Dad's. The switch sticks. Shake it when it dies.", "flashlight"],
 	"battery": ["Batteries", "Two D cells.", "battery"],
@@ -15,6 +15,7 @@ const ITEMS := {
 	"hat": ["Dad's hat", "Damp, and set down carefully the right way up.", "fishermans_hat"],
 	"clock": ["Wind-up alarm clock", "Very loud. Set it down and walk away. You have eight seconds.", "alarm_clock_01"],
 	"cellarkey": ["Cellar key", "It was hanging behind the pendulum.", "key"],
+	"crystal": ["The crystal", "Cut to ring at 1420 megahertz. He took it out of the transmitter and kept it on him, so that nobody could ever answer.", "crystal"],
 	"crank": ["Hand crank", "For turning the dishes. It shrieks.", "crank"],
 	"tape1": ["Tape: The Wind", "Dad's handwriting. Play it again from here.", "tape"],
 	"tape2": ["Tape: One Star Over", "June 1994.", "tape"],
@@ -41,6 +42,7 @@ var cine := false      # a cutscene has control
 var tilts := 0         # times the needle touched red
 var test := false
 var ruth := false       # Chapter Five: you are somebody else, ten years ago
+var hushed := false     # Chapter Six: nobody says anything, and neither does the screen
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	lines = JSON.parse_string(FileAccess.get_file_as_string("res://assets/lines.json"))

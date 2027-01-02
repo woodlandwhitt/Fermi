@@ -4,7 +4,7 @@
 
 A first-person horror game set on a real farm in limestone country. You come home on the ninth day your father has been missing. Something on the property hunts by sound, and it brings the silence with it.
 
-**Build 1.4** has the prologue, Chapters 1 to 5, and a free roam mode with six times of day, a fog control and entities on or off. Chapters 6 and 7 are written in [the master script](docs/MASTER_SCRIPT.md) but not built yet.
+**Build 1.5** has the prologue, Chapters 1 to 6, and a free roam mode with six times of day, a fog control and entities on or off. Chapter 7 is written in [the master script](docs/MASTER_SCRIPT.md) but not built yet.
 
 Play it with headphones, in the dark.
 
@@ -23,7 +23,7 @@ The Android build is signed with the public test key in `ci/`, so it installs by
 | Move | WASD | Left stick | Left thumb |
 | Look | Mouse | Right stick | Right thumb |
 | Use, pick up | E or left click | A | Use button |
-| Flashlight | F | Y | Light button |
+| Flashlight (in the cave, tap the recorder) | F | Y | Light button |
 | Hold your breath | Space | Left bumper | Breath button |
 | Crouch | C | B | Crouch button |
 | Run | Shift | Left stick click | Run button |
@@ -59,9 +59,10 @@ Open the `game` folder in **Godot 4.9-dev1** or newer. The first import takes a 
 | `game/scripts/film.gd` | The opening |
 | `game/scripts/dread.gd`, `nerves.gd` | Decides what is waiting for you, and learns what works |
 | `game/scripts/hush.gd`, `mind.gd` | The thing in the house, and the neural network it thinks with |
+| `game/scripts/cave.gd`, `sink.gd`, `deck.gd` | The cave, what happens in it, and the recorder that is the only light there |
 | `game/scripts/pack.gd` | The network the people in the field and the deer share |
 | `tools/mind/` | Training for all of them, with the results it was checked against |
-| `game/tests/` | `play` runs the story start to finish, `walk` walks every route and every staircase, `tricks` springs every scare once and checks it cleans up after itself, `extras` plays the cottage door, fetch and the other small moments, `hunt` and `packtest` set the creatures on pretend players, `look` photographs any spot |
+| `game/tests/` | `play` runs the story start to finish, `walk` walks every route and every staircase, `tricks` springs every scare once and checks it cleans up after itself, `extras` plays the cottage door, fetch and the other small moments, `holes` looks in every direction from everywhere you can stand for a wall or floor that isn't being drawn, `float` finds things resting on nothing, `hunt` and `packtest` set the creatures on pretend players, `look` photographs any spot |
 | `docs/MASTER_SCRIPT.md` | Story, entities, chapters, features and build plan |
 | `tools/` | The Python that made the buildings, land, creatures, textures and sound. The scripts expect their source downloads in `/home/claude`, so treat them as a record of how things were made |
 

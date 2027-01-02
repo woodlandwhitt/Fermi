@@ -15,14 +15,20 @@ var box: StaticBody3D
 var boxl: OmniLight3D
 var foam_m: Material
 func at(x: float, y: float, z: float) -> Vector3: return O + Vector3(x, y, z)
-static func holds(p: Vector3) -> bool: return p.y > 70.0 and absf(p.x) < 9.0 and absf(p.z) < 16.0
+static func holds(p: Vector3) -> bool: return p.y > 70.0 and p.y < 120.0 and absf(p.x) < 9.0 and absf(p.z) < 16.0
 func build(w: Node3D) -> void:
 	W = w; foam_m = Mats.plain(Color(0.105, 0.105, 0.115), 0.97); foam_m.metallic_specular = 0.12
 	# x0, z0, x1, z1: where each wall runs. The room is always on the left as you go
 	_area([[-2.1, 4.0, 2.1, 4.0, true], [2.1, 4.0, 2.1, 0.0], [2.1, 0.0, 0.65, 0.0], [-0.65, 0.0, -2.1, 0.0], [-2.1, 0.0, -2.1, 4.0]], Rect2(-2.1, 0.0, 4.2, 4.0))
 	_area([[0.65, 0.0, 0.65, -6.0], [-0.65, -6.0, -0.65, -3.62], [-0.65, -2.72, -0.65, 0.0]], Rect2(-0.65, -6.0, 1.3, 6.0))
 	_area([[2.4, -6.0, 2.4, -10.6], [2.4, -10.6, -2.4, -10.6], [-2.4, -10.6, -2.4, -6.0], [-2.4, -6.0, -0.65, -6.0], [0.65, -6.0, 2.4, -6.0]], Rect2(-2.4, -10.6, 4.8, 4.6))
-	_stairs(); _front(); _dark()
+	var was := W.get_children(); _stairs(); _front(); _dark(); mine = W.get_children().filter(func(q): return not q in was)
+## These rooms hang in the air above the farm. Nobody is ever to see them from the ground.
+var mine: Array = []
+func _process(_dt: float) -> void:
+	var c := get_viewport().get_camera_3d(); var v := c != null and holds(c.global_position); if v == visible: return
+	visible = v; for q in mine: if is_instance_valid(q) and q is Node3D: q.visible = v
+func _exit_tree() -> void: for q in mine: if is_instance_valid(q): q.queue_free()
 # ---------------------------------------------------------------- foam
 static var _foam: ArrayMesh
 func foam() -> ArrayMesh:   # one square of egg crate, a metre across, six points each way
@@ -117,14 +123,17 @@ func sit(v: bool) -> void:
 	# the pose was made for a table. There isn't one here, so his hands go down on his knees
 	var sk: Skeleton3D = man.find_children("*", "Skeleton3D", true, false)[0]
 	for e in [".L", ".R"]:
-		var w := bone(sk, "wrist" + e); var k := bone(sk, "lowerleg01" + e); var hip := bone(sk, "upperleg01" + e); if w < 0 or k < 0 or hip < 0: continue
-		var knee := sk.get_bone_global_pose(k).origin; var to := knee.lerp(sk.get_bone_global_pose(hip).origin, 0.22) + Vector3(0, 0.085 / sk.global_basis.get_scale().y, 0)
-		for i in 14:
-			for b in [bone(sk, "lowerarm01" + e), bone(sk, "upperarm01" + e)]:
-				var g := sk.get_bone_global_pose(b); var u := (sk.get_bone_global_pose(w).origin - g.origin).normalized(); var t := (to - g.origin).normalized(); if u.dot(t) > 0.99999: continue
-				var q := Quaternion(u, t).slerp(Quaternion.IDENTITY, 0.35); var up := sk.get_bone_global_pose(sk.get_bone_parent(b)).basis.get_rotation_quaternion(); sk.set_bone_pose_rotation(b, up.inverse() * q * g.basis.get_rotation_quaternion())
-		sk.set_bone_pose_rotation(w, sk.get_bone_rest(w).basis.get_rotation_quaternion())
+		var k := bone(sk, "lowerleg01" + e); var hip := bone(sk, "upperleg01" + e); if k < 0 or hip < 0: continue
+		var knee := sk.get_bone_global_pose(k).origin; hand_to(sk, e, knee.lerp(sk.get_bone_global_pose(hip).origin, 0.22) + Vector3(0, 0.085 / sk.global_basis.get_scale().y, 0))
 	man.reset_physics_interpolation()
+## Puts one hand somewhere, in the skeleton's own space, and lets the arm work out how.
+static func hand_to(sk: Skeleton3D, e: String, to: Vector3) -> void:
+	var w := bone(sk, "wrist" + e); if w < 0: return
+	for i in 14:
+		for b in [bone(sk, "lowerarm01" + e), bone(sk, "upperarm01" + e)]:
+			var g := sk.get_bone_global_pose(b); var u := (sk.get_bone_global_pose(w).origin - g.origin).normalized(); var t := (to - g.origin).normalized(); if u.dot(t) > 0.99999: continue
+			var q := Quaternion(u, t).slerp(Quaternion.IDENTITY, 0.35); var up := sk.get_bone_global_pose(sk.get_bone_parent(b)).basis.get_rotation_quaternion(); sk.set_bone_pose_rotation(b, up.inverse() * q * g.basis.get_rotation_quaternion())
+	sk.set_bone_pose_rotation(w, sk.get_bone_rest(w).basis.get_rotation_quaternion())
 static func bone(sk: Skeleton3D, n: String) -> int:
 	for i in sk.get_bone_count(): if sk.get_bone_name(i).replace("_", ".") == n: return i
 	return -1

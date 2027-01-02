@@ -200,7 +200,8 @@ def tree(n,seed,h,r,mats,depth=4,spread=.62,twig=1.1,crown=.32,leafy=0,low=0.,si
         for i in range(k):
             v=v+g.normal(size=3)*curve*(1 if lv else .28);v[1]+=.09*(lv>0)-(.02 if lv>1 else 0);v/=np.linalg.norm(v);q=q+v*L/k;pts.append(q.copy());rad.append(max(r0*(1-(i+1)/k*(.62 if lv==0 else .8)),.004))
         if lv==0: rad[1]=r0*1.08
-        sw2=min(1,sw+.22);m.tube(pts,rad,[sides,6,4,3][min(lv,3)],0,uvs,(sw,sw2))
+        tip=[q+v*L/k*.45,q+v*L/k*1.0+np.array([.03*L/k,0,-.04*L/k]),q+v*L/k*1.55] if lv<2 else []   # nobody has sawn the top off
+        sw2=min(1,sw+.22);m.tube(pts+tip,rad+[rad[-1]*f_ for f_ in(.62,.30,.04)][:len(tip)],[sides,6,4,3][min(lv,3)],0,uvs,(sw,sw2))
         if lv<depth-1:
             c=nb[lv]
             for i in range(c):
@@ -325,8 +326,8 @@ def textures():
     fin(im,'frond',512)
 def wtree(n,seed,h,r,lo=False,crown=.44,nb=11,dead=False):
     """A woodland tree: a tall clean trunk flared and fluted at the foot, a few snapped limbs, and a crown a long way up."""
-    g=np.random.default_rng(seed);m=Mesh();S_=6 if lo else 12;ys=[-.35,.0,.28,.75,1.6,3.2,5.6,8.6,12.,15.5,19.,24.] if not lo else [-.35,.4,3.5,8.,13.,24.];ys=[y for y in ys if y<h*.93]+[h];bx,bz=g.normal(size=2)*.5;ph=g.uniform(0,6.28);fl=int(g.integers(4,7));ax=lambda y:np.array([bx*math.sin(y/h*2.6)*.9+.10*math.sin(y*.7+ph),y,bz*math.sin(y/h*2.2)*.9+.10*math.cos(y*.6+ph)])
-    R=lambda y:r*((1-max(y,0)/h)**.72*.80+.20)*(1+.62*math.exp(-max(y,0)/.42));b=len(m.V);rep=max(1,round(r*6.28/.95))
+    g=np.random.default_rng(seed);m=Mesh();S_=6 if lo else 12;ys=[-.35,.0,.28,.75,1.6,3.2,5.6,8.6,12.,15.5,19.,24.] if not lo else [-.35,.4,3.5,8.,13.,24.];ys=[y for y in ys if y<h*.86]+[h*.90,h*.96,h];bx,bz=g.normal(size=2)*.5;ph=g.uniform(0,6.28);fl=int(g.integers(4,7));ax=lambda y:np.array([bx*math.sin(y/h*2.6)*.9+.10*math.sin(y*.7+ph),y,bz*math.sin(y/h*2.2)*.9+.10*math.cos(y*.6+ph)])
+    R=lambda y:r*((1-max(y,0)/h)**.72*.80+.20*(1-sm(.62,1.,max(y,0)/h)**1.5)+.006)*(1+.62*math.exp(-max(y,0)/.42));b=len(m.V);rep=max(1,round(r*6.28/.95))
     for j,y in enumerate(ys):
         c=ax(y) if y>0 else ax(0)+np.array([0,y,0]);f=(0 if lo else .30*math.exp(-max(y,0)/.5)+.045*math.exp(-max(y,0)/5))
         for k in range(S_+1): a=2*math.pi*k/S_;q=R(y)*(1+f*math.cos(fl*a+ph)+.5*f*math.cos((fl+2)*a+ph*2));m.V.append(c+np.array([math.cos(a)*q,0,math.sin(a)*q]));m.U.append((k/S_*rep,y/.95));m.C.append((min(1,max(0,y/h-.35)*.5),1,1,1))
@@ -454,12 +455,15 @@ def hungcoat():
         for k in range(A): q=j*(A+1)+k;m.F.append((q,q+A+1,q+A+2,q+1));m.M.append(0)
     for s in(1,-1): m.tube([(s*.15,-.14,0),(s*.225,-.24,.01),(s*.255,-.45,.03),(s*.25,-.66,.05),(s*.245,-.80,.06)],[.070,.066,.058,.054,.056],9,0,.6,(0,.3))
     return m.obj('hung_coat',['cloth'])
-def plants():
-    textures();clear();o=[]
+def standing():   # every tree with a top to it
+    o=[]
     for n,s,h,r,k in(('oak_a',3,13,.27,{}),('oak_b',12,15,.3,dict(spread=.55)),('oak_c',33,11,.22,dict(spread=.75,curve=.24))): o.append(tree(n,s,h,r,['bark','twigs','leaf_brown'],depth=4,leafy=.10,nb=(8,4,2,0),tw=2,twig=1.7,sides=7,**k)[0])
     for n,sd,h,r,k in(('oak_a_lo',3,13,.27,{}),('oak_b_lo',12,15,.3,dict(spread=.55)),('oak_c_lo',33,11,.22,dict(spread=.75,curve=.24))): o.append(tree(n,sd,h,r,['bark','twigs','leaf_brown'],depth=3,leafy=0,nb=(8,3,0,0),tw=1,twig=3.4,sides=5,**k)[0])
     o.append(tree('maple',7,6.8,.17,['bark','twigs','leaf_red'],depth=4,leafy=1.,nb=(13,6,3,0),tw=3,twig=.95,crown=.24,spread=.55)[0]);
     for n_,sd_,h_,r_,c_ in(('wood_a',101,21.,.27,.45),('wood_b',102,23.5,.36,.50),('wood_c',103,18.5,.20,.40)): o+=[wtree(n_,sd_,h_,r_,False,c_),wtree(n_+'_lo',sd_,h_,r_,True,c_)]
+    return o
+def plants():
+    textures();clear();o=standing()
     o+=[wtree('dead',104,11.,.24,False,.5,dead=True),stub('stub_a',105,1.84,.19),stub('stub_b',106,1.66,.17),beech(),pole(),overhang(),fallen(),hungcoat(),scanrock('rock','/home/claude/art/ph_mod/namaqualand_boulder_04/namaqualand_boulder_04.gltf',(.62,.50,.44),260),scanrock('ledge','/home/claude/art/ph_mod/rock_09/rock_09.gltf',(1.75,.85,.50),300,True)]+under();o+=cotton()+[cedar(),spruce(),snag()]+cornm()+grassm()+[hedge(),hedge('hedge_lo',90,.46)];json.dump(PERCH,open(OUT+'perch.json','w'));export(OUT+'plants.glb',o)
 if __name__=='__main__':
     for f in(sys.argv[1:] or['terrain','layout','plants']): globals()[f]()

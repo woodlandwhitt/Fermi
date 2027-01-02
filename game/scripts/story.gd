@@ -30,9 +30,10 @@ func begin(ch: int) -> void:
 		2: await chapter2(); await begin(3)
 		3: await chapter3(); await begin(4)
 		4: await chapter4(); await begin(5)
-		5: await chapter5()
+		5: await chapter5(); await begin(6)
+		6: await chapter6()
 func state(ch: int) -> void:   # put the farm in the right condition when starting partway in
-	hush.mercy = 0; Snd.hush_goal = 0.0; Snd.still = false; Snd.wind_max = 1.0; hush.stop(); crowd.off(); rafter.stop(); flock.off(); upright.stop(); herd.clear(); coat.stop(); dread.stop(); W.woods.light_fire(0.0, true); W.woods.turn_chairs(ch >= 2); W.rear_mode = {1: "bolt", 2: "held", 3: "bolt", 4: "open", 5: "open"}[ch]; P.freeze = false; P.hidden = false; Game.hud.hide_view(false)
+	hush.mercy = 0; Snd.hush_goal = 0.0; Snd.still = false; Snd.wind_max = 1.0; hush.stop(); crowd.off(); rafter.stop(); flock.off(); upright.stop(); herd.clear(); coat.stop(); dread.stop(); W.woods.light_fire(0.0, true); W.woods.turn_chairs(ch >= 2); W.rear_mode = {1: "bolt", 2: "held", 3: "bolt", 4: "open", 5: "open", 6: "open"}[ch]; P.freeze = false; P.hidden = false; Game.hud.hide_view(false)
 	W.things.suv.visible = true; if W.doors.rear.is_open and ch in [2, 3]: W.doors.rear.toggle(true, true, true)
 	if ch >= 2:
 		for f in ["pot", "housekey", "got_light", "messages", "fusebox", "toolbox", "fuse_in", "hat", "tv_off", "tape1_done", "said_f01", "photo_0", "photo_1", "power"]: Game.flags[f] = true
@@ -307,7 +308,9 @@ func _door() -> void:
 	Snd.wind_max = 0.0; Snd.fear = 0.0; await wait(3.0); Snd.still = false; Game.set_flag("end"); Game.cine = false
 # ---------------------------------------------------------------- Chapter 5
 func chapter5() -> void:
-	state(5); Game.hud.black.color = Color(0, 0, 0, 1); var nov: Node3D = load("res://scripts/november.gd").new(); nov.name = "November"; add_child(nov); await nov.run(); nov.queue_free(); Game.set_flag("end5"); Game.flags["finished"] = true; get_tree().current_scene.finish()
+	state(5); Game.hud.black.color = Color(0, 0, 0, 1); var nov: Node3D = load("res://scripts/november.gd").new(); nov.name = "November"; add_child(nov); await nov.run(); nov.queue_free(); Game.set_flag("end5")
+func chapter6() -> void:
+	state(6); Game.hud.black.color = Color(0, 0, 0, 1); var sk := Sink.new(); sk.name = "Sink"; add_child(sk); await sk.run(); sk.queue_free(); Game.set_flag("end6"); Game.flags["finished"] = true; get_tree().current_scene.finish()
 # ---------------------------------------------------------------- dying
 func checkpoint(c: Callable) -> void: check = c; Game.flags["_inv"] = Game.inv.duplicate(); Game.flags["_bat"] = Game.batteries
 var falls := 0   # how many times the people in the field have had you
@@ -324,7 +327,9 @@ func die(kind: String) -> void:
 		"upright": herd.grab(c); Snd.ui("kill_upright", 3.0)
 		"coat": coat.grab(c); Snd.ui("kill_upright", 3.0, 0.85); Snd.ui("bellow", -6.0)
 	P.shake = 1.0; Game.hud.hurt = 1.0; if P.pitch < -12 or P.pitch > 22: P.pitch = 4.0; P._aim()
-	await wait(0.95 if kind != "crowd" else 1.7); P.shake = 0.7; await Game.hud.fade(1.0, 0.12); Snd.bed("murmur", -80); await wait(1.0); await Game.hud.title({"hush": "Quiet", "rafter": "No lamp", "crowd": "Company", "upright": "On two legs", "coat": "Not him"}[kind], {"hush": "It goes by sound. Stop, hold your breath, and wait for the wind.", "rafter": "Light wakes it. Cross by moonlight.", "crowd": "They only move when you aren't looking. Keep the light on them.", "upright": "They do what you do. Get down on the ground, and they remember what they are.", "coat": "That one has finished learning. Run for the back door, and don't stop."}[kind], 2.4, 64)
+	await wait(0.95 if kind != "crowd" else 1.7); P.shake = 0.7; await Game.hud.fade(1.0, 0.12); Snd.bed("murmur", -80); await wait(1.0)
+	if Game.hushed: hush.tape = {}; await wait(1.2); respawn(); return
+	await Game.hud.title({"hush": "Quiet", "rafter": "No lamp", "crowd": "Company", "upright": "On two legs", "coat": "Not him"}[kind], {"hush": "It goes by sound. Stop, hold your breath, and wait for the wind.", "rafter": "Light wakes it. Cross by moonlight.", "crowd": "They only move when you aren't looking. Keep the light on them.", "upright": "They do what you do. Get down on the ground, and they remember what they are.", "coat": "That one has finished learning. Run for the back door, and don't stop."}[kind], 2.4, 64)
 	if kind == "hush" and not hush.tape.is_empty() and not Game.test: await Game.hud.show_tape(hush.tape)
 	hush.tape = {}; respawn()
 func respawn() -> void:

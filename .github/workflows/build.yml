@@ -65,6 +65,12 @@ jobs:
           grep -q "AGAIN OK" again.txt && ! grep -qE "FAIL|SCRIPT ERROR" again.txt
           timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/play.tscn -- five 2>&1 | head -c 4000000 | grep -E "^ *press|FAIL|STUCK|PLAYED|SCRIPT ERROR" | tee five.txt
           grep -q "PLAYED FIVE" five.txt && ! grep -qE "FAIL|STUCK|SCRIPT ERROR" five.txt
+          timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/play.tscn -- six 2>&1 | head -c 4000000 | grep -E "^ *press|FAIL|STUCK|PLAYED|SCRIPT ERROR" | tee six.txt
+          grep -q "PLAYED SIX" six.txt && ! grep -qE "FAIL|STUCK|SCRIPT ERROR" six.txt
+          timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/play.tscn -- doom 2>&1 | head -c 4000000 | grep -E "caught|FAIL|STUCK|DOOMED|SCRIPT ERROR" | tee doom.txt
+          grep -q "DOOMED OK" doom.txt && ! grep -qE "FAIL|STUCK|SCRIPT ERROR" doom.txt
+          timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/holes.tscn 2>&1 | head -c 4000000 | grep -E "^HOLE|SCRIPT ERROR" | tee holes.txt
+          grep -q "HOLES 0" holes.txt && ! grep -q "SCRIPT ERROR" holes.txt
 
       - name: Quit to the title and start again, in a release build
         run: |   # a script left waiting outside the tree only hangs there

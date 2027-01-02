@@ -37,6 +37,10 @@ var near_k := 1.0
 var climbing := false
 var loading := 0.0        # seconds left of changing the batteries
 var hide_n := ""          # the name of the hiding place you are in
+var deck: Deck            # Chapter Six: the recorder, and the lamp in it
+var pat_t := 0.0
+var pos_hold := Vector3.INF   # climbing: the story moves her, and she can look about
+var look_hold := false
 signal hid(n: String)
 signal left(n: String)
 var bounce: OmniLight3D
@@ -85,6 +89,7 @@ func reload() -> void:
 	loading = 0.0; Game.batteries = maxi(0, Game.batteries - 1); charge = 1.0; light_on = not hidden; Snd.ui("click", -2.0); Game.inv_changed.emit(); Game.toast.emit("Fresh batteries. %s" % ("None left." if Game.batteries == 0 else "%d more." % Game.batteries))
 func toggle_light() -> void:
 	if Game.ruth: return
+	if deck and deck.on: pat(); return
 	if not Game.has("flashlight"): Game.toast.emit("You haven't got a flashlight yet."); return
 	if loading > 0.0: return
 	if charge <= 0.0 and not light_on and Game.batteries > 0: reload(); return
@@ -93,6 +98,10 @@ func toggle_light() -> void:
 		if not Game.flag("said_f12"): Game.world.once("f12")
 	else: light_on = not light_on; Snd.ui("click", -2.0, 1.0 if light_on else 0.85)
 	Game.make_noise(global_position, 1.0, "click")
+## A knuckle on the case. The needle jumps, and for a moment you can see. So can anything that listens.
+func pat() -> void:
+	if pat_t > 0.0: return
+	pat_t = 0.32; Snd.at("pat", global_position + Vector3(0, 1.3, 0), 1.0, 18.0, randf_range(0.94, 1.06)); Game.make_noise(global_position, 9.5, "pat"); shake = maxf(shake, 0.02)
 func use() -> void:
 	if hidden: leave_hide(); return
 	if held: drop(false); return
@@ -125,12 +134,14 @@ func peek_under(p: Vector3) -> void:
 	if Game.cine: return
 	Game.cine = true; var a := cam.global_transform; var t := create_tween(); var b := Transform3D(Basis(), p + (global_position - p).normalized() * 1.25 + Vector3(0, 0.22, 0)).looking_at(p + Vector3(0, 0.16, 0)); cam.top_level = true; cam.global_transform = a; Snd.ui("cloth", -8.0, 1.0, "SFX"); t.tween_property(cam, "global_transform", b, 0.9).set_trans(Tween.TRANS_SINE); t.tween_interval(1.5); t.tween_property(cam, "global_transform", a, 0.8).set_trans(Tween.TRANS_SINE); await t.finished; cam.top_level = false; cam.transform = Transform3D(); Game.cine = false; Game.toast.emit(["Dust, and the shape of someone who lay here a long time.", "Nothing. You were sure there'd be something.", "A hearing aid, switched on."].pick_random())
 func _physics_process(dt: float) -> void:
+	if pos_hold != Vector3.INF: velocity = Vector3.ZERO; global_position = pos_hold; return
 	if freeze or hidden: velocity = Vector3.ZERO; return
 	var v := Vector2.ZERO
 	if not (Game.busy or Game.cine): v = Input.get_vector("left", "right", "fwd", "back"); if Game.hud and Game.hud.stick.length() > 0.05: v = Game.hud.stick
 	var running: bool = v.length() > 0.3 and not crouching and (Input.is_action_pressed("run") or (Game.hud and Game.hud.run_on)) and not holding; var sp := 1.15 if crouching else (4.7 if running else 2.35)
 	if holding: sp *= 0.6
 	var d := (transform.basis * Vector3(v.x, 0, v.y)); d = d.limit_length(1.0); velocity.x = lerpf(velocity.x, d.x * sp, 1.0 - exp(-dt * 11.0)); velocity.z = lerpf(velocity.z, d.z * sp, 1.0 - exp(-dt * 11.0)); velocity.y = 0.0 if is_on_floor() else velocity.y - 14.0 * dt; move_and_slide()
+	if Cave.holds(global_position) and global_position.y < Cave.O.y - 9.5: Game.world.story.respawn()
 	if global_position.y < -14.0: global_position = Game.world.on(3, 12, 0.5)
 	var hv := Vector2(velocity.x, velocity.z).length(); if is_on_floor() and hv > 0.4:
 		stepd += hv * dt; bob += hv * dt * 2.6
@@ -138,7 +149,7 @@ func _physics_process(dt: float) -> void:
 	pant = move_toward(pant, 1.0 if running else 0.0, dt * (0.14 if running else 0.09))
 	var c: CapsuleShape3D = col.shape; var hh := 0.95 if crouching else 1.62; c.height = lerpf(c.height, hh, dt * 9.0); col.position.y = c.height / 2 + 0.01
 func _step(run: bool) -> void:
-	var s: String = Game.world.surface_at(global_position); var l := 0.22 if crouching else (1.0 if run else 0.55); var m: float = {"leaves": 1.45, "corn": 1.5, "gravel": 1.25, "foam": 0.2, "grass": 0.75, "wood": 1.0, "stone": 0.9, "hay": 1.1}[s]; Snd.step(s, global_position + Vector3(0, 0.05, 0), l); Game.make_noise(global_position, (1.7 if crouching else (13.0 if run else 5.2)) * m, "step")
+	var s: String = Game.world.surface_at(global_position); var l := 0.22 if crouching else (1.0 if run else 0.55); var m: float = {"leaves": 1.45, "corn": 1.5, "gravel": 1.25, "foam": 0.2, "water": 1.9, "grass": 0.75, "wood": 1.0, "stone": 0.9, "hay": 1.1}[s]; Snd.step(s, global_position + Vector3(0, 0.05, 0), l); Game.make_noise(global_position, (1.7 if crouching else (13.0 if run else 5.2)) * m, "step")
 	if s == "wood" and randf() < 0.09 and not crouching: Snd.at("creak_%d" % (randi() % 6), global_position, -5.0); Game.make_noise(global_position, 7.0, "creak")
 func _process(dt: float) -> void:
 	var sp: String = Game.world.space_at(global_position + Vector3(0, 0.6, 0)) if not hidden else "closet"
@@ -151,7 +162,7 @@ func _process(dt: float) -> void:
 		if not want or breath <= 0.0:
 			holding = false; var bad := breath < 0.12; Snd.ui("gasp_a" if bad else "breath_out", -4.0 if bad else -16.0, 1.0, "SFX"); Game.make_noise(global_position, 8.5 if bad else 1.6, "gasp")
 	else: breath = minf(1.0, breath + dt / 7.0)
-	breath_t -= dt
+	breath_t -= dt; pat_t -= dt
 	if breath_t < 0.0 and not holding and not freeze: breath_t = 1.15; Game.make_noise(global_position, (0.55 if hidden else 1.15) + 2.6 * pant, "breath")
 	Snd.bed("breath", -80.0 if holding or Game.cine else lerpf(-44.0, -13.0, clampf(maxf(pant, Snd.fear * 0.75), 0, 1)))
 	# head
@@ -170,7 +181,7 @@ func _process(dt: float) -> void:
 	probe.force_raycast_update(); var dd := probe.global_position.distance_to(probe.get_collision_point()) if probe.is_colliding() else 12.0; near_k = lerpf(near_k, clampf(0.085 + dd * 0.088, 0.12, 1.0), 1.0 - exp(-dt * 6.0)); e *= near_k
 	lamp.visible = light_on and not hidden; lamp.light_energy = e; bounce.visible = lamp.visible; bounce.light_energy = e * 0.030 * clampf(1.6 - dd * 0.1, 0.35, 1.3); bounce.global_position = lamp.global_position - lamp.global_basis.z * clampf(dd - 0.6, 0.4, 3.6); hand.visible = Game.has("flashlight") and not hidden and not Game.busy and held == null and not Game.cine and hand.get_child_count() > 0
 	if hand.visible: hand.position = hand.position.lerp(Vector3(0.23 + sin(bob) * 0.008, -0.25 - absf(cos(bob)) * 0.01 - (0.0 if light_on else 0.13), -0.42), dt * 8.0); hand.quaternion = hand.quaternion.slerp((q.inverse() * lamp_rot), dt * 14.0)
-	fill.light_energy = lerpf(0.045, 0.0, Game.world.cur.get("day", 0.0))
+	fill.light_energy = lerpf(0.045, 0.0, Game.world.cur.get("day", 0.0)) * (0.35 if deck else 1.0)
 	if is_instance_valid(held):
 		var to := cam.global_position - cam.global_basis.z * 1.05 + Vector3(0, -0.12, 0); held.linear_velocity = (to - held.global_position) * 14.0; held.angular_velocity *= 0.85
 		if to.distance_to(held.global_position) > 2.2: drop(false)

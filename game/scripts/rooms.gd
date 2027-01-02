@@ -260,10 +260,10 @@ func _trees_house() -> void:   # up the climbing wall, under the roof, somebody 
 	var q: StandardMaterial3D = W.fabric("knitted_fleece", Color(0.42, 0.36, 0.44), 1.6); W.boxm(Vector3(0.72, 0.10, 1.75), Vector3(-1.28, H + 0.055, -0.35), q, w); W.boxm(Vector3(0.68, 0.05, 1.1), Vector3(-1.27, H + 0.13, -0.05), W.fabric("knitted_fleece", Color(0.60, 0.52, 0.40), 1.4), w, Vector3(0, 3, 0)); W.prop("pillow", Vector3(-1.3, H + 0.10, -1.05), 90, {"par": w, "s": 0.7, "pitch": -76.0, "loose": false, "dead": 1})
 	W.note(T * Vector3(0.0, H + 1.15, -1.334), Vector3(0, W.lay.thouse.yaw, 2.0), "Secret club", "RULES\n1. no boys\n2. no dads\n3. whisper\n\nMEMBERS\nNell\nthe lady who lives in the tree\n\nShe says I can come up when I am all the way quiet.", "club", Vector2(0.24, 0.30))
 	var a: StaticBody3D = W.box_body(T * Vector3(2.95, 1.1, 0), Vector3(0.9, 2.2, 2.3)); a.rotation_degrees.y = W.lay.thouse.yaw; W.act_on(a, "Climb", func(): Game.player.climb(T * Vector3(3.55, 0.05, 0.0), T * Vector3(2.75, 1.55, 0.0), T * Vector3(1.75, H + 0.03, 0.0), W.lay.thouse.yaw + 90.0)); var d: StaticBody3D = W.box_body(T * Vector3(2.36, H + 0.75, 0), Vector3(0.12, 1.5, 2.0)); d.rotation_degrees.y = W.lay.thouse.yaw; W.act_on(d, "Climb down", func(): Game.player.climb(T * Vector3(1.75, H + 0.03, 0.0), T * Vector3(2.75, 1.45, 0.0), T * Vector3(3.55, 0.05, 0.0), W.lay.thouse.yaw + 90.0))
-	# two swings on chains
+	# three swings on chains, out towards the spruce
 	var ch := Mats.plain(Color("57534c"), 0.5, 0.7); W.things.swings = []
-	for x in [-2.8, -4.25]:
-		var s := Node3D.new(); W.add_child(s); s.transform = T * Transform3D(Basis(), Vector3(x, 2.33, 0.1)); for k in [-0.25, 0.25]: W.boxm(Vector3(0.012, 1.84, 0.012), Vector3(k, -0.92, 0), ch, s).visibility_range_end = 60.0
+	for z in [2.4, 3.6, 4.8]:
+		var s := Node3D.new(); W.add_child(s); s.transform = T * Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0.15, 2.33, z)); for k in [-0.25, 0.25]: W.boxm(Vector3(0.012, 1.84, 0.012), Vector3(k, -0.92, 0), ch, s).visibility_range_end = 60.0
 		W.boxm(Vector3(0.56, 0.03, 0.17), Vector3(0, -1.85, 0), W.fabric("weathered_brown_planks", Color("6b4a36"), 2.0), s).visibility_range_end = 60.0; W.things.swings.append({"n": s, "a": 0.0, "v": 0.0, "b": s.basis}); var i: int = W.things.swings.size() - 1; var sb: StaticBody3D = W.box_body(s.position - Vector3(0, 1.7, 0), Vector3(0.6, 0.5, 0.4)); W.act_on(sb, "Push the swing", func(): W.push_swing(i, 2.3))
 func _shelter() -> void:   # the woodpile, and the table he ate at so the plates wouldn't clatter indoors
 	var h: Node3D = W.things.shelter; if h == null: return

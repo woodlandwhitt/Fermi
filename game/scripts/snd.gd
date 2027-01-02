@@ -13,7 +13,10 @@ var wind_max := 1.0
 var hush := 0.0          # 0 normal, 1 the world has gone silent
 var hush_goal := 0.0
 var day := 0.0
+var shelter := 0.0       # falling water, which hides you the way wind does
+var own_heart := false   # the chapter beats it by hand
 var still := false       # story moments that hold the wind down
+var own_still := false
 var insects := 1.0
 var fear := 0.0
 var voice: AudioStreamPlayer
@@ -29,7 +32,7 @@ var gone_ := {"day": 0.0, "wind": 0.0, "all": 0.0}  # and how far along that is
 const ROOMS := {  # size, damping, wet, how much outdoor sound gets in (dB), how muffled it is (Hz)
 	"yard": [0.5, 0.9, 0.05, 0.0, 20000.0], "field": [0.4, 0.95, 0.03, 0.0, 20000.0], "woods": [0.6, 0.85, 0.09, -1.0, 20000.0], "porch": [0.3, 0.7, 0.10, -2.0, 14000.0],
 	"room": [0.36, 0.62, 0.15, -11.0, 1100.0], "hall": [0.52, 0.45, 0.22, -11.0, 1200.0], "bath": [0.3, 0.12, 0.34, -12.0, 1000.0], "closet": [0.1, 0.9, 0.08, -17.0, 600.0], "attic": [0.5, 0.75, 0.16, -6.0, 2600.0],
-	"crawl": [0.4, 0.6, 0.2, -5.0, 2400.0], "cellar": [0.62, 0.3, 0.36, -20.0, 380.0], "barn": [0.88, 0.5, 0.33, -4.0, 5200.0], "stable": [0.6, 0.45, 0.26, -7.0, 2600.0], "shed": [0.4, 0.5, 0.2, -5.0, 3200.0], "padded": [0.02, 1.0, 0.0, -60.0, 300.0]}
+	"crawl": [0.4, 0.6, 0.2, -5.0, 2400.0], "cellar": [0.62, 0.3, 0.36, -20.0, 380.0], "barn": [0.88, 0.5, 0.33, -4.0, 5200.0], "stable": [0.6, 0.45, 0.26, -7.0, 2600.0], "shed": [0.4, 0.5, 0.2, -5.0, 3200.0], "padded": [0.02, 1.0, 0.0, -60.0, 300.0], "cave": [0.93, 0.34, 0.42, -90.0, 300.0]}
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for b in ["World", "SFX", "Voice", "Hush", "UI"]:
@@ -41,7 +44,7 @@ func _ready() -> void:
 	var lim := AudioEffectHardLimiter.new(); lim.ceiling_db = -0.6; AudioServer.add_bus_effect(0, lim)
 	voice = AudioStreamPlayer.new(); voice.bus = "Voice"; add_child(voice)
 	for n in ["wind_low", "wind_high", "wind_trees", "wind_grass", "crickets", "crickets_far", "day", "drone_a", "drone_b", "murmur", "corn_bed"]: _bed(n, "World")
-	for n in ["pressure", "heart", "hush_breath", "breath", "hum_far", "tape"]: _bed(n, "Hush")
+	for n in ["pressure", "heart", "hush_breath", "breath", "hum_far", "tape", "cave", "under", "roar"]: _bed(n, "Hush")
 	set_space("yard", true)
 func _bed(n: String, bus: String) -> void:
 	var p := AudioStreamPlayer.new(); p.stream = _load("loop/" + n, true); p.bus = bus; p.volume_db = -80; add_child(p); beds[n] = [p, -80.0, -80.0]
@@ -68,7 +71,7 @@ func _process(dt: float) -> void:
 	var wv: float = Game.world.wind_hold if Game.world and Game.world.wind_hold >= 0.0 else wind
 	RenderingServer.global_shader_parameter_set("wind", wv); RenderingServer.global_shader_parameter_set("wind_t", wind_t)
 	hush = move_toward(hush, hush_goal, dt * (0.55 if hush_goal > hush else 0.3))
-	var r: Array = ROOMS[space]; var ins: float = r[3]; cover = clampf(wind * (1.0 if outdoors() else 0.8) * (1.0 - hush), 0.0, 1.0)
+	var r: Array = ROOMS[space]; var ins: float = r[3]; cover = clampf(wind * (1.0 if outdoors() else 0.8) * (1.0 - hush), 0.0, 1.0) if space != "cave" else shelter * (1.0 - hush)
 	# the world goes quiet in layers: insects, then wind, then you
 	var a := clampf(hush / 0.35, 0.0, 1.0); var b := clampf((hush - 0.25) / 0.45, 0.0, 1.0); var c := clampf((hush - 0.55) / 0.45, 0.0, 1.0)
 	for k in gone: gone_[k] = move_toward(gone_[k], gone[k], dt * 2.2)
@@ -77,7 +80,7 @@ func _process(dt: float) -> void:
 	bed("wind_trees", (lerpf(-34.0, -9.0, wind) if outdoors() else -60.0) + wk); bed("wind_grass", (lerpf(-34.0, -13.0, wind) if outdoors() else -70.0) + wk)
 	bed("corn_bed", (lerpf(-34.0, -10.0, wind) if space == "field" else -80.0) + wk)
 	bed("crickets", (-15.0 - day * 60.0 + ins * 1.2 + dk + lerpf(-60.0, 0.0, insects))); bed("crickets_far", (-19.0 - day * 50.0 + ins + dk + lerpf(-60.0, 0.0, insects))); bed("day", -60.0 + day * 48.0 + ins + dk)
-	bed("pressure", lerpf(-70.0, -4.0, pow(hush, 0.5))); bed("heart", lerpf(-60.0, -8.0, clampf(maxf(fear, c), 0.0, 1.0)))
+	bed("pressure", lerpf(-70.0, -4.0, pow(hush, 0.5))); bed("heart", -80.0 if own_heart else lerpf(-60.0, -8.0, clampf(maxf(fear, c), 0.0, 1.0))); bed("cave", -11.0 if space == "cave" and not own_still else -80.0)
 	lpw.cutoff_hz = lerpf(r[4], 160.0, b); lps.cutoff_hz = lerpf(20000.0, 240.0, pow(c, 0.6)); AudioServer.set_bus_volume_db(2, lerpf(0.0, -24.0, c) - 70.0 * gone_.all)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(Game.sets.master, 0.0001))); AudioServer.set_bus_volume_db(3, linear_to_db(maxf(Game.sets.voice, 0.0001)))
 	for k in beds:
@@ -86,7 +89,7 @@ func _process(dt: float) -> void:
 		elif e[2] < -70.0 and e[0].playing: e[0].stop()
 	if talking > 0.0: talking -= dt
 	creak_t -= dt
-	if creak_t < 0.0 and Game.player and not Game.cine and not Game.ruth:
+	if creak_t < 0.0 and Game.player and not Game.cine and not Game.ruth and space != "cave":
 		creak_t = randf_range(9.0, 24.0) / (0.6 + wind); var p: Vector3 = Game.player.global_position + Vector3(randf_range(-6, 6), randf_range(1, 4), randf_range(-6, 6))
 		if space in ["room", "hall", "bath", "cellar", "closet", "attic"]: at(["creak_%d" % randi_range(0, 5), "creak_big", "creak_long"].pick_random(), p, -13.0, 18.0, randf_range(0.8, 1.05))
 		elif space in ["barn", "stable"]: at(["barn_creak", "rope", "creak_long", "chain"].pick_random(), p, -10.0, 26.0, randf_range(0.7, 1.0))
@@ -108,7 +111,7 @@ func ui(n: String, db := 0.0, pitch := 1.0, bus := "UI") -> AudioStreamPlayer:
 	var s := _load("sfx/" + n); if s == null: return null
 	var p := AudioStreamPlayer.new(); p.stream = s; p.volume_db = db; p.pitch_scale = pitch; p.bus = bus; add_child(p); _go(p); return p
 func step(surface: String, pos: Vector3, loud: float) -> void:
-	var k: int = {"leaves": 7, "grass": 6, "wood": 7, "stone": 7, "gravel": 7, "hay": 6, "corn": 7, "foam": 1}[surface]; if surface == "foam": at("cloth", pos, linear_to_db(loud) - 25.0, 6.0, randf_range(0.5, 0.6)); return
+	var k: int = {"leaves": 7, "grass": 6, "wood": 7, "stone": 7, "gravel": 7, "hay": 6, "corn": 7, "foam": 1, "water": 4}[surface]; if surface == "foam": at("cloth", pos, linear_to_db(loud) - 25.0, 6.0, randf_range(0.5, 0.6)); return
 	at("%s_%d" % ["corn" if surface == "corn" else "step_" + surface, randi() % k], pos, linear_to_db(loud) - 1.0, 14.0, randf_range(0.9, 1.08))
 ## Speaks a line and waits for it. Give it a node to speak from a place in the world.
 func say(id: String, from: Node3D = null, db := 0.0) -> void:

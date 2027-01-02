@@ -143,9 +143,33 @@ def woods():
     h=librosa.effects.pitch_shift(load('elk_0'),sr=SR,n_steps=-2);save('sfx/howl_far',nrm(verb(lp(h,1500),4.5,1.1,1300),-24))
     t=T(2.9);cu=sum(np.sign(np.sin(2*np.pi*np.cumsum(f*(1+.10*np.clip(t/2.4,0,1)+.012*np.sin(2*np.pi*(6+k*.7)*t+k)))/SR)) for k,f in enumerate((622,659,698,740,784,1318,1397)));cu=lp(hp(cu,500),6200)*np.clip(t/.006,0,1)*np.exp(-t*1.25)*(1+.5*np.sign(np.sin(2*np.pi*15*t)));sb=np.sin(2*np.pi*np.cumsum(66*np.exp(-t*1.1)+27)/SR)*np.exp(-t*1.5);st=load('stinger_2');z=nrm(cu,-19)+1.1*nrm(sb,-15);z[:min(len(z),len(st))]+=nrm(st,-17)[:len(z)];save('sfx/shock',nrm(fade(verb(soft(z,1.3),1.5,.15),.001,.4),-12.5,.98))
     ks=load('scream_1');n=int(1.5*SR);ks=librosa.effects.pitch_shift(ks[:n],sr=SR,n_steps=-5);z=np.zeros(n);z[:len(ks)]+=nrm(ks,-15);bb=nrm(b,-15)[:n];z[:len(bb)]+=bb;ck=nrm(cl,-17)[:n];z[:len(ck)]+=ck;save('sfx/kill_upright',nrm(fade(soft(z,1.7),.001,.12),-10.5,.98))
-if __name__=='__main__':
-    if sys.argv[1:2]==['only']: voices(sys.argv[2:]);sys.exit()
-    for f in (sys.argv[1:] or['voices','field','synth','woods']): globals()[f]();print(f,'done',flush=True)
+def drops(d,rate,lo,hi,seed,wet=.0):   # water is mostly bubbles: each one a short note that bends upwards
+    r=np.random.default_rng(seed);x=np.zeros((int(d*SR),2));n=int(d*rate)
+    for _ in range(n):
+        t0=int(r.uniform(0,d)*SR);f=np.exp(r.uniform(np.log(lo),np.log(hi)));k=r.uniform(.006,.030)*(900/f)**.35;t=np.arange(int(min(.25,k*8)*SR))/SR;y=np.sin(2*np.pi*(f*t+f*r.uniform(.5,3.2)*t*t))*np.exp(-t/k)*np.clip(t/.0007,0,1)*r.pareto(2.6)*.25;p=r.uniform(.15,.85);e=min(len(y),len(x)-t0);x[t0:t0+e]+=np.c_[y*np.sqrt(1-p),y*np.sqrt(p)][:e]
+    return x
+def cave():
+    """Chapter Six. Nothing down there but water, rock, and whatever has a pulse."""
+    st=lambda d:np.stack([noise(d),noise(d)],1);V=lambda x,s,m,f=3000:np.stack([verb(x[:,c],s,m,f) for c in(0,1)],1)
+    x=drops(26,150,420,4200,1)+.35*drops(26,40,180,700,2)+bp(st(26),900,7000)*.010;save('loop/trickle',nrm(soft(nrm(loop(x,2.),-19),2.2),-22))                          # a thread of water falling into a pool
+    x=drops(30,5,160,620,3)*1.2+lp(st(30),95)*.9*(1+.5*np.sin(T(30)*2*np.pi/7.5))[:,None];save('loop/under',nrm(soft(nrm(loop(lp(x,700),2.),-17),1.8),-19))         # with your head under
+    t=T(40);x=lp(st(40),60)*(1+.35*np.sin(2*np.pi*t/20))[:,None]+.55*bp(st(40),70,240);save('loop/cave',nrm(loop(x,3.),-30))
+    for i in range(4):   # a foot into shallow water
+        d=.55;t=T(d);r=np.random.default_rng(40+i);b=bp(r.normal(size=len(t)),500,6500)*np.clip(t/.006,0,1)*np.exp(-t/.055)+.35*bp(r.normal(size=len(t)),900,9000)*np.clip((t-.05)/.05,0,1)*np.exp(-np.clip(t-.05,0,9)/.09);save(f'sfx/step_water_{i}',fade(nrm(b+2.2*drops(d,90,300,2400,50+i).mean(1)*np.exp(-t/.18),-21,.8),.001,.1))
+    d=2.6;t=T(d);r=np.random.default_rng(5);b=lp(r.normal(size=len(t)),420)*np.exp(-t/.10)*3+bp(r.normal(size=len(t)),300,7000)*np.clip(t/.01,0,1)*np.exp(-t/.22)+.5*bp(r.normal(size=len(t)),700,9000)*np.clip((t-.18)/.1,0,1)*np.exp(-np.clip(t-.18,0,9)/.38);x=np.stack([b,np.roll(b,90)],1)+3.*drops(d,170,160,2200,60)*np.exp(-t/.7)[:,None];save('sfx/splash',fade(nrm(V(x,1.6,.25),-16),.001,.5))
+    for i in range(3):   # one drop, a long way off
+        d=.5;t=T(d);f=[760,980,640][i];x=np.sin(2*np.pi*(f*t+f*2.2*t*t))*np.exp(-t/.022)*np.clip(t/.0008,0,1)+.5*np.sin(2*np.pi*(f*.5*np.clip(t-.045,0,9)+f*1.4*np.clip(t-.045,0,9)**2))*np.exp(-np.clip(t-.045,0,9)/.035)*(t>.045);save(f'sfx/drop_{i}',fade(nrm(verb(x,2.4,.32,4200),-27,.7),.001,.4))
+    d=.9;t=T(d);b=lambda a,f,k,q:np.sin(2*np.pi*(f*np.clip(t-a,0,9)-18*np.clip(t-a,0,.09)**2*f/40))*np.exp(-np.clip(t-a,0,9)/k)*(t>a)*q;x=b(0,52,.07,1.)+b(.0,112,.035,.55)+b(.0,190,.022,.40)+b(.27,128,.03,.35)+b(.27,61,.055,.62);x=lp(x+.10*lp(R.normal(size=len(t)),130)*np.exp(-t/.05),420);save('sfx/beat',fade(nrm(soft(x,1.6),-15,.9),.003,.2))          # one heartbeat
+    r=np.random.default_rng(9);d=.5;t=T(d);x=sum(np.sin(2*np.pi*f*t+p)*np.exp(-t/k)*a for f,k,a,p in((231,.05,1,0),(547,.03,.7,1),(1180,.02,.5,2),(2350,.012,.35,0),(3900,.006,.2,1)))+bp(r.normal(size=len(t)),1500,8000)*np.exp(-t/.003)*1.4;save('sfx/pat',fade(nrm(x,-18,.85),.0005,.1))                                     # a knuckle on the case of the recorder
+    for i in range(3):   # they all turn at once
+        d=.9;t=T(d);r=np.random.default_rng(70+i);x=np.zeros(len(t))
+        for _ in range(34): a=r.beta(1.6,3.)*d*.75;k=r.uniform(.006,.022);w=(t>a)*np.exp(-np.clip(t-a,0,9)/k)*np.clip((t-a)/.002,0,1);f=r.uniform(260,1500);x+=bp(r.normal(size=len(t)),f*.7,f*1.8)*w*r.uniform(.3,1)
+        save(f'sfx/ears_{i}',fade(nrm(x+.35*drops(d,40,500,2600,80+i).mean(1),-21,.8),.002,.15))
+    d=3.2;t=T(d);r=np.random.default_rng(12);x=np.zeros(len(t))   # a plank that has been wet for ten years
+    for a,g in((0,.35),(.32,.5),(.52,1.5),(.58,1.),(.66,.8)): e=np.clip(t-a,0,9);x+=g*(t>a)*(bp(r.normal(size=len(t)),180,5200)*np.exp(-e/.018)+bp(r.normal(size=len(t)),90,900)*np.exp(-e/.07)*1.4)
+    cr=np.sin(2*np.pi*np.cumsum(210+90*np.sin(t*21)+40*r.normal(size=len(t)).cumsum()/900)/SR);x+=.10*soft(cr*4)*np.clip(t/.05,0,1)*(t<.5);save('sfx/plank',fade(nrm(verb(x,1.8,.18,3000),-15),.001,.6))
+    d=7.;t=T(d);h=sum(np.sin(2*np.pi*f*t*(1+.00*i)+i)*a for i,(f,a) in enumerate(((60,1),(120,.7),(180,.35),(240,.3),(1030,.05),(2210,.035))));x=soft(h*np.clip(t/.05,0,1)*.7+bp(noise(d+.01)[:len(t)],200,6000)*.12*np.clip(t/1.5,0,1),2.);x=np.r_[x[:int(6.2*SR)]];x[:int(.01*SR)]+=R.normal(size=int(.01*SR));save('sfx/jack',fade(nrm(x,-15),.0005,.02))                    # the headphones come out of the socket
+    save('loop/roar',nrm(loop(lp(st(18),900)*np.clip(1+.5*lp(R.normal(size=18*SR),3)[:,None]*60,.3,2)+.6*lp(st(18),110),2.),-17))
 def purr():
     """25 Hz pulses through band-passed noise, breathing in and out every two seconds."""
     import numpy as np,soundfile as sf
@@ -153,4 +177,6 @@ def purr():
     sr=32000;T=8.0;n=int(sr*T);t=np.arange(n)/sr;g=np.random.default_rng(3);f=25+1.6*np.sin(2*np.pi*t/T*3)+(np.sin(np.pi*t)>0)*2.2;ph=np.cumsum(f)/sr;pul=np.exp(-((ph%1)/.16)**1.2)*(1+.25*g.normal(size=n//400+1).repeat(400)[:n])
     x=g.normal(size=n);x=sosfilt(butter(2,[70,900],'band',fs=sr,output='sos'),x)*pul+.5*sosfilt(butter(2,[45,160],'band',fs=sr,output='sos'),pul-pul.mean())*3
     x*=.55+.45*np.clip(np.abs(np.sin(np.pi*t/2.0))*1.6,0,1);k=int(.25*sr);w=np.linspace(0,1,k);x[:k]=x[:k]*w+x[-k:]*(1-w);x=x[:-k];x/=np.abs(x).max()/.7;sf.write('/home/claude/fermi/game/assets/audio/loop/purr.ogg',x.astype(np.float32),sr,format='OGG',subtype='VORBIS')
-if __name__=='__main__' and len(__import__('sys').argv)>1 and __import__('sys').argv[1]=='purr': purr()
+if __name__=='__main__':
+    if sys.argv[1:2]==['only']: voices(sys.argv[2:]);sys.exit()
+    for f in (sys.argv[1:] or['voices','field','synth','woods','purr','cave']): globals()[f]();print(f,'done',flush=True)

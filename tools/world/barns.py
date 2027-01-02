@@ -387,7 +387,7 @@ def cottage():
     for q in((4.74,-.32,5.56,-.27),(4.74,.62,5.56,.67),(4.74,-.32,4.80,.67),(5.50,-.32,5.56,.67),(4.74,.18,5.56,.22)): k.box('trim',q[0],q[1],Zf+.16-(q[1]+.32)*.12,q[2],q[3],Zf+.20-(q[1]+.32)*.12,col=False)
     q=k.bake('Cottage',OUT,rays=14,dist=1.8);q[-1].name='CottageBody-colonly';return q
 def treehouse():
-    """The cabin in the trees: a dark board box on posts, a little deck under the long end of its roof, a climbing wall up to that deck on the side by the spruce, and a swing beam run out from the other end."""
+    """The cabin in the trees: a dark board box on posts, a little deck under the long end of its roof, a climbing wall up to that deck on the side by the spruce, and a swing beam run out past the spruce, to the left as you look from the patio."""
     k=Kit();H=2.4;X0,X1,XD,Z=-1.75,1.25,2.35,1.38;E=H+1.95;R=H+2.95;c='cabin';full=lambda a:E;yt=lambda z:E+(R-E)*(1-abs(z)/Z);r=np.random.default_rng(6)
     for x in(X0+.12,1.15,XD-.1):
         for z in(-Z+.12,Z-.12): k.box('beam',x-.085,-.7,z-.085,x+.085,H-.02,z+.085)
@@ -421,11 +421,11 @@ def treehouse():
             if t<.1 or abs(z)>1.05 or r.random()<.12: continue
             m=HC[n%4];n+=1;s1,s2,s3=r.uniform(.045,.085),r.uniform(.04,.07),r.uniform(.035,.065);ang=r.uniform(0,6.28);ring=[(math.cos(ang+q*math.tau/7),math.sin(ang+q*math.tau/7)) for q in range(7)];lo=[P(t+s2*v*1.15,z+s1*u*1.15,.018) for u,v in ring];hi=[P(t+s2*v*.62-.012,z+s1*u*.62,.02+s3*r.uniform(.8,1.1)) for u,v in ring];top=P(t-.02,z,.02+s3*1.12)
             for q in range(7): p_=(q+1)%7;k.quad(m,lo[q],lo[p_],hi[p_],hi[q],n=tuple(np.array(hi[q])+np.array(hi[p_])-2*np.array(P(t,z,.02))),col=False,cut=3);k.quad(m,hi[q],hi[p_],top,top,n=(nx,ny,0),col=False,cut=3)
-    bx0,bx1,by=X0+.05,-5.45,2.42   # the swing beam and its A-frame
-    k.beam('beam',(bx0,by,.1),(bx1-.12,by,.1),.13,.15)
-    for s_ in(1,-1): k.beam('beam',(bx1,by+.10,.1),(bx1-.10,-.5,.1+s_*1.35),.11,.11);k.col.append([np.array(p,float) for p in((bx1-.1,-.3,.1+s_*1.35-.1),(bx1-.1,-.3,.1+s_*1.35+.1),(bx1,2.,.1+s_*.3+.1),(bx1,2.,.1+s_*.3-.1))])
-    k.beam('beam',(bx1-.05,1.05,-.72),(bx1-.05,1.05,.92),.05,.10)
-    for x in(-2.55,-3.05,-4.0,-4.5): k.box('iron',x-.02,by-.11,.08,x+.02,by-.06,.12,col=False)
+    bz,by,bx=5.75,2.42,.15   # the swing beam and its A-frame
+    k.beam('beam',(bx,by,Z-.10),(bx,by,bz+.12),.13,.15)
+    for s_ in(1,-1): k.beam('beam',(bx,by+.10,bz),(bx+s_*1.35,-.5,bz+.10),.11,.11);k.col.append([np.array(p,float) for p in((bx+s_*1.35-.1,-.3,bz+.1),(bx+s_*1.35+.1,-.3,bz+.1),(bx+s_*.3+.1,2.,bz),(bx+s_*.3-.1,2.,bz))])
+    k.beam('beam',(bx-.82,1.05,bz+.05),(bx+.82,1.05,bz+.05),.05,.10)
+    for z in(2.15,2.65,3.35,3.85,4.55,5.05): k.box('iron',bx-.02,by-.11,z-.02,bx+.02,by-.06,z+.02,col=False)
     q=k.bake('Treehouse',OUT,rays=14);q[-1].name='TreehouseBody-colonly';return q
 def shelter():
     """Six posts and a rusty roof behind the house, open on every side. Origin in the middle; the ground falls away to the right, so the posts get longer."""

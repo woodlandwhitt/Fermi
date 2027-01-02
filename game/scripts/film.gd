@@ -92,12 +92,14 @@ func _listening() -> void:
 		if w and not hit_[0]: hit_[0] = true; Snd.ui("hit_b", -13.0, 0.6, "SFX"); Snd.hush_goal = 0.25
 		nk.turn(0.03 * sin(t * 0.5) - 0.34 * smoothstep(t0 - 0.9, t0 - 0.2, t), 0.10)})
 	Snd.ui("switch", -4.0); hud.black.color.a = 1.0; Snd.hush_goal = 0.0; W.lamps.listen.e = base; W.reel_on = false; clear_(); dial = null; await hold(0.9)
-func _headphones(n: Node3D) -> void:
+func _headphones(n: Node3D) -> void: cans(W, n)
+static func cans(W: Node, n: Node3D) -> Node3D:
 	var sk: Skeleton3D = n.find_children("*", "Skeleton3D", true, false)[0]; var b := sk.find_bone("head"); var at := BoneAttachment3D.new(); at.bone_name = "head"; sk.add_child(at); var h := Node3D.new(); at.add_child(h); var blk := Mats.plain(Color("131212"), 0.45); var met := Mats.plain(Color("8d8a84"), 0.3, 0.8)
 	n.find_children("*", "AnimationPlayer", true, false)[0].advance(0.02); var bone := sk.global_transform * sk.get_bone_global_pose(b); var me := n.global_basis.orthonormalized(); var tip := me.y   # upright on his head, whichever way the bone lies
 	var z := (me.z - tip * me.z.dot(tip)).normalized(); h.transform = bone.affine_inverse() * Transform3D(Basis(tip.cross(z), tip, z), bone.origin + tip * 0.078 + z * 0.016)
 	for i in 13: var a := PI * i / 12.0; W.boxm(Vector3(0.030, 0.007, 0.020), Vector3(cos(a) * 0.092, 0.010 + sin(a) * 0.112, -0.004), met if i in [0, 1, 11, 12] else blk, h, Vector3(0, 0, rad_to_deg(a) - 90.0))
 	for s in [-1.0, 1.0]: var c := MeshInstance3D.new(); var m := CylinderMesh.new(); m.top_radius = 0.036; m.bottom_radius = 0.041; m.height = 0.034; m.radial_segments = 20; c.mesh = m; c.material_override = blk; h.add_child(c); c.position = Vector3(s * 0.088, 0.0, 0.0); c.rotation_degrees.z = -90.0 * s
+	return h
 # ---------------------------------------------------------------- thirty-one years, from one place
 func _years() -> void:
 	W.set_tod("night"); W.set_power(true); lights(["living", "hall", "back", "kitchen", "landing", "sewing", "nell", "parents", "spare", "porch", "study", "side"]); Snd.set_space("yard", true); Snd.bed("tape", -30.0); Snd.wind_max = 0.45; Snd.insects = 1.0; W.fog_mul = 0.5; W._apply(); var d: Node3D = W.things.dish[0].n; var dp: Vector3 = d.global_position

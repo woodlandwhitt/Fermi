@@ -13,7 +13,7 @@ var leans := 0
 var t := 0.0
 var speed := 0.0
 var yaw := 0.0
-var zone := "house"       # house, cellar, yard: where it is allowed to go
+var zone := "house"       # house, cellar, yard, cave: where it is allowed to go
 var indoors := true
 var patience := 0.0
 var bait := false         # something so loud it has to go and make it stop
@@ -24,6 +24,8 @@ var breath: AudioStreamPlayer3D
 var mind: Mind            # the one it is using
 var in_mind: Mind         # the floor plan of the house
 var out_mind: Mind        # the yard
+var cave_mind: Mind       # the big room under the ground
+var cg := AStar3D.new()
 var mt := 0.0
 var still := 0.0
 var lean_at := Vector3.ZERO
@@ -52,6 +54,10 @@ func _settle(p: Vector3) -> void:   # now it knows where you are. So was that yo
 		if clock - h[2] > 16.0: continue
 		var q: Array = trust.get(h[0], [2.0, 2.5]); trust[h[0]] = [q[0] * 0.85 + float(Vector2(p.x - h[1].x, p.z - h[1].z).length() < 4.0 and absf(p.y - h[1].y) < 1.8), q[1] * 0.85 + 1.0]
 	hunch.clear()
+## The roots have told it something.
+func tell(p: Vector3) -> void:
+	if st in [OFF, KILL] or mind == null: return
+	heard_at = p; heed.jerk = 1.0; mind.hear(p, 0.85); if st == LISTEN: t = minf(t, 0.4)
 signal caught
 signal called             # it has decided to try your own voice
 const N := {"porch": [-2.8, 0.42, 6.4], "froD": [-2.8, 0.5, 5.0], "fro": [-2.9, 0.5, 3.5], "foot": [-1.3, 0.5, 2.5], "halD": [-0.38, 0.5, 1.5], "halM": [-0.45, 0.5, -0.4], "halB": [-0.6, 0.5, -2.95],
@@ -81,8 +87,12 @@ func allowed(p: Vector3) -> bool: return (p.y > -1.0 if zone == "house" else (p.
 func _wits() -> void:
 	if zone == "yard" and out_mind == null: out_mind = Mind.new(); var q := _yard(); out_mind.setup(q[0], q[1], [])
 	if zone != "yard" and in_mind == null: in_mind = Mind.new(); in_mind.setup(N, E.split(" "), Game.world.hides)
+	if zone == "cave" and cave_mind == null:
+		var J: Dictionary = Game.world.cave.J; var q := {}; var e: PackedStringArray = J.edges.split(" "); var o := Cave.O; for k in J.net: q[k] = [J.net[k][0] + o.x, o.y - 5.3, J.net[k][2] + o.z]
+		cave_mind = Mind.new(); cave_mind.setup(q, e, []); cg.clear(); for i in cave_mind.n: cg.add_point(i, cave_mind.X[i])
+		for j in range(0, e.size(), 2): cg.connect_points(cave_mind.names.find(e[j]), cave_mind.names.find(e[j + 1]))
 	if mind: mind.stop()
-	mind = out_mind if zone == "yard" else in_mind; mind.here = mind.nearest(position); mind.forget(); mind.heat = clampf({1: 0.6, 2: 0.55, 3: 0.45}.get(Game.chapter, 0.45) + 0.18 * kills, 0.35, 1.3); mask.resize(mind.n)
+	mind = {"yard": out_mind, "cave": cave_mind}.get(zone, in_mind); mind.here = mind.nearest(position); mind.forget(); mind.heat = clampf({1: 0.6, 2: 0.55, 3: 0.45}.get(Game.chapter, 0.45) + 0.18 * kills, 0.35, 1.3); mask.resize(mind.n)
 	for i in mind.n: mask[i] = 1 if allowed(mind.X[i]) and not mind.names[i] in ["porch", "hatT", "haC2", "haB2"] and not (mind.names[i].ends_with("D") or mind.names[i].ends_with("2")) else 0
 	mind.ok = mask
 func _where() -> int:   # where you really were. Only ever asked when it is over
@@ -112,7 +122,7 @@ func _on_noise(p: Vector3, reach: float, what: String) -> void:
 	if what in ["alarm", "tv", "ring", "chime"]:   # it can't bear it. It has to go and make it stop
 		ears.append([clock, p, 1.0, what]); heard = p if zone != "house" or p.y > -0.6 else Vector3(-1.4, 0.5, -2.95); bait = true; patience = 14.0; if st != SEEK: path = []
 		st = SEEK; return
-	var you: bool = what in ["step", "breath", "gasp", "creak"]
+	var you: bool = what in ["step", "breath", "gasp", "creak", "heart"]
 	if you and st == LEAN and Game.player.hidden and Game.player.hide_n == lean_n: kill(); return
 	if you and d < 2.4 or what in ["gasp", "step"] and d < reach * 0.4:
 		heard = p; reflex = 2.6; bait = false
@@ -126,7 +136,7 @@ func _on_noise(p: Vector3, reach: float, what: String) -> void:
 		return
 	heard_at = p; mind.hear(p + Vector3(randfn(0.0, 1.0), 0.0, randfn(0.0, 1.0)) * 0.10 * d, loud * w)
 func route(to: Vector3) -> void:
-	var G: AStar3D = yg if zone == "yard" else g; var a := G.get_closest_point(position); var b := G.get_closest_point(to); path = G.get_point_path(a, b)
+	var G: AStar3D = yg if zone == "yard" else (cg if zone == "cave" else g); var a := G.get_closest_point(position); var b := G.get_closest_point(to); path = G.get_point_path(a, b)
 	if path.size() > 1 and position.distance_to(path[1]) < path[0].distance_to(path[1]): path.remove_at(0)
 	if path.size() and absf(to.y - path[-1].y) < 0.9 and path[-1].distance_to(to) < 3.0: path.append(Vector3(to.x, path[-1].y, to.z))
 ## It has made up its mind.
@@ -142,7 +152,7 @@ func _lean(i: int) -> void:   # it puts its head to the door of the place where 
 func _physics_process(dt: float) -> void:
 	if st == OFF: return
 	var p: Node3D = Game.player; var pp := p.global_position; var d := position.distance_to(pp); var dv := d + (4.0 if absf(position.y - pp.y) > 1.8 else 0.0)
-	Snd.hush_goal = smoothstep(17.0 if zone != "yard" else 24.0, 3.2, dv); Snd.fear = smoothstep(9.0, 2.0, dv)
+	Snd.hush_goal = smoothstep({"yard": 24.0, "cave": 10.0}.get(zone, 17.0), 3.2 if zone != "cave" else 2.2, dv); Snd.fear = smoothstep(9.0, 2.0, dv)
 	if st == KILL: return
 	t -= dt; patience -= dt; reflex -= dt; mt -= dt; call_t -= dt; indoors = Game.world.inside(position + Vector3(0, 0.6, 0)); var sp := 0.0
 	still = still + dt if speed < 0.2 else 0.0; var was := mind.here; mind.here = mind.nearest(position); mind.still = still if mind.here == mind.out[mind.tgt] else 0.0; if was != mind.here or still > 0.6: mind.stood(mind.here, 2.1 if zone != "yard" else 4.0)
@@ -185,11 +195,12 @@ func _physics_process(dt: float) -> void:
 		speed = lerpf(speed, sp, dt * 3.0); if h < 0.12: position = Vector3(to.x, to.y, to.z); path.remove_at(0)
 		else: var q := speed * dt / h; position += v * minf(q, 1.0); yaw = lerp_angle(yaw, atan2(v.x, v.z), 1.0 - exp(-dt * 5.0))
 		if zone == "yard": position.y = Game.world.ground(position.x, position.z)
+		elif zone == "cave" and Game.world.cave: position.y = Game.world.cave.ground(position.x, position.z)
 		stepd += speed * dt
 		if stepd > (1.0 if indoors else 1.4):
-			stepd = 0.0; Snd.at(["bone_%d" % (randi() % 6), "creak_%d" % (randi() % 6)].pick_random() if indoors else "step_leaves_%d" % (randi() % 7), position, -9.0 if st != HUNT else -1.0, 14.0, randf_range(0.5, 0.75), "Hush")
+			stepd = 0.0; Snd.at(["bone_%d" % (randi() % 6), "creak_%d" % (randi() % 6)].pick_random() if indoors else (("step_water_%d" % (randi() % 4) if Game.world.cave.wet(position) else "bone_%d" % (randi() % 6)) if zone == "cave" else "step_leaves_%d" % (randi() % 7)), position, -9.0 if st != HUNT else -1.0, 14.0, randf_range(0.5, 0.75), "Hush")
 	else: speed = lerpf(speed, 0.0, dt * 5.0)
-	rotation.y = yaw
+	rotation.y = yaw; if zone == "cave": indoors = false   # there is room to stand up
 	if not st in [LISTEN, LEAN]: _play(("charge" if st == HUNT else ("walk_in" if indoors or zone == "cellar" else "walk_out")) if speed > 0.25 else ("idle_in" if indoors else "idle_out"), clampf(speed / (1.25 if st != HUNT else 3.4), 0.55, 1.9) if speed > 0.25 else 1.0)
 func _play(a: String, s := 1.0) -> void:
 	if an.current_animation != a: an.play(a)

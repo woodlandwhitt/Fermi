@@ -6,8 +6,8 @@ var T := 0.0
 var now := ""
 func step(n: String) -> void: last = n; T = 0.0; print("STEP ", n)
 func _process(dt: float) -> void:
-	T += dt
-	if T > 150.0: print("STUCK after ", last, " flags ", Game.flags.keys()); get_tree().quit(1)
+	T += dt; if m and m.hud: if (m.hud.urge and not deaf) != Input.is_action_pressed("breath"): Input.action_press("breath") if m.hud.urge and not deaf else Input.action_release("breath")
+	if T > (150.0 if not "doom" in OS.get_cmdline_user_args() else 400.0): print("STUCK after ", last, " flags ", Game.flags.keys()); get_tree().quit(1)
 func f(n: int) -> void: for i in n: await get_tree().physics_frame
 func act(b) -> void: var a = b.get_meta("act"); await a.call()
 func go(p: Vector3, y := 0.0) -> void: m.P.put(p, y); await f(6)
@@ -17,6 +17,8 @@ func _ready() -> void:
 	step("built"); var W = m.W; var S = m.S
 	if "crash" in OS.get_cmdline_user_args(): await deaths(); return
 	if "five" in OS.get_cmdline_user_args(): await m.to_menu(); await f(10); m.start(5); Game.test = not "slow" in OS.get_cmdline_user_args(); await five(); print("PLAYED FIVE"); get_tree().quit(); return
+	if "doom" in OS.get_cmdline_user_args(): await m.to_menu(); await f(10); m.start(6); Game.test = false; await doom(); print("DOOMED OK"); get_tree().quit(); return
+	if "six" in OS.get_cmdline_user_args(): await m.to_menu(); await f(10); m.start(6); Game.test = not "slow" in OS.get_cmdline_user_args(); await six(); print("PLAYED SIX"); get_tree().quit(); return
 	if "four" in OS.get_cmdline_user_args(): await m.to_menu(); await f(10); m.start(4); Game.flags["god"] = true; while Game.chapter != 4: await f(1)
 	if "four" in OS.get_cmdline_user_args(): Game.flags["god"] = true; await four(); step("end"); print("PLAYED FOUR"); get_tree().quit(); return
 	step("menu"); await m.to_menu(); await f(10); step("intro"); m.start(0); while Game.chapter != 1 or Game.cine: await f(1)
@@ -30,7 +32,7 @@ func _ready() -> void:
 	step("hatch ok"); W.doors.crawl.use(); while Game.chapter != 3: await f(1)
 	step("ch3"); await f(60); await go(W.at(18.9, 35.0)); W.use_gate(); await f(60); step("gate"); m.P.toggle_light() if not m.P.light_on else null; await go(W.at(-10, 60)); await f(300); step("counted"); await go(W.barn(Vector3(-7.15, 0.15, 6.2))); await f(20); W.doors.stable.use(); await f(20); await act(W.things.barn_tape); await f(30); m.P.light_on = false; await go(W.barn(Vector3(-6.2, 2.85, -5.8))); await f(60); step("loft"); await go(W.barn(Vector3(10, 2.85, 0))); await act(W.things.crank); await f(200); print("crank ", Game.has("crank")); W.lift_bar(); await f(60); await go(W.barn(Vector3(-0.3, 2.9, -8.8))); step("bar"); await f(60); await go(W.on(7.4, 14.2)); step("dishes"); await f(500); step("signal"); await f(300); await go(W.on(14.0, 12.0)); while Game.chapter != 4: await f(1)
 	await four()
-	await five(); step("end"); await f(60); print("PLAYED THROUGH. rafter ", S.rafter.st, " hush ", S.hush.st); get_tree().quit()
+	await five(); await six(); step("end"); await f(60); print("PLAYED THROUGH. rafter ", S.rafter.st, " hush ", S.hush.st); get_tree().quit()
 ## Chapter Four on its own, with real controls where it matters.
 func four() -> void:
 	var W = m.W; var S = m.S; var P = m.P; var wd = W.woods; step("ch4"); while Game.cine or P.freeze: await f(1)
@@ -67,6 +69,61 @@ func press(nov, n: String) -> void:
 		var q: Vector3 = at + Vector3(sin(k * TAU / 12.0), 0, cos(k * TAU / 12.0)) * 1.15; var in_: bool = at.y > 60.0 or m.W.inside(at); q.y = (80.02 if at.y > 60.0 else (0.22 if in_ else m.W.ground(q.x, q.z) + 0.05)); if n == "door": q.y = at.y - 1.0
 		var d: Vector3 = at - (q + Vector3(0, 1.6, 0)); m.P.put(q, rad_to_deg(atan2(-d.x, -d.z)), rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length()))); await f(5); if m.P.target == b and m.P.global_position.distance_to(q) < 0.25: best = str(q.snapped(Vector3.ONE * 0.1)); break
 	print("   press ", n, ": ", b.get_meta("prompt"), " aimed from ", best) if best != "" else print("FAIL cannot aim at ", n); m.P.global_position = o; await act(b); await f(4)
+## Chapter Six, on her own feet: along the cable, from the steps to his chair, and then up the roots.
+func toward(p: Vector3, r := 0.45) -> void:
+	var P = m.P; var t := 0.0; var best := 1e9
+	while true:
+		var d := Vector2(p.x - P.global_position.x, p.z - P.global_position.z); if d.length() < r: break
+		if P.freeze or Game.cine or m.S.dying:
+			m.hud.stick = Vector2.ZERO; t = 0.0; best = 1e9; await f(1)
+			if P.global_position.z < p.z - 0.3: break
+		else:
+			P.yaw = rad_to_deg(atan2(-d.x, -d.y)); P._aim(); m.hud.stick = Vector2(0, -1); t += 0.0166; if d.length() < best - 0.05: best = d.length(); t = 0.0
+			if t > 3.0: print("FAIL stopped at ", (P.global_position - Cave.O).snapped(Vector3.ONE * 0.1), " on the way to ", (p - Cave.O).snapped(Vector3.ONE * 0.1)); await go(p + Vector3(0, 0.1, 0)); break
+			await f(1)
+	m.hud.stick = Vector2.ZERO
+func press6(sk, n: String) -> void:
+	while sk.job_b == null or not is_instance_valid(sk.job_b) or m.P.freeze: await f(1)
+	var b: Node3D = sk.job_b; var at: Vector3 = b.global_position; var best := ""
+	for k in 16:
+		var q: Vector3 = at + Vector3(sin(k * TAU / 16.0), 0, cos(k * TAU / 16.0)) * 1.25; q.y = sk.C.ground(q.x, q.z) + 0.04; var d: Vector3 = at - (q + Vector3(0, 1.6, 0)); m.P.put(q, rad_to_deg(atan2(-d.x, -d.z)), rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length()))); await f(5)
+		if m.P.target == b and m.P.global_position.distance_to(q) < 0.3: best = str((q - Cave.O).snapped(Vector3.ONE * 0.1)); break
+	print("   press ", n, " aimed from ", best) if best != "" else print("FAIL cannot aim at ", n); await act(b); await f(4)
+func six() -> void:
+	while m.S.get_node_or_null("Sink") == null: await f(1)
+	var sk = m.S.get_node("Sink"); var P = m.P; step("ch6"); while sk.low == null or P.freeze: await f(1)
+	Game.flags["god"] = true; var L: PackedVector3Array = sk.C.line; var i := 0; while L[i].z > -0.6: i += 1
+	var walked := 0; while i < L.size() and L[i].z > -84.6:
+		var p: Vector3 = Cave.O + L[i]; if p.z < P.global_position.z + 0.4 or L[i].z < -69.0: P.crouching = L[i].z < -20.2 and L[i].z > -25.6; await toward(p)
+		walked += 1; i += 6
+		if walked % 12 == 0: print("   at ", (P.global_position - Cave.O).snapped(Vector3.ONE * 0.1), " light ", snappedf(sk.D.glow, 0.01), " heart ", snappedf(sk.calm, 0.01), " stage ", sk.stage, " it is ", snappedf(m.S.hush.position.distance_to(P.global_position), 0.1), " away, ", m.S.hush.st)
+	step("him"); await press6(sk, "him"); step("listening"); while sk.stage != 4 or Game.cine: await f(1)
+	step("the crystal"); await press6(sk, "crystal"); print("   have it: ", Game.has("crystal")); await f(40); step("the roots"); await press6(sk, "roots"); step("climb"); m.hud.stick = Vector2(0, -1); while sk.stage != 6: await f(1)
+	m.hud.stick = Vector2.ZERO; print("   climbed to ", snappedf(sk.k, 0.1)); step("out"); while not Game.flag("end6"): await f(1)
+	print("   hushed ", Game.hushed, " deck ", P.deck, " heart ", Snd.own_heart, " far ", P.cam.far); if Game.hushed or P.deck or Snd.own_heart: print("FAIL left something behind")
+## Every way to be caught down there, and whether she gets up again in the right place.
+func doom() -> void:
+	while m.S.get_node_or_null("Sink") == null: await f(1)
+	var sk = m.S.get_node("Sink"); var P = m.P; var S = m.S; while sk.low == null or P.freeze: await f(1)
+	var died := func(what: String, z: float):
+		var t := 0; while not S.dying and t < 9000: await f(1); t += 1
+		if not S.dying: print("FAIL nothing caught her: ", what); return
+		while S.dying: await f(1)
+		await f(60); var q: Vector3 = P.global_position - Cave.O; print("   caught: ", what, " after ", t, " frames. Back at ", q.snapped(Vector3.ONE * 0.1), " light on ", sk.D.on, " cine ", Game.cine, " frozen ", P.freeze); if absf(q.z - z) > 2.5: print("FAIL wrong place, wanted z ", z)
+	await go(Cave.O + Vector3(0, -2.3, -11.0)); while sk.stage != 1 or P.freeze: await toward(Cave.O + Vector3(0, -2.4, -13.0)); await f(1)
+	await go(sk.C.at(-0.3, -4.4, -31.9)); while sk.stage != 2: await f(1)
+	step("noise"); await go(sk.C.at(0.5, -5.2, -45.0)); var tick := [0]; var n0: Callable = func(): if not S.dying: P.pat()
+	var tm := Timer.new(); add_child(tm); tm.wait_time = 0.6; tm.timeout.connect(n0); tm.start(); await died.call("knocking on the recorder in the big room", -31.8); tm.stop()
+	step("face, and she breathes"); deaf = true; await go(sk.C.at(12.2, -5.8, -58.3)); while sk.stage != 1: await f(1)
+	await go(sk.C.at(12.85, -6.05, -61.5)); await died.call("breathing in its face", -58.3); deaf = false; await go(sk.C.at(12.85, -6.05, -61.5)); while sk.D.full < 0.1: await f(1)
+	while P.freeze: await f(1)
+	print("   and then she held it"); for p in [[12.3, -63.6], [12.8, -65.6], [13.0, -68.6], [14.6, -70.6]]: await toward(sk.C.at(p[0], 0, p[1]))
+	step("him"); await press6(sk, "him"); while sk.stage != 4 or Game.cine: await f(1)
+	step("she stays to watch"); await press6(sk, "crystal"); await go(sk.C.at(14.6, -6.9, -84.6)); await died.call("standing still when the sound stops", -86.3)
+	step("again"); await press6(sk, "crystal"); await f(150); await press6(sk, "roots"); while sk.stage != 5: await f(1)
+	step("she stops climbing"); await died.call("stopping half way", -80.0); print("   at ", snappedf(sk.k, 0.1)); m.hud.stick = Vector2(0, -1); while sk.stage != 6: await f(1)
+	m.hud.stick = Vector2.ZERO; while not Game.flag("end6"): await f(1)
+var deaf := false
 func walls(nov) -> void:   # lean on every wall of the cottage for two seconds
 	var bad := 0
 	var P = m.P

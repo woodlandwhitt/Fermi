@@ -104,7 +104,7 @@ func to_title() -> void:
 func _gone() -> void:
 	again = "menu"; Snd.shut_up(); Snd.hush = 0; Snd.hush_goal = 0; Snd.fear = 0; Snd.still = false; Snd.bed("murmur", -80)
 	for c in get_children(): c.free()
-	Game.remove_meta("hush"); Game.ruth = false; for k in Snd.gone: Snd.gone[k] = 0.0
+	Game.remove_meta("hush"); Game.ruth = false; Game.hushed = false; Snd.own_heart = false; Snd.own_still = false; Snd.shelter = 0.0; for k in Snd.gone: Snd.gone[k] = 0.0
 	Game.flags.clear(); Game.inv.clear(); Game.batteries = 1; Game.busy = false; Game.cine = false; Game.player = null; get_tree().reload_current_scene()
 func retry() -> void: await hud.fade(1.0, 0.4); S.respawn()
 # ---------------------------------------------------------------- title screen
@@ -121,8 +121,8 @@ func _items(v: VBoxContainer) -> void:
 	for q in L: var b := Button.new(); b.text = q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 27); b.pressed.connect(func(): Snd.ui("click", -8.0); q[1].call()); v.add_child(b); if q == L[0]: b.grab_focus.call_deferred()
 func _chapters(v: VBoxContainer) -> void:
 	for c in v.get_children(): c.queue_free()
-	for q in [["Prologue: Where Is Everybody", 0], ["One: The Ninth Day", 1], ["Two: Noise Floor", 2], ["Three: Everybody", 3], ["Four: Uprights", 4], ["Five: November 8", 5]]: var b := Button.new(); b.text = q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(b); b.pressed.connect(func(): start(q[1]))
-	var l := Label.new(); l.text = "Six and Seven are written.\nThey are not built yet."; l.modulate.a = 0.5; v.add_child(l); var k := Button.new(); k.text = "Back"; k.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(k); k.pressed.connect(func(): _items(v)); v.get_child(-1).grab_focus.call_deferred()
+	for q in [["Prologue: Where Is Everybody", 0], ["One: The Ninth Day", 1], ["Two: Noise Floor", 2], ["Three: Everybody", 3], ["Four: Uprights", 4], ["Five: November 8", 5], ["Six: The Sink", 6]]: var b := Button.new(); b.text = q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(b); b.pressed.connect(func(): start(q[1]))
+	var l := Label.new(); l.text = "Seven is written.\nIt is not built yet."; l.modulate.a = 0.5; v.add_child(l); var k := Button.new(); k.text = "Back"; k.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(k); k.pressed.connect(func(): _items(v)); v.get_child(-1).grab_focus.call_deferred()
 func _roam(v: VBoxContainer) -> void:
 	for c in v.get_children(): c.queue_free()
 	for q in [["Clear afternoon", "clear"], ["First light", "dawn"], ["Foggy morning", "day"], ["Dusk", "dusk"], ["Night", "night"], ["Deep night", "deep"]]: var b := Button.new(); b.text = q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(b); b.pressed.connect(func(): walk(q[1]))
@@ -162,7 +162,7 @@ func skip_ask() -> void:
 func intro() -> void:
 	skip = false; var f := Film.new(self); add_child(f); await f.play(); f.queue_free()
 func finish() -> void:
-	Game.cine = true; Snd.shut_up(); await hud.title("To be continued", "Chapter Six: The Sink", 4.0, 60); await hud.title("Fermi", "A WhitCo Productions game", 3.0, 60)
+	Game.cine = true; Snd.shut_up(); await hud.title("To be continued", "Chapter Seven: Answer", 4.0, 60); await hud.title("Fermi", "A WhitCo Productions game", 3.0, 60)
 	if Game.test: return
 	var d := DirAccess.open("user://"); if d and d.file_exists("save.json"): d.remove("save.json")
 	to_title()

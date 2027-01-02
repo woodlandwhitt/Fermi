@@ -29,6 +29,7 @@ var fogm: ShaderMaterial
 var fog_pts: PackedVector3Array = []
 var fog_mul := 1.0
 var indoor := 0.0
+var cave_light := 0.05
 var zoned := {}
 var zone_t := 0.0
 var tod := "dusk"
@@ -51,6 +52,7 @@ var cat2: Node3D
 var grey: Node3D
 var photo_q: MeshInstance3D
 var homestead: Homestead
+var cave: Cave           # only while you are in it
 var rooms: Rooms
 var wagon_x: Transform3D
 var tree_x: Transform3D
@@ -90,6 +92,7 @@ func start_at() -> Vector3: return on(-14.2, 30.5, 0.05)   # just inside the lan
 ## Map position: metres east and south of the house, as read off the satellite picture.
 func at(x: float, z: float, up := 0.0) -> Vector3: return on(x * MC - z * MS + 1.7, x * MS + z * MC, up)
 func space_at(p: Vector3) -> String:
+	if Cave.holds(p): return "cave"
 	if QuietRooms.holds(p): return "padded"
 	if p.x > -6.0 and p.x < 6.7 and p.z > -3.75 and p.z < 5.5 and p.y < 8.7:
 		if p.x > 0.7 and p.z > 3.1 and p.y < 6.0: return "crawl" if p.y < 0.35 else "porch"
@@ -114,6 +117,7 @@ func space_at(p: Vector3) -> String:
 func surface_at(p: Vector3) -> String:
 	match space_at(p):
 		"padded": return "foam"
+		"cave": return "water" if cave and cave.wet(p) else "stone"
 		"cellar": return "stone"
 		"room", "hall", "closet", "bath", "attic": return "wood"
 		"barn": return "hay" if randf() < 0.35 else "wood"
@@ -145,7 +149,7 @@ func paved(x: float, z: float) -> bool:   # nothing grows here
 	var l: Vector3 = wagon_x.affine_inverse() * Vector3(x, 0, z); if l.x > -4.5 and l.x < 1.4 and l.z > 3.4 and l.z < 4.6: return true
 	if things.has("cottage"): var q: Vector3 = things.cottage.transform.affine_inverse() * Vector3(x, 0, z); if q.x > -4.8 and q.x < 8.9 and q.z > -4.4 and q.z < 2.35 or q.x > -4.8 and q.x < 4.7 and q.z > 0.0 and q.z < 4.35: return true
 	return false
-func inside(p: Vector3) -> bool: return space_at(p) in ["room", "hall", "closet", "bath", "cellar", "attic", "padded"]
+func inside(p: Vector3) -> bool: return space_at(p) in ["room", "hall", "closet", "bath", "cellar", "attic", "padded", "cave"]
 # ---- sky and light
 func _sky() -> void:
 	env = Environment.new(); sky = ShaderMaterial.new(); sky.shader = load("res://shaders/sky.gdshader"); var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_64; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -201,9 +205,14 @@ func _amb() -> void:   # indoors the sky has no say
 	var k := 1.0 - indoor * (1.0 if cur.day < 0.2 else 0.0); sun.light_energy = maxf(cur.le * k, 0.0005); sun.shadow_enabled = k > 0.02;   # left on, just barely: with no sun at all the phone renderer stops lighting ordinary materials
 	sun.directional_shadow_max_distance = lerpf(sun_far, minf(sun_far, 18.0), indoor)
 	env.ambient_light_color = cur.ac.lerp(Color(0.34, 0.33, 0.32), indoor * 0.8); env.ambient_light_energy = cur.ae * lerpf(1.0, 0.55, indoor)
+	if cave: env.ambient_light_color = Color(0.42, 0.50, 0.58); env.ambient_light_energy = cave_light; sun.visible = false   # no sky at all, only enough to know which way is up
+	else: sun.visible = true
 	if Game.ruth: env.ambient_light_color = cur.ac.lerp(Color(0.80, 0.68, 0.52), indoor); env.ambient_light_energy = lerpf(cur.ae, 0.92, indoor)   # curtains open, and the sun in every room
 ## Only the floor you are on is drawn, plus whatever can be seen from it.
+## On the cellar stairs. They run under the other stairs, so which flight you are on depends on how high your eyes are at that point.
+func cellar_steps(p: Vector3) -> bool: return p.x < -1.12 and p.x > -2.3 and p.z > -2.45 and p.z < 1.35 and p.y < 0.5 + (1.15 - p.z) * 0.78
 func zone_of(p: Vector3) -> String:
+	if Cave.holds(p): return "cave"
 	if QuietRooms.holds(p): return "padded"
 	if p.x > -6.1 and p.x < 6.8 and p.z > -3.85 and p.z < 5.6:
 		if p.y < 0.35 and p.x > 0.7 and p.z > 3.1: return "yard"
@@ -219,12 +228,12 @@ func put_zone(n: Node3D, z: String) -> void:
 func _zones(c: Vector3) -> void:
 	var z := zone_of(c); var v := {"yard": true}; var dh := Vector2(c.x - 0.35, c.z - 0.9).length(); var db := (barn_x.affine_inverse() * c); var ds := (shed_x.affine_inverse() * c); v[z] = true; var hall := c.x < 0.5 and c.x > -2.3
 	match z:
-		"ground": v["upper"] = hall and c.z < 2.6 or c.z > 3.0 and c.x > 0.7; v["cellar"] = doors.cellar.is_open and hall and c.z < 0.0; v["kitchen"] = c.x > 0.6 or c.z < -2.0
+		"ground": v["upper"] = hall and c.z < 2.6 or c.z > 3.0 and c.x > 0.7; v["cellar"] = doors.cellar.is_open and hall or cellar_steps(c); v["kitchen"] = c.x > 0.6 or c.z < -2.0
 		"kitchen": v["ground"] = true
 		"upper": v["ground"] = hall or c.z > 3.0 and c.x > 0.7; v["attic"] = c.x > -1.6 and c.x < 0.5 and c.z > 0.8
 		"attic": v["upper"] = c.x > -2.6 and c.x < 2.2
-		"cellar": v["yard"] = doors.crawl.is_open; v["ground"] = doors.cellar.is_open and c.x < 0.3
-		"yard": v["ground"] = dh < near_in; v["upper"] = dh < near_in; v["kitchen"] = Vector2(c.x - 5.8, c.z + 6.5).length() < near_in; v["cellar"] = doors.crawl.is_open and dh < 13.0
+		"cellar": v["yard"] = doors.crawl.is_open or cur.day > 0.3; v["ground"] = doors.cellar.is_open and c.x < 0.3 or c.x < -1.0 and c.z > -2.6 and c.z < 2.2
+		"yard": v["ground"] = dh < near_in; v["upper"] = dh < near_in; v["kitchen"] = Vector2(c.x - 5.8, c.z + 6.5).length() < near_in; v["cellar"] = doors.crawl.is_open and dh < 13.0 or c.x > 0.4 and c.z > 2.9 and c.z < 12.0 and c.x < 9.0 and c.y < 2.4
 	v["stable"] = v.has("stable") or (z in ["yard", "loft"] and absf(db.x) < 19 and absf(db.z) < 16); v["loft"] = v.has("loft") or (z in ["yard", "stable"] and absf(db.x) < 17 and absf(db.z) < 15); v["shed"] = v.has("shed") or (z in ["yard", "ground", "upper", "kitchen"] and Vector2(ds.x, ds.z).length() < 15.0)
 	v["white"] = v.has("white") or z in ["yard", "ground", "upper"] and Vector2(c.x - wagon_x.origin.x, c.z - wagon_x.origin.z).length() < 15.0; v["tree"] = v.has("tree") or z == "yard" and Vector2(c.x - tree_x.origin.x, c.z - tree_x.origin.z).length() < 12.0
 	for k in zoned:
@@ -410,7 +419,7 @@ func lift_bar() -> void:
 	Snd.at("drop_wood_0", things.bar.global_position, 2.0, 30.0, 0.7); Game.make_noise(things.bar.global_position, 11.0, "bar"); things.bar.queue_free()
 	for k in ["loftL", "loftR"]: doors[k].lock = ""; doors[k].toggle()
 	Game.set_flag("bar")
-## Two swings on chains. They move the way a real one does, whoever is pushing.
+## Three swings on chains. They move the way a real one does, whoever is pushing.
 func push_swing(i: int, v: float) -> void:
 	var q: Dictionary = things.swings[i]; q.v += v * (1.0 if q.v >= 0.0 else -1.0); Snd.at("chain", q.n.global_position, -10.0, 20.0, randf_range(0.8, 1.0)); Game.make_noise(q.n.global_position, 5.0, "swing")
 func _swing(dt: float) -> void:
@@ -454,7 +463,9 @@ func _plants() -> void:
 	for o in g.find_children("*", "MeshInstance3D", true, false):
 		ms[o.name] = o.mesh
 		for i in o.mesh.get_surface_count(): o.mesh.surface_set_material(i, Mats.surface(o.mesh.surface_get_material(i).resource_name) if o.mesh.surface_get_material(i).resource_name != "grass" else null)
-	g.free(); things.pm = ms; for c in rooms.coats: c.mesh = ms.hung_coat
+	g.free(); var g2 := _glb("garden"); for o in g2.find_children("*", "MeshInstance3D", true, false):   # the pear, and roots that follow the ground
+		ms[o.name] = o.mesh; for i in o.mesh.get_surface_count(): o.mesh.surface_set_material(i, Mats.surface(o.mesh.surface_get_material(i).resource_name))
+	g2.free(); things.pm = ms; for c in rooms.coats: c.mesh = ms.hung_coat
 	var cells := {}; var body := StaticBody3D.new(); add_child(body)
 	for t in lay.trees:
 		var lo: bool = String(t[3]).ends_with("_lo"); var z := 48.0 if lo else (24.0 if ms.has(t[3] + "_lo") else 34.0); var k := "%s_%d_%d" % [t[3], floori(t[0] / z), floori(t[2] / z)]
@@ -476,7 +487,7 @@ func _plants() -> void:
 		if not cc.has(k): cc[k] = []
 		cc[k].append(Transform3D(Basis(Vector3.UP, c[4]).scaled(Vector3(1, c[3], 1)), Vector3(c[0], c[1], c[2])))
 	for k in cc: corn.append(multi(ms["corn_" + k[0]], cc[k], 58.0)); soft.append(corn[-1])
-	var ct: Array = lay.cottonwood; things.tree = Vector3(ct[0], ct[1] + 0.4, ct[2]); for n in ["cottonwood", "cotton_roots"]: multi(ms[n], [Transform3D(Basis(Vector3.UP, 0.9).scaled(Vector3.ONE * 1.27), Vector3(ct[0], ct[1], ct[2]))], 240.0)
+	var ct: Array = lay.cottonwood; things.tree = Vector3(ct[0], ct[1] + 0.4, ct[2]); multi(ms.cottonwood, [Transform3D(Basis(Vector3.UP, 0.9).scaled(Vector3.ONE * 1.27), Vector3(ct[0], ct[1], ct[2]))], 240.0); multi(ms.cotton_roots, [Transform3D(Basis(), Vector3(ct[0], ct[1], ct[2]))], 90.0); var rs: ConcavePolygonShape3D = ms.cotton_roots.create_trimesh_shape(); var rc := CollisionShape3D.new(); rc.shape = rs; rc.position = Vector3(ct[0], ct[1], ct[2]); body.add_child(rc); _pear(ms, body)
 	_trunk(body, things.tree, 1.62); var tb := box_body(things.tree + Vector3(0, 1.5, 0), Vector3(3.6, 3.0, 3.6)); act_on(tb, "Put your ear to it", func(): ear())
 	var mp := on(-5.4, 55.2); maple = multi(ms.maple, [Transform3D(Basis().scaled(Vector3.ONE * 1.05), mp)], 160.0); _trunk(body, mp, 0.25)
 	var hb := StaticBody3D.new(); add_child(hb); var hx := []
@@ -516,9 +527,17 @@ func _shrubs(ms: Dictionary) -> void:   # the tall holly between the two flights
 	for i in 50: var p2 := Vector3(randf_range(4.2, 6.2), randf_range(0.0, 1.0), 0); li.append(Transform3D(Basis(Vector3.UP, i * 2.3).scaled(Vector3.ONE * randf_range(0.7, 1.1)), Vector3(p2.x, -1.585 + 0.185 * clampi(int((p2.y * 1.02 - 0.16) / 0.27) + 1, 0, 3) * float(p2.y > 0.16), 5.62 + p2.y)))   # blown down the cellar steps
 	for i in 300: var a := randf() * TAU; var r := 1.6 + 7.5 * sqrt(randf()); var p := on(things.tree.x + cos(a) * r, things.tree.z + sin(a) * r, 0.015); if not (p.x < 6.9 and p.z < 5.7): li.append(Transform3D(Basis(Vector3.UP, a * 3.0).scaled(Vector3.ONE * randf_range(0.9, 1.6)), p))
 	multi(ms.leaf_litter, li, 45.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## The pear behind the tree house, on the lane side. Nobody has picked it in years.
+func _pear(ms: Dictionary, body: StaticBody3D) -> void:
+	var p := on(-15.9, -10.5); multi(ms.pear, [Transform3D(Basis(Vector3.UP, 1.1).scaled(Vector3.ONE * 1.34), p)], 260.0); _trunk(body, p, 0.36); var R := RandomNumberGenerator.new(); R.seed = 12; var f := CapsuleMesh.new(); f.radius = 0.034; f.height = 0.092; f.radial_segments = 8; f.rings = 3; var m := Mats.plain(Color(0.34, 0.25, 0.10), 0.75); f.material = m; var X := []
+	for i in 46: var a := R.randf() * TAU; var r := 0.7 + 3.4 * sqrt(R.randf()); var q := on(p.x + cos(a) * r, p.z + sin(a) * r, 0.018); X.append(Transform3D(Basis(Vector3.UP, R.randf() * TAU) * Basis(Vector3.RIGHT, 1.35 + R.randf() * 0.4).scaled(Vector3.ONE * R.randf_range(0.8, 1.15)), q))
+	multi(f, X, 22.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; act_on(box_body(p + Vector3(0, 1.0, 0), Vector3(0.9, 2.0, 0.9)), "Pear tree", func(): Snd.at("step_leaves_3", p, -6.0); Game.toast.emit("She made pies from these. There's a year of them on the ground, and nothing has eaten one."))
 func _ivy(ms: Dictionary) -> void:   # climbs the cottonwood from head height up
 	var L := []; var t: Vector3 = things.tree; var k := 1.27
-	for i in 210: var h := 1.9 + 8.4 * pow(i / 210.0, 0.85); var a := i * 2.399 + sin(h * 2.0); var r := lerpf(1.02, 0.72, (h - 1.9) / 8.4) * k; L.append(Transform3D(Basis(Vector3.UP, -a).scaled(Vector3.ONE * randf_range(0.42, 0.76) * (1.0 - 0.35 * (h - 1.9) / 8.4)), t + Vector3(cos(a) * r, h - 0.4, sin(a) * r)))
+	for i in 460:
+		var h := 1.7 + 9.8 * pow(i / 460.0, 0.85); var a := i * 2.399 + sin(h * 2.0); var end := 8.0 + 2.0 * sin(a * 2.0 + 0.8) + 1.4 * sin(a * 5.0); var thin := clampf((end - h) / 2.6, 0.0, 1.0)   # it has got further up some sides than others
+		if h > end or randf() > 0.35 + thin or h < 2.3 + 0.7 * sin(a * 3.0) and randf() < 0.6: continue
+		var r := lerpf(1.02, 0.72, (h - 1.9) / 8.4) * k; L.append(Transform3D(Basis(Vector3.UP, -a).scaled(Vector3.ONE * randf_range(0.42, 0.76) * (1.0 - 0.35 * (h - 1.9) / 8.4) * (0.45 + 0.55 * thin)), t + Vector3(cos(a) * r, h - 0.4, sin(a) * r)))
 	soft.append(multi(ms.hedge_lo, L, 90.0))
 func _trunk(b: StaticBody3D, p: Vector3, r: float) -> void:
 	var c := CollisionShape3D.new(); var s := CylinderShape3D.new(); s.radius = r; s.height = 6.0; c.shape = s; c.position = p + Vector3(0, 2.5, 0); b.add_child(c)

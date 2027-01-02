@@ -37,6 +37,7 @@ var pv_node: Node3D
 var hurt := 0.0
 var game_on := false
 var bat: Label
+var urge := false        # something wants you to hold your breath, and there are no words for it
 func _ready() -> void:
 	Game.hud = self; layer = 5; process_mode = Node.PROCESS_MODE_ALWAYS; ui = Theme.new(); ui.default_font = load("res://assets/fonts/ui.ttf"); ui.default_font_size = 22
 	for s in ["normal", "hover", "pressed", "focus", "disabled"]: ui.set_stylebox(s, "Button", _btn(s))
@@ -44,7 +45,7 @@ func _ready() -> void:
 	post = ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/post.gdshader"); post.material = m; _full(post, self)
 	hidev = ColorRect.new(); var hm := ShaderMaterial.new(); hm.shader = Shader.new(); hm.shader.code = "shader_type canvas_item; uniform float kind = 0.0; float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); } float n(float x){ float i=floor(x); float f=fract(x); f=f*f*(3.0-2.0*f); return mix(h(vec2(i,1.0)),h(vec2(i+1.0,1.0)),f); } void fragment(){ float s=abs(fract(UV.y*13.0)-0.5)*2.0; float gap=smoothstep(0.30,0.18,s)*step(0.12,UV.x)*step(UV.x,0.88)*step(0.1,UV.y)*step(UV.y,0.9); float a=1.0-gap*0.96; vec3 c=vec3(0.012,0.010,0.008)*(1.0+s); if(kind>0.5){ float top=0.34+0.020*n(UV.x*9.0)+0.010*n(UV.x*41.0)+0.05*pow(abs(UV.x-0.5)*2.0,3.0); float e=smoothstep(top+0.035,top-0.01,UV.y); float side=smoothstep(0.50,0.40,abs(UV.x-0.5)); a=max(e,1.0-side)*0.985; c=vec3(0.010,0.008,0.007); } COLOR=vec4(c,a); }"; hidev.material = hm; hidev.visible = false; _full(hidev, self)
 	root = Control.new(); root.theme = ui; root.mouse_filter = Control.MOUSE_FILTER_IGNORE; _full(root, self)
-	dot = Panel.new(); dot.add_theme_stylebox_override("panel", _round(Color(1, 1, 1, 0.55), 3)); dot.size = Vector2(5, 5); dot.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(dot); _at(dot, 0.5, 0.5, -2.5, -2.5)
+	dot = Panel.new(); dot.add_theme_stylebox_override("panel", _round(Color(1, 1, 1, 0.55), 3)); dot.size = Vector2(5, 5); dot.pivot_offset = Vector2(2.5, 2.5); dot.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(dot); _at(dot, 0.5, 0.5, -2.5, -2.5)
 	ptxt = _label(24, "uib"); _wide(ptxt, 0.5, 34.0, 40); sub = _label(27, "ui"); _wide(sub, 1.0, -150.0, 110); sub.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; tst = _label(23, "ui"); _wide(tst, 0.70, 0.0, 60); tst.modulate = Color("e5dcc6")
 	obj = _label(22, "ui"); obj.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; obj.position = Vector2(44, 34); obj.size = Vector2(620, 60); obj.modulate = Color(0.92, 0.88, 0.78, 0.0)
 	meter = load("res://scripts/meter.gd").new(); meter.custom_minimum_size = Vector2(178, 104); meter.size = Vector2(178, 104); meter.scale = Vector2.ONE * 1.3; meter.pivot_offset = Vector2(0, 104) if not Game.touch else Vector2(89, 0); meter.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(meter); _at(meter, 0.0, 1.0, 34, -138) if not Game.touch else _at(meter, 0.5, 0.0, -89, 18)
@@ -53,7 +54,7 @@ func _ready() -> void:
 	black = ColorRect.new(); black.color = Color.BLACK; _full(black, self)
 	card = _label(78, "title", self); _wide(card, 0.5, -70.0, 110); card.modulate.a = 0; card2 = _label(25, "ui", self); _wide(card2, 0.5, 44.0, 60); card2.modulate.a = 0
 	Game.subtitle.connect(_say)
-	Game.toast.connect(func(t): tst.text = t; tst_t = 1.4 + t.length() * 0.055); Game.objective.connect(set_obj); show_game(false)
+	Game.toast.connect(func(t): if not Game.hushed: tst.text = t; tst_t = 1.4 + t.length() * 0.055); Game.objective.connect(set_obj); show_game(false)
 func _full(c: Control, p: Node) -> void: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(c)
 func _at(c: Control, ax: float, ay: float, x: float, y: float) -> void: c.anchor_left = ax; c.anchor_right = ax; c.anchor_top = ay; c.anchor_bottom = ay; var s := c.size; c.offset_left = x; c.offset_top = y; c.offset_right = x + s.x; c.offset_bottom = y + s.y
 func _wide(l: Control, ay: float, y: float, h: float) -> void: l.anchor_left = 0.5; l.anchor_right = 0.5; l.anchor_top = ay; l.anchor_bottom = ay; l.offset_left = -520; l.offset_right = 520; l.offset_top = y; l.offset_bottom = y + h
@@ -95,9 +96,9 @@ func _process(dt: float) -> void:
 	if sub_t < 0.0: sub.text = ""; sub_q.clear()
 	tst_t -= dt; tst.modulate.a = clampf(tst_t * 2.0, 0, 1)
 	var p := Game.player; if p and game_on:
-		ptxt.text = p.prompt; ptxt.modulate.a = 0.95 if p.prompt != "" else 0.0; dot.modulate.a = 1.0 if p.prompt != "" else 0.4; bat.visible = Game.has("flashlight"); bat.text = "Loading..." if p.loading > 0.0 else "Light %d%%   Batteries %d" % [roundi(p.charge * 100), Game.batteries]; bat.modulate = Color(1, 0.45, 0.35, 0.9) if p.charge < 0.12 else Color(1, 1, 1, 0.5)
-		for c in [dot, ptxt, meter, bat]: c.visible = not (Game.cine or Game.busy) and (c != bat or Game.has("flashlight")) and not (c == meter and Game.ruth)
-		if touchc: touchc.visible = not (Game.cine or Game.busy); if can_reload() != re_was: re_was = not re_was; touchc.queue_redraw()
+		ptxt.text = p.prompt; ptxt.modulate.a = 0.95 if p.prompt != "" else 0.0; dot.modulate.a = 1.0 if p.prompt != "" else 0.4; dot.scale = dot.scale.lerp(Vector2.ONE * (3.0 if Game.hushed and p.prompt != "" else 1.0), 1.0 - exp(-dt * 12.0)); bat.visible = Game.has("flashlight"); bat.text = "Loading..." if p.loading > 0.0 else "Light %d%%   Batteries %d" % [roundi(p.charge * 100), Game.batteries]; bat.modulate = Color(1, 0.45, 0.35, 0.9) if p.charge < 0.12 else Color(1, 1, 1, 0.5)
+		for c in [dot, ptxt, meter, bat]: c.visible = not (Game.cine or Game.busy) and (c != bat or Game.has("flashlight")) and not (c == meter and (Game.ruth or Game.hushed)) and not (c == ptxt and Game.hushed)
+		if touchc: touchc.visible = not (Game.cine or Game.busy); if can_reload() != re_was or urge: re_was = not re_was; touchc.queue_redraw()
 	if pv_node: pv_node.rotation.y += dt * 0.7
 func _unhandled_input(e: InputEvent) -> void:
 	if not game_on: return
@@ -159,6 +160,7 @@ func bag() -> void:
 func _model(n: String) -> Node3D:
 	var h := Node3D.new(); var o: Node3D
 	if n == "key": o = Game.world._key(); o.scale = Vector3.ONE * 5.0
+	elif n == "crystal": o = Sink.crystal(); o.scale = Vector3.ONE * 7.0
 	elif n == "crank": o = Game.world._crank(); o.scale = Vector3.ONE * 0.9
 	elif n in ["battery", "fuse", "tape"]:
 		o = Node3D.new(); var mk := func(r: float, l: float, y: float, mat: Material): var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r; c.height = l; m.mesh = c; m.position.y = y; m.material_override = mat; o.add_child(m)
@@ -217,7 +219,7 @@ func _touch() -> void:
 		var b := stick_o if stick_id >= 0 else Vector2(190, touchc.size.y - 190); touchc.draw_arc(b, 92, 0, TAU, 48, Color(1, 1, 1, 0.16), 2.0, true); touchc.draw_circle(b + (stick * 70.0 if stick_id >= 0 else Vector2.ZERO), 36, Color(1, 1, 1, 0.12))
 		for k in btns:
 			if k == "reload" and not can_reload(): continue
-			var q: Dictionary = btns[k]; var on_: bool = (k == "run" and run_on) or (k == "breath" and breath_on) or (k == "crouch" and Game.player and Game.player.crouching) or (k == "light" and Game.player and Game.player.light_on); touchc.draw_circle(q.p, q.r, Color(1, 1, 1, 0.22 if on_ else 0.09)); touchc.draw_arc(q.p, q.r, 0, TAU, 40, Color(1, 1, 1, 0.3), 1.6, true); var f: Font = load("res://assets/fonts/uib.ttf"); var w := f.get_string_size(q.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x; touchc.draw_string(f, q.p + Vector2(-w / 2, 6), q.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75)))
+			var q: Dictionary = btns[k]; var on_: bool = (k == "run" and run_on) or (k == "breath" and breath_on) or (k == "crouch" and Game.player and Game.player.crouching) or (k == "light" and Game.player and Game.player.light_on) or (k == "breath" and urge and fmod(Time.get_ticks_msec() * 0.001, 0.7) < 0.35); touchc.draw_circle(q.p, q.r, Color(1, 1, 1, 0.22 if on_ else 0.09)); touchc.draw_arc(q.p, q.r, 0, TAU, 40, Color(1, 1, 1, 0.3), 1.6, true); var f: Font = load("res://assets/fonts/uib.ttf"); var w := f.get_string_size(q.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x; touchc.draw_string(f, q.p + Vector2(-w / 2, 6), q.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.75)))
 	get_viewport().size_changed.connect(_layout); _layout.call_deferred()
 func _layout() -> void:
 	var s := root.size; btns = {"use": {"p": Vector2(s.x - 150, s.y - 200), "r": 62.0, "t": "Use"}, "breath": {"p": Vector2(s.x - 300, s.y - 110), "r": 54.0, "t": "Breath"}, "light": {"p": Vector2(s.x - 100, s.y - 350), "r": 44.0, "t": "Light"}, "crouch": {"p": Vector2(s.x - 300, s.y - 245), "r": 42.0, "t": "Crouch"}, "run": {"p": Vector2(360, s.y - 110), "r": 42.0, "t": "Run"}, "throw": {"p": Vector2(s.x - 220, s.y - 350), "r": 40.0, "t": "Throw"}, "reload": {"p": Vector2(s.x - 84, s.y - 460), "r": 36.0, "t": "Reload"}, "bag": {"p": Vector2(s.x - 160, 60), "r": 38.0, "t": "Bag"}, "pause": {"p": Vector2(s.x - 66, 60), "r": 34.0, "t": "II"}}
