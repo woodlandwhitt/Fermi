@@ -43,6 +43,7 @@ var thought: Array = []
 var log_t := 0.0
 var heed: Heed
 var back_off := Vector3.ZERO
+var jam := 0.0
 var back_from := Vector3.ZERO
 var gaze := Vector3.ZERO  # the place it is thinking about
 var near_miss := ""
@@ -201,7 +202,12 @@ func _physics_process(dt: float) -> void:
 		else:
 			back_from = position; for k in Game.world.doors: var o: Door = Game.world.doors[k]; if not o.is_open and o.visible and position.distance_to(o.global_position) < 2.2 and position.distance_to(o.middle()) < 1.6 and Vector2(to.x - o.middle().x, to.z - o.middle().z).length() < 0.95 and absf(o.global_position.y - position.y) < 1.0 and zone != "yard": if o.lock == "" or o.lock == "housekey": o.lock = ""; o.toggle(st != HUNT, false, true, st == HUNT); wait_door = 0.30 if st == HUNT else 1.45; back_off = (position - o.middle()) * Vector3(1, 0, 1) if o.in_way(position) else Vector3.ZERO   # it waits for the door to finish, and stands back if it opens this way
 		speed = lerpf(speed, sp, dt * 3.0); if h < 0.12: position = Vector3(to.x, to.y, to.z); path.remove_at(0)
-		else: var q := speed * dt / h; position += v * minf(q, 1.0); yaw = lerp_angle(yaw, atan2(v.x, v.z), 1.0 - exp(-dt * 5.0))
+		else:
+			var q := speed * dt / h; var np := position + v * minf(q, 1.0)
+			if zone == "yard":   # the last stretch, off the paths it knows, it has to feel its way
+				var sq: Vector3 = Game.world.squeeze(position, np, 0.3); jam = jam + dt if sq.distance_to(position) < np.distance_to(position) * 0.3 else 0.0; np = sq
+			position = np; yaw = lerp_angle(yaw, atan2(v.x, v.z), 1.0 - exp(-dt * 5.0))
+		if jam > 0.7: jam = 0.0; path = []
 		if zone == "yard": position.y = Game.world.ground(position.x, position.z)
 		elif zone == "cave" and Game.world.cave: position.y = Game.world.cave.ground(position.x, position.z)
 		stepd += speed * dt
