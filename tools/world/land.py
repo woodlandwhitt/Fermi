@@ -38,7 +38,7 @@ LANE=spline([(-20.6,-20.5),(-20.5,-12),(-20.4,-6),(-20.2,-1),(-19.7,4),(-19.0,9)
 PAD=[(-27.0,15.4),(-20.5,14.6),(-16.9,15.4),(-15.0,20),(-13.0,26),(-11.4,30.5),(-11.6,33.5),(-15.6,33),(-18.2,27.5),(-20.3,23.6),(-23,21.2),(-27.4,20.2)]   # the turning space between the barn and the yard
 BARN=dict(x=-38.55,y=-1.0,z=8.75,yaw=0.);SHED=dict(x=-8.6,z=16.5,yaw=-163.5);WAGON=dict(x=24.75,z=22.45,yaw=-83.);COT=dict(x=-28.66,z=-25.88,yaw=13.5);SMOKE=dict(x=23.35,z=3.2,yaw=-6.)
 SHELT=dict(x=13.25,z=-6.75,yaw=0.,y=-.62);DOGH=dict(x=24.9,z=13.4,yaw=-118.);FLOOR={}
-TREE=(10.7,10.9);DISH=[(6.3,16.4),(8.1,15.7)];SPRUCE=(-9.7,-7.9);HOUSEC=(.35,.9);THOUSE=dict(x=-12.0,z=-10.6,yaw=-14.)
+TREE=(10.7,10.9);DISH=[(6.3,16.4),(8.1,15.7)];SPRUCE=(-16.9,1.6);HOUSEC=(.35,.9);THOUSE=dict(x=-12.0,z=-10.6,yaw=-14.)
 BANK=(-44.0,-34.5,-13.6,1.75);BK=([-13.6,-10.6,-7.6,-4.6,-1.6,1.75],[-.26,.28,.58,.97,1.40,1.73])   # the earth ramp to the loft, and how high it is along its length
 PITX=(4.1,6.3,5.5,6.62)   # the steps down under the porch
 PATIO=(-8.3,3.2,-9.5,-3.85)
@@ -129,7 +129,7 @@ def layout():
         putg(X,Z,k,1.,rng.normal()*.03 if k!='dead' else rng.normal()*.10)
     n=len(T);HT=dict(cedar=7.5,oak_a=13.,oak_b=11.5,oak_c=12.)
     # every tree the laser saw in the yard, where it stands and as tall as it is
-    for x,z,k,h in((-14.8,-24.6,'cedar',13),(-12.1,-25.6,'cedar',12),(-17.3,-27.8,'cedar',10.5),(-11.6,-29.3,'cedar',11),(-14.1,-17.4,'cedar',7.4),(-16.3,-14.0,'cedar',9.5),(-17.4,-22.3,'cedar',8.2),(-14.9,-1.8,'cedar',9.6),(-16.6,-.3,'cedar',7.4),(-30.8,-18.4,'oak_c',7.6),
+    for x,z,k,h in((-14.8,-24.6,'cedar',13),(-12.1,-25.6,'cedar',12),(-17.3,-27.8,'cedar',10.5),(-11.6,-29.3,'cedar',11),(-14.1,-17.4,'cedar',7.4),(-17.5,-16.9,'cedar',9.5),(-17.4,-22.3,'cedar',8.2),(-30.8,-18.4,'oak_c',7.6),
         (17.6,-9.0,'oak_a',13),(15.2,-13.6,'oak_b',12),(20.7,-11.8,'oak_c',9),(10.6,-12.4,'oak_c',11.5),(19.6,-26.5,'oak_b',6.2),(22.6,-24.6,'cedar',9),(25.6,-2.6,'oak_c',7),(30.2,-1.0,'oak_a',16),(33.4,-1.3,'oak_b',17),(40.1,-5.8,'oak_a',18),(42.,-1.6,'oak_c',20),(34.4,6.2,'oak_b',14),(29.9,11.4,'oak_c',14),(31.9,15.4,'oak_a',15),(30.4,19.6,'oak_b',15),
         (41.,25.3,'oak_c',10),(37.,30.6,'oak_a',15),(40.2,33.9,'oak_b',14),(17.9,26.6,'cedar',8),(-2.6,54.,'oak_c',9),(-17.6,43.0,'oak_b',5.5),(-55.,83.,'oak_a',9),(48,40,'oak_b',12),(56,12,'oak_a',14),(62,28,'oak_c',13),(54,-12,'oak_b',15),(66,-4,'oak_a',15),(74,16,'oak_c',14),(80,46,'oak_b',12),(-60,-6,'oak_a',12),(-66,4,'oak_c',11),(-74,18,'oak_b',12),(30,92,'oak_a',13),(44,78,'oak_c',12),(-34,98,'oak_b',12),(12,118,'oak_a',12)): putg(x,z,k,h/HT[k],0.,.04)
     for a,b,n_,s in((2.0,20.6,11,.52),(-5.4,-1.2,3,.42)):   # the evergreen row at the front edge of the yard, with a gap in it
@@ -222,15 +222,19 @@ def cotton():
         for k in range(4): d=d+g.normal(size=3)*np.array([.3,0,.3]);d/=np.linalg.norm(d);q=q+d*.75;p.append(q+np.array([0,.42-.13*k,0]))
         r.tube(p,[.42,.38,.3,.22,.16,.1,.04],8,0,2.2)
     return [o,r.obj('cotton_roots',['bark_big'])]
-def spruce():
-    """The tall blue spruce by the drive: it leans, it is bare low down, and only the top is still thick."""
+def spruce(shy=lambda p:False):
+    """The tall blue spruce at the edge of the drive: it leans, it is bare to well over your head, and only the top is still thick."""
     g=np.random.default_rng(14);m=Mesh();H_=15.5;ax=lambda t:np.array([5.4*t+.25*math.sin(t*3.1),H_*t,.22*math.sin(t*3)]);ts=np.linspace(0,1,14);m.tube([ax(t) if t else np.array([0,-.3,0]) for t in ts],[.30*(1-t)**.8+.02 for t in ts],10,0,1.1,(0,.45))
-    for i in range(150):
-        t=.13+.86*(i/150)**.9;p=ax(t);a=i*2.399+g.normal()*.2;L=(3.3*(1-t)**.5+.55)*g.uniform(.75,1.1);dn=(-.42 if t<.45 else -.18 if t<.7 else .15)+g.normal()*.08;pts=[p];d=np.array([math.cos(a),dn*.4,math.sin(a)]);q=p.copy()
-        for k in range(5): d=d+np.array([0,(dn*.35 if k<3 else .16),0])+g.normal(size=3)*.06;d/=np.linalg.norm(d);q=q+d*L/5;pts.append(q.copy())
-        m.tube(pts,[.045*(1-t*.6)*(1-j/6) for j in range(6)],4,0,.8,(.2+.3*t,.75))
+    for i in range(140):
+        t=.23+.76*(i/140)**.9;p=ax(t);a=i*2.399+g.normal()*.2;L=(3.3*(1-t)**.5+.55)*g.uniform(.75,1.1);dn=(-.42 if t<.45 else -.18 if t<.7 else .15)+g.normal()*.08;pts=[p];d=np.array([math.cos(a),dn*.4,math.sin(a)]);q=p.copy()
+        for k in range(5):
+            d=d+np.array([0,(dn*.35 if k<3 else .16),0])+g.normal(size=3)*.06;d/=np.linalg.norm(d);e=q+d*L/5
+            if e[1]<2.6 or shy(e): break   # it gives way to its neighbour
+            q=e;pts.append(q.copy())
+        if len(pts)<2: continue
+        m.tube(pts,[.045*(1-t*.6)*(1-j/6) for j in range(len(pts))],4,0,.8,(.2+.3*t,.75))
         dens=np.clip((t-.36)/.30,0,1)
-        for j in range(1,6):
+        for j in range(1,len(pts)):
             for s in(1,-1):
                 sd=np.cross(d,[0,1,0]);sd/=np.linalg.norm(sd)+1e-9
                 if g.random()<dens*1.0+.10:

@@ -281,13 +281,22 @@ A third network learns what makes you jump. After every fright it watches what y
 
 ### Chapter 7: Answer
 
-*Before dawn.* Everybody is standing in the yard. The transmitter works. Nell can do one of three things.
+*Before dawn. The yard, the house, and then ten minutes or fifty years.*
 
-- **Answer.** Broadcast a warning to anyone else who is listening. It will be the loudest thing anyone has ever done.
-- **Silence.** Smash the dishes, never speak again and keep the farm quiet for as long as she lives.
-- **Stand.** Walk out into the field and take her mother's place.
+- **Everybody turns round.** All of them are awake, in the way that they are ever awake, and all of them have one finger to their lips. It comes up behind her and walks past. Hold your breath.
+- **The yard.** The dishes are at the foot of the big tree and it is in between. Nobody in the field is the enemy any more: stand close beside one of them, keep still, and it can't tell which one is you.
+- **Walter's last tape** is on his machine in the listening room, and it is marked *Nell*. His tally has two more lines on it now. *13. Dale.* And then a number with nothing after it.
+- He could think of three things to do, and never did any of them. He doesn't tell her which.
 
-There is a fourth ending for players who never once let the needle touch red.
+**Answer.** Put the crystal back. Turn the dishes up, a little at a time, inside the ring of people, and stop whenever the needle drops. Go down to the transmitter, hold the button and talk. It is the loudest thing anyone has ever done, and it comes in by the low door. Fifty-one minutes later the sun is up, everybody is awake, and people are laughing in the yard. Then something in the sky says *shhh*, and the stars come out in the daylight, a few at first.
+
+**Silence.** Take the splitting maul to the dishes, three blows each, and then to the crystal. Go round the house and stop the five things in it that still make a noise, with something walking behind her from room to room. The last is the recorder in her hand. Then the years go by. At the end of them a stranger comes up the lane at dusk and calls out. An old woman turns round and puts a finger to her lips.
+
+**Stand.** Her mother and her father are standing side by side with a gap between them. Step into it and don't move. Looking round gets harder. It comes, straightens her up a little, and is satisfied. It is one for one: Ruth wakes, walks up to the house, and the lights come on. She calls Nell for pie. A small plane goes over, and there is a new photograph.
+
+**Listen.** This one is only offered to a player who has never once let the needle touch red. It is standing at the tree and it doesn't know she exists. She puts the headphones on and hears everything it has kept. It was never hunting them. Something else is up there, and it has been keeping the whole valley quiet so as not to be found. Then it puts a finger up, because something is going over.
+
+After each ending there is a title card that says which of the four it was, and the credits. The title screen remembers.
 
 ## 7. Features
 
@@ -307,7 +316,7 @@ There is a fourth ending for players who never once let the needle touch red.
 | What it heard | After it gets you, the floor plan, your noises and the way it came | Yes |
 | The cats | One watches the Hush through walls. One wants to be let in. Can be petted, if she'll have you, and plays fetch | Yes |
 | The cottage | A porch light that never goes off, two doors to knock on, a blind that lights up, and in Chapter 5 the soundproofed rooms inside | Yes |
-| The tree house | Up a climbing wall on the tree side, with three swings running out past the spruce | Yes |
+| The tree house | Up a climbing wall on the patio side, with three swings running out from it as far as the spruce | Yes |
 | The woods | The real track behind the house, a footpath, a deer stand, a fallen tree, about a thousand trunks you can walk between | Yes |
 | The fire pit | Stones, chairs, a lantern you can put out. After dark it can be lit, once | Yes |
 | The Uprights | Copy your legs. Stand, walk, run or get down, and so do they | Yes |
@@ -317,7 +326,9 @@ There is a fourth ending for players who never once let the needle touch red.
 | Playing as Ruth | Chapter 5. Different hands, different rules, the same farm in daylight | Yes |
 | The cave | Chapter 6. Sculpted limestone, water that shows every sound as a ring, and a light you have to make a noise to use | Yes |
 | The ears | They grow on the roots and turn towards you. What they hear, it hears | Yes |
-| Chapter 7 | Written above | Next build |
+| Chapter 7 | Four endings. The save stays at the start of the chapter, so the others can be looked for | Yes |
+| Tasks in any order | Everything can be picked up, opened or switched on before the story asks for it, and the story notices. Things in the bag can be used from the bag: stand at the lock or the fuse box and tap them. After a while the task text gets more specific | Yes |
+| Noise Floor | A harder game that opens after any ending. No needle, no hints, and it hears about a third more | Yes |
 
 ## 8. The farm
 
@@ -332,13 +343,13 @@ The game world follows the real place it is based on, from satellite measurement
 - **The patio.** A wide apron of pale concrete filling the corner between the house and the kitchen, with two round iron tables and a parasol. It has no walls.
 - **The shelter.** A long open shed on posts beyond the kitchen, for firewood, with the washing line behind it.
 - **The path.** Flagstones from the front steps along the right-hand side of the house to the side door and the kitchen.
-- **The tree house.** On four posts against a big spruce behind the patio, with a climbing wall on the tree side and a swing set running out past the spruce to the left, as you see it from the patio. An old pear tree stands behind it, on the lane side.
+- **The tree house.** On four posts across from the patio, with a climbing wall up to its deck. A swing set runs out from it to the left, as you see it from the patio, and a straight, thick spruce stands hard up against the far end of the swings. An old pear tree stands behind it, on the lane side. The leaning spruce is further out, at the edge of the lane.
 - **The barn hill.** A grass ramp up to the big doors, held in on both sides by low walls of the same grey limestone that comes up everywhere else here.
 - **The fire pit.** At the tree line, straight back from the middle of the house, under one long low limb.
 - **The woods and the track.** The tree line is traced from winter aerial photographs, and the ground is laser survey. An old wide track runs through the trees about sixty metres behind the house, on a slightly raised bed with two ruts, with limestone breaking the surface in rows beside it.
 - **The cottage.** At the end of the lane, past the barn: long, low and white, with a lower wing on the right. One porch runs across the front on three dark posts. Under it, from left to right: a nine-pane window, a red board with a yellow star, a louvred shutter, a half-glass door, another window, a second door, the lamp, and a third window. A red stepladder, a yellow watering can, buckets, a heap of tarps, a rusted plant cone and a heater have collected along the wall. A big iron ball sits at one end, and a tyre and tall red grasses at the other.
 - **The white shed.** Across the yard. Peeling clapboard gable with three tall nine-over-nine windows in grey-green casings, the middle sash missing, and round bales stacked beside it. The yard side has a second window, a door up two steps and a dog run in chain link.
-- **The lane.** A white pickup stands near the cottage. There is a utility pole with wires to both houses, a tall blue spruce that leans and is bare low down, a treehouse on posts behind it, a chain-link fence with a gap in it, a picnic table, a pale blue bench, and a dead tree full of vultures.
+- **The lane.** A white pickup stands near the cottage. There is a utility pole with wires to both houses, a tall blue spruce at the edge of the gravel that leans and is bare low down, a tree house on posts beyond it, a chain-link fence with a gap in it, a picnic table, a pale blue bench, and a dead tree full of vultures.
 - **The front room.** Sage green walls, fluted white door casings with corner blocks, a wide pine floor, a black turned floor lamp, a green and gold oriental rug, a burgundy sofa with orange pillows, and a long dark console with a red top. A white baby gate closes off the back room, where a striped blanket hangs over the armchair.
 - **The land.** Real elevation. An enormous cottonwood with ivy up the trunk, twin dishes in front of a clipped hedge with a gap in it, a row of small cedars, and one red maple halfway down the lane. Limestone country like this is full of sinkholes, which is where Chapter 6 goes.
 
@@ -351,4 +362,4 @@ The game never names the road, the town or the address.
 3. **Build 1.3:** the house, patio, kitchen wing, attic, cellar, barn hill, tree house and sheds rebuilt from aerial photographs, laser survey and video. The neural networks. A new opening. New voices.
 4. **Build 1.4:** Chapter 5, the inside of the cottage and the daytime farm as Ruth.
 5. **Build 1.5:** Chapter 6, the cave. The pear tree and the swings. Every tree given a proper top, the cottonwood given roots that follow the ground, and a hunt through the whole game for missing walls and floating things.
-6. **Last:** Chapter 7, four endings and a harder "Noise Floor" mode.
+6. **Build 1.6:** Chapter 7, the four endings and Noise Floor. Every task in the game can be done in any order. The trees round the tree house put where they really stand, and the barn stairs cleared of beams.

@@ -104,7 +104,7 @@ func to_title() -> void:
 func _gone() -> void:
 	again = "menu"; Snd.shut_up(); Snd.hush = 0; Snd.hush_goal = 0; Snd.fear = 0; Snd.still = false; Snd.bed("murmur", -80)
 	for c in get_children(): c.free()
-	Game.remove_meta("hush"); Game.ruth = false; Game.hushed = false; Snd.own_heart = false; Snd.own_still = false; Snd.shelter = 0.0; for k in Snd.gone: Snd.gone[k] = 0.0
+	Game.remove_meta("hush"); Game.ruth = false; Game.hushed = false; Game.hard = false; Snd.own_heart = false; Snd.own_still = false; Snd.shelter = 0.0; for k in Snd.gone: Snd.gone[k] = 0.0
 	Game.flags.clear(); Game.inv.clear(); Game.batteries = 1; Game.busy = false; Game.cine = false; Game.player = null; get_tree().reload_current_scene()
 func retry() -> void: await hud.fade(1.0, 0.4); S.respawn()
 # ---------------------------------------------------------------- title screen
@@ -112,17 +112,21 @@ func to_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; hud.show_game(false); Game.cine = true; W.set_tod("night"); W.set_power(true); for k in W.lamps: W.lamps[k].on = k == "nell"; W._lamp(k)
 	W.fog_mul = 0.8; W._apply(); S.crowd.setup(); S.crowd.visible = true; S.crowd.place(0, 2.6, 11.0, 0.15); S.crowd.pose(0, "stand_b"); cam.current = true; cam.fov = 50; menu_cam = true; Snd.wind_max = 0.7; Snd.set_space("yard", true); Snd.bed("drone_a", -20.0); hud.fade(0.0, 3.0)
 	menu = Control.new(); menu.theme = hud.ui; hud._full(menu, ov); var g := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0, 0, 0, 0.82)); gr.set_color(1, Color(0, 0, 0, 0.0)); gt.gradient = gr; gt.fill_to = Vector2(0.62, 0); g.texture = gt; g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; hud._full(g, menu)
-	var t: Label = hud._label(128, "title", menu); t.text = "FERMI"; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.position = Vector2(92, 80); t.size = Vector2(900, 150); var s: Label = hud._label(25, "ui", menu); s.text = "Where is everybody?"; s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; s.position = Vector2(100, 226); s.size = Vector2(700, 40); s.modulate.a = 0.7
+	var t: Label = hud._label(128, "title", menu); t.text = "FERMI"; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.position = Vector2(92, 80); t.size = Vector2(900, 150); var s: Label = hud._label(25, "ui", menu); s.text = "Where is everybody?" if Game.ends.is_empty() else {"answer": "They heard you.", "silence": "Nobody is here.", "stand": "There's somebody in the field.", "listen": "Shh."}[Game.ends[-1]]; s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; s.position = Vector2(100, 226); s.size = Vector2(700, 40); s.modulate.a = 0.7
 	var v := VBoxContainer.new(); v.position = Vector2(84, 316); v.size = Vector2(380, 480); menu.add_child(v); _items(v); var h: Label = hud._label(17, "ui", menu); h.text = "%s   Best with headphones, in the dark." % Game.VERSION; h.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; hud._at(h, 0.0, 1.0, 100, -54); h.offset_right = 700; h.offset_bottom = -24; h.modulate.a = 0.45
 func _items(v: VBoxContainer) -> void:
 	for c in v.get_children(): c.queue_free()
 	var d := Game.load_game(); var L := []; if not d.is_empty(): L.append(["Continue", func(): start(int(d.chapter), d)])
-	L += [["New game", func(): start(0)], ["Chapters", func(): _chapters(v)], ["Walk the farm", func(): _roam(v)], ["Settings", func(): hud.settings(v, func(): _items(v))], ["Credits", func(): _credits(v)]]; if not Game.touch: L.append(["Quit", func(): get_tree().quit()])
+	L.append(["New game", func(): start(0)]); if Game.ends.size(): L.append(["Noise Floor: no needle, no mercy", func(): start(0, {"hard": true})])
+	L += [["Chapters", func(): _chapters(v)], ["Walk the farm", func(): _roam(v)], ["Settings", func(): hud.settings(v, func(): _items(v))], ["Credits", func(): _credits(v)]]; if not Game.touch: L.append(["Quit", func(): get_tree().quit()])
 	for q in L: var b := Button.new(); b.text = q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 27); b.pressed.connect(func(): Snd.ui("click", -8.0); q[1].call()); v.add_child(b); if q == L[0]: b.grab_focus.call_deferred()
 func _chapters(v: VBoxContainer) -> void:
 	for c in v.get_children(): c.queue_free()
-	for q in [["Prologue: Where Is Everybody", 0], ["One: The Ninth Day", 1], ["Two: Noise Floor", 2], ["Three: Everybody", 3], ["Four: Uprights", 4], ["Five: November 8", 5], ["Six: The Sink", 6]]: var b := Button.new(); b.text = q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(b); b.pressed.connect(func(): start(q[1]))
-	var l := Label.new(); l.text = "Seven is written.\nIt is not built yet."; l.modulate.a = 0.5; v.add_child(l); var k := Button.new(); k.text = "Back"; k.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(k); k.pressed.connect(func(): _items(v)); v.get_child(-1).grab_focus.call_deferred()
+	for q in [["Prologue: Where Is Everybody", 0], ["One: The Ninth Day", 1], ["Two: Noise Floor", 2], ["Three: Everybody", 3], ["Four: Uprights", 4], ["Five: November 8", 5], ["Six: The Sink", 6], ["Seven: Answer", 7]]: var b := Button.new(); b.text = q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(b); b.pressed.connect(func(): start(q[1]))
+	if Game.ends.size(): var l := Label.new(); l.text = _found(); l.autowrap_mode = TextServer.AUTOWRAP_WORD; l.custom_minimum_size.x = 420; l.add_theme_font_size_override("font_size", 17); l.modulate.a = 0.55; v.add_child(l)
+	var k := Button.new(); k.text = "Back"; k.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(k); k.pressed.connect(func(): _items(v)); v.get_child(-1).grab_focus.call_deferred()
+func _found() -> String:
+	var t := "Endings: " + ", ".join(Answer.ENDS.keys().filter(func(k): return k in Game.ends).map(func(k): return Answer.ENDS[k])) + "."; return t + (" There is one more, for somebody it never hears." if Game.ends.size() == 3 and not "listen" in Game.ends else "")
 func _roam(v: VBoxContainer) -> void:
 	for c in v.get_children(): c.queue_free()
 	for q in [["Clear afternoon", "clear"], ["First light", "dawn"], ["Foggy morning", "day"], ["Dusk", "dusk"], ["Night", "night"], ["Deep night", "deep"]]: var b := Button.new(); b.text = q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(b); b.pressed.connect(func(): walk(q[1]))
@@ -138,6 +142,7 @@ func _leave_menu() -> void:
 func start(ch: int, d := {}) -> void:
 	await _leave_menu(); if d.has("inv"): for i in d.inv: if Game.ITEMS.has(i): Game.inv.append(i)
 	if d.has("seen"): Game.seen = d.seen
+	Game.tilts = int(d.get("tilts", 0)); Game.hard = d.get("hard", false)
 	if ch == 0: await intro(); ch = 1
 	P.cam.current = true; P.freeze = false; S.begin(ch)
 func walk(t: String) -> void:
@@ -161,8 +166,13 @@ func skip_ask() -> void:
 	else: ask = Time.get_ticks_msec() * 0.001; Game.toast.emit("Again to skip"); hud.tst.visible = true
 func intro() -> void:
 	skip = false; var f := Film.new(self); add_child(f); await f.play(); f.queue_free()
-func finish() -> void:
-	Game.cine = true; Snd.shut_up(); await hud.title("To be continued", "Chapter Seven: Answer", 4.0, 60); await hud.title("Fermi", "A WhitCo Productions game", 3.0, 60)
-	if Game.test: return
-	var d := DirAccess.open("user://"); if d and d.file_exists("save.json"): d.remove("save.json")
+func finish() -> void:   # the save stays at the start of the last chapter, so that you can go back and do the other thing
+	Game.cine = true; Snd.shut_up(); if Game.test: return
 	to_title()
+## The aerial picture, taken again, with somebody else standing in it.
+func snap(at: Vector3) -> Array:
+	if DisplayServer.get_name() == "headless" or Game.has_meta("fast"): return [W.ptex[0], first_uv]
+	var sv := SubViewport.new(); sv.size = Vector2i(1280, 832) if Game.touch else Vector2i(1600, 1040); sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS; sv.msaa_3d = Viewport.MSAA_4X; add_child(sv); var c := Camera3D.new(); sv.add_child(c); sv.world_3d = get_world_3d(); c.fov = 17.3; c.near = 5.0; c.far = 900; c.look_at_from_position(PCAM, PLOOK); c.current = true
+	var l := Label.new(); l.text = "November 9, 2026"; l.add_theme_font_override("font", load("res://assets/fonts/title.ttf")); l.add_theme_font_size_override("font_size", 38); l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8)); l.add_theme_constant_override("outline_size", 5); sv.add_child(l); l.position = Vector2(sv.size.x * 0.375, sv.size.y * 0.933); W.set_tod("clear"); W.fog.visible = false; W.quality_photo(true)
+	for i in 14: await get_tree().process_frame
+	await RenderingServer.frame_post_draw; var uv := c.unproject_position(at + Vector3(0, 1.0, 0)) / Vector2(sv.size); var im := sv.get_texture().get_image(); _age(im); im.generate_mipmaps(); W.quality_photo(false); sv.queue_free(); return [ImageTexture.create_from_image(im), uv]

@@ -12,10 +12,18 @@ CAST={'walt':(TH,{'identity.age':2,'texture.raspy':2,'delivery.conversational':2
  'ruth':(SA,{'identity.age':1.3,'texture.soft':2.5,'delivery.tempo':-.5,'emotions.serene':3}),
  'ruthday':(SA,{'identity.age':1.0,'texture.soft':1,'delivery.conversational':2}),
  'radio':(TH,{'delivery.conversational':1,'mood.valence':1,'delivery.tempo':.2}),
+ 'kid':(SA,{'identity.age':-1.6,'pitch.pitch':1.5,'delivery.conversational':3}),
  'carol':(SA,{'pitch.pitch':1,'identity.age':-.3,'delivery.conversational':2,'emotions.happy':1.5})}
 sad=lambda d=3:{'emotions.sad':d,'delivery.conversational':1};fear=lambda d=5:{'emotions.scared':d};slow=lambda d=-.6:{'delivery.tempo':d};low={'texture.soft':2.0,'delivery.whisper':.5};warm={'mood.valence':1.2,'delivery.conversational':3.5};panic={'emotions.scared':8,'mood.arousal':1.5,'delivery.tempo':.4}
 # |1 to |4 are silences of a quarter, a half, one and two seconds
-D={'n501':(slow(-.3),"I went out through the cellar.|2 I didn't run."),'n502':(None,"One light.|2 In the whole valley,|1 one light."),'n504':(fear(3),None),'n505':(fear(6),"Those are from knuckles.|2 In threes.|3 All that knocking|1 was from in here."),'n507':(fear(5),None),
+D={'t91':(sad(4),"If you've got the crystal,|1 then you've been down there,|1 and you've seen me.|3 I'm sorry about that."),'t92':({**sad(3),**slow(-.3)},"It had gone by us, Nell.|2 That's the part I never told anybody.|3 It had gone right by,|2 and I called after it."),
+ 't93':(warm,"There's three things a person could do now.|3 I've had ten years,|1 and I couldn't pick one."),'t94':(None,"You could put the crystal back,|1 and turn those dishes up,|1 and warn whoever's left.|3 You'd have to be louder than anybody's ever been.|2 And it would come to you first."),
+ 't95':({**sad(2)},"You could break the dishes,|1 and then never make another sound.|3 I don't say it's a life.|2 But it would leave you be."),'t96':({**sad(4),**slow(-.4)},"Or you could go|1 and stand with your mother.|3 I think it would trade.|2 One for one."),'t97':({**sad(6),**slow(-.5)},"I'd have liked to hear your voice.|3 I've got you on tape,|1 but it isn't the same."),
+ 'n701':({'emotions.sad':2,'texture.husky':3,**slow(-.4)},None),'n702':({'emotions.sad':2},"I'm in my father's cellar.|3 There are thirteen people standing in our yard,|2 and two of them are my parents."),'n703':({'emotions.sad':4,**slow(-.3)},"There's Ruth.|2 There's Walter.|2 There's Dale, from across the way.|3 I don't know the rest of their names,|1 and I'm sorry."),
+ 'n704':({'emotions.scared':2,'mood.arousal':.5},"If you can hear this,|1 don't answer.|3 It goes to whoever's talking.|2 So let it be me."),'n705':({'emotions.sad':4,**slow(-.3)},"There's a light over our kitchen sink that buzzes.|2 She used to hum along with it.|3 That's all it ever was."),'n706':({'emotions.sad':7,**slow(-.3)},"There was pie that day.|3 I had my headphones on."),
+ 'n707':({'emotions.sad':3,'emotions.scared':2},"Somebody asked once|1 where everybody was.|3 You're all right there, aren't you?|3 You're just being quiet."),'n708':(fear(6),"It's here now.|3 Good night."),'n710':({'emotions.sad':3,**fear(2)},"That's everybody.|3 It kept everybody."),'n711':({**slow(-.4),**fear(3)},None),'n712':({**slow(-.5),**fear(6)},None),
+ 'u20':({'emotions.happy':2},"There you are.|2 I've been calling and calling."),'u21':(slow(-.4),None),'y10':({'emotions.serene':3,**slow(-.3)},None),'y11':({'mood.valence':.5},None),'k01':({'delivery.loud':.5},None),'k02':(None,"I think my car's dead.|3 Is anybody home?"),'k03':({'emotions.scared':2,**slow(-.3)},None),
+ 'n501':(slow(-.3),"I went out through the cellar.|2 I didn't run."),'n502':(None,"One light.|2 In the whole valley,|1 one light."),'n504':(fear(3),None),'n505':(fear(6),"Those are from knuckles.|2 In threes.|3 All that knocking|1 was from in here."),'n507':(fear(5),None),
  'n508':({'emotions.sad':4},"November eighth.|2 That's the washing.|3 That's Mom's washing."),'n509':({'emotions.sad':4},None),'n510':({'emotions.sad':7},"She came up to my door.|3 I had my headphones on."),'n511':(fear(6),None),
  'u01':({'emotions.happy':1.5},"There.|1 Pie, and then the wash,|1 and then I'm sitting down."),'u02':(warm,"I don't know.|1 I don't know where I got it.|2 I've always hummed it."),'u03':({'emotions.happy':2},None),'u05':({'delivery.loud':1,'mood.arousal':1},None),'u06':(sad(1.5),None),'u08':(slow(-.3),None),'u10':(fear(2),"Walt?|2 That's me.|2 Why have you got me on?"),'u11':(fear(3),None),'u12':(None,"Nell?|2 Honey?|2 There's pie."),'u14':({**fear(4),**low},None),'u15':({**fear(7),**low},None),
  'w01':(warm,None),'w02':(warm,None),'w03':({**fear(6),**sad(3)},"Don't stop.|2 Ruthie, please.|1 Whatever you do, don't stop.|3 It's answering."),
@@ -68,7 +76,7 @@ def pauses(x,sr,y,text):
     for c,g in sorted(ins):
         s1=x[p0:c].copy();n=min(len(s1),int(.012*sr));s1[-n:]*=np.linspace(1,0,n);o+=[s1,np.zeros(int(g*sr))];p0=c
     s1=x[p0:].copy();n=min(len(s1),int(.008*sr));s1[:n]*=np.linspace(0,1,n) if ins else 1;return np.concatenate(o+[s1])
-AFTER={'nell':' Is anybody there? I let myself in.','whis':' I can hear it, right outside.','walt':' I made you something to eat.','ruth':' Come in and sit down with me.','ruthday':' Is that you, over there?','dale':' Are you still on the line?'}
+AFTER={'kid':' Is there anybody in there?','nell':' Is anybody there? I let myself in.','whis':' I can hear it, right outside.','walt':' I made you something to eat.','ruth':' Come in and sit down with me.','ruthday':' Is that you, over there?','dale':' Are you still on the line?'}
 def take(i,who,sub,seed):
     emb,base=CAST[who];o,t=D.get(i,(None,None));ctl={**base,**(o or {})};t=t or sub
     if '@REST' in t: t=t.replace('@REST',sub[sub.index('Sheriff'):])

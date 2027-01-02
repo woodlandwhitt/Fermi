@@ -196,7 +196,7 @@ func set_tod(n: String, secs := 0.0) -> void:
 func _apply() -> void:
 	sky.set_shader_parameter("top", cur.top); sky.set_shader_parameter("hor", cur.hor); sky.set_shader_parameter("stars", cur.stars); sky.set_shader_parameter("clouds", cur.clouds); sky.set_shader_parameter("moon", cur.moon); sky.set_shader_parameter("sun_glow", cur.glow); sky.set_shader_parameter("moon_dir", Vector3(cur.dir).rotated(Vector3.UP, deg_to_rad(-48.0)))
 	sun.light_color = cur.lc; sun.look_at_from_position(Vector3(cur.dir).rotated(Vector3.UP, deg_to_rad(-48.0)) * 50.0, Vector3.ZERO); _amb()
-	env.fog_light_color = cur.fc; env.fog_density = cur.fd * fog_mul; env.volumetric_fog_albedo = Color(0.85, 0.88, 0.92); env.volumetric_fog_density = cur.fd * 0.55 * fog_mul; env.volumetric_fog_length = 48.0; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_anisotropy = 0.35
+	env.fog_light_color = cur.fc; env.fog_density = cur.fd * fog_mul; env.fog_sky_affect = 0.75; env.volumetric_fog_albedo = Color(0.85, 0.88, 0.92); env.volumetric_fog_density = cur.fd * 0.55 * fog_mul; env.volumetric_fog_length = 48.0; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_anisotropy = 0.35
 	if things.has("ridge"): things.ridge.set_shader_parameter("hor", cur.hor); things.ridge.set_shader_parameter("day", cur.day)
 	Snd.day = cur.day; Snd.insects = cur.ins; far_corn(false); far_trees()
 	if fogm: fogm.set_shader_parameter("col", cur.card); fogm.set_shader_parameter("amount", cur.ca * fog_mul)
@@ -384,6 +384,7 @@ func look_photo() -> void:
 # ---- things that work
 func dread_ok() -> bool: return not (Game.cine or Snd.still or Snd.talking > 0.0 or Snd.hush > 0.12)
 func once(line: String) -> void:
+	if Game.chapter == 7: return   # she isn't saying anything any more, until she does
 	if Game.flag("said_" + line) or not Game.lines.has(line): return
 	Game.flags["said_" + line] = true; Snd.say(line)
 func rock(t: float) -> void:
@@ -411,8 +412,17 @@ func mirror() -> void:
 	Game.toast.emit(["You look like him when you're tired.", "Your breath fogs the glass. So does somebody else's, higher up."][1 if Snd.hush > 0.05 or Game.chapter > 1 and randf() < 0.4 else 0]); Snd.ui("breath_out", -18.0)
 func gnome() -> void:
 	Snd.at("pickup", things.gnome.global_position); Game.toast.emit("He's facing the wall. You're fairly sure he wasn't."); things.gnome.rotation_degrees.y += 180.0
+func fuse_box() -> void:
+	if power or Game.flag("fuse_in"): Game.toast.emit("It's humming.")
+	elif Game.has("fuse"): Game.set_flag("fuse_in")
+	elif Game.flag("fusebox"): Game.toast.emit("The main fuse is gone. He kept spares in the spring house.")
+	else: Game.set_flag("fusebox")
+func take_crank() -> void:
+	if Game.chapter > 2: Game.set_flag("crank")
+	else: Game.toast.emit("A hand crank, hung up on its own. It doesn't fit anything in here.")
 func clock_open() -> void:
 	if Game.flag("cellarkey"): return
+	if Game.chapter < 2: Snd.at("door_open2", things.clock.global_position + Vector3(0, 1.3, 0), -8.0, 12.0, 1.2); Game.toast.emit("Wound, and not long ago. Something is hanging behind the pendulum."); return
 	Game.set_flag("clock")
 func take_clock() -> void: Game.give("clock"); things.alarm.queue_free(); Snd.ui("wind_key", -14.0)
 func lift_bar() -> void:
@@ -529,7 +539,8 @@ func _shrubs(ms: Dictionary) -> void:   # the tall holly between the two flights
 	multi(ms.leaf_litter, li, 45.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 ## The pear behind the tree house, on the lane side. Nobody has picked it in years.
 func _pear(ms: Dictionary, body: StaticBody3D) -> void:
-	var p := on(-15.9, -10.5); multi(ms.pear, [Transform3D(Basis(Vector3.UP, 1.1).scaled(Vector3.ONE * 1.34), p)], 260.0); _trunk(body, p, 0.36); var R := RandomNumberGenerator.new(); R.seed = 12; var f := CapsuleMesh.new(); f.radius = 0.034; f.height = 0.092; f.radial_segments = 8; f.rings = 3; var m := Mats.plain(Color(0.34, 0.25, 0.10), 0.75); f.material = m; var X := []
+	var pn := on(-13.55, -2.95); multi(ms.pine, [Transform3D(Basis.IDENTITY, pn)], 260.0); _trunk(body, pn, 0.24)   # hard up against the swings
+	var p := on(-16.5, -10.7); things.pear_x = Transform3D(Basis(Vector3.UP, 1.1).scaled(Vector3.ONE * 1.28), p); multi(ms.pear, [things.pear_x], 260.0); _trunk(body, p, 0.34); var R := RandomNumberGenerator.new(); R.seed = 12; var f := CapsuleMesh.new(); f.radius = 0.034; f.height = 0.092; f.radial_segments = 8; f.rings = 3; var m := Mats.plain(Color(0.34, 0.25, 0.10), 0.75); f.material = m; var X := []
 	for i in 46: var a := R.randf() * TAU; var r := 0.7 + 3.4 * sqrt(R.randf()); var q := on(p.x + cos(a) * r, p.z + sin(a) * r, 0.018); X.append(Transform3D(Basis(Vector3.UP, R.randf() * TAU) * Basis(Vector3.RIGHT, 1.35 + R.randf() * 0.4).scaled(Vector3.ONE * R.randf_range(0.8, 1.15)), q))
 	multi(f, X, 22.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; act_on(box_body(p + Vector3(0, 1.0, 0), Vector3(0.9, 2.0, 0.9)), "Pear tree", func(): Snd.at("step_leaves_3", p, -6.0); Game.toast.emit("She made pies from these. There's a year of them on the ground, and nothing has eaten one."))
 func _ivy(ms: Dictionary) -> void:   # climbs the cottonwood from head height up
@@ -627,7 +638,10 @@ func pot(i: int) -> void:
 	Snd.at("scrape_1", p.global_position, -10.0); create_tween().tween_property(p, "position", p.position + Vector3(-0.27, 0, 0.05), 0.5).set_trans(Tween.TRANS_SINE); things.key.visible = true; Game.set_flag("pot")
 	var b := box_body(things.key.position + Vector3(0, 0.02, 0), Vector3(0.18, 0.12, 0.18)); act_on(b, "Take the key", func(): Game.give("housekey"); Snd.ui("keys", -6.0); things.key.queue_free(); b.queue_free(); Game.set_flag("housekey"))
 func use_dish(i: int) -> void:
-	if not Game.has("crank"): once("f07") if not Game.flag("said_f07") else Game.toast.emit("It needs the crank."); return
+	if not Game.has("crank"):
+		if Game.flag("said_f07"): Game.toast.emit("It needs the crank. That's in the barn loft." if Game.chapter == 3 else "Rusted solid. It would take a crank to turn it.")
+		else: once("f07")
+		return
 	Game.set_flag("dish_try_%d" % i)
 ## The tape recorder on the desk: two reels that turn whenever something is playing.
 func reels(n: Node3D) -> void:
@@ -639,6 +653,8 @@ func reels(n: Node3D) -> void:
 		for k in 3: var b := boxm(Vector3(0.016, 0.0012, 0.049), Vector3(sin(k * TAU / 3.0) * 0.0355, 0.0042, cos(k * TAU / 3.0) * 0.0355), tin, r, Vector3(0, rad_to_deg(k * TAU / 3.0), 0)); b.visibility_range_end = 7.0
 func turn_look(i: int, k: float) -> void:   # the film points a dish wherever it likes
 	var d: Dictionary = things.dish[i]; d.h.rotation_degrees = Vector3(20.0 * k, d.y0 + 90.0 * k, 0)
+func aim_dish(i: int, t: float) -> void:   # 0 is the sky, 1 is the tree
+	var d: Dictionary = things.dish[i]; d.t = t; d.done = t >= 1.0; var to: Vector3 = things.tree - d.n.global_position; d.h.rotation_degrees = Vector3(lerpf(0.0, 26.0, t), lerpf(d.y0, rad_to_deg(atan2(to.x, to.z)), smoothstep(0, 1, t)), 0.0)
 func turn_dish(i: int, dt: float) -> bool:
 	var d: Dictionary = things.dish[i]; if d.done: return true
 	d.t = minf(1.0, d.t + dt / 11.0); var to: Vector3 = things.tree - d.n.global_position; d.h.rotation_degrees.y = lerpf(d.y0, rad_to_deg(atan2(to.x, to.z)), smoothstep(0, 1, d.t)); d.h.rotation_degrees.x = lerpf(0.0, 26.0, d.t)

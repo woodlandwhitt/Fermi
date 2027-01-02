@@ -11,11 +11,13 @@ P={'ruth':(T('female','young','minweight'),['female_elegantsuit01'],'long01','mi
  'farmer':(T('male','old','minweight'),['male_casualsuit02','shoes05','fedora01'],None,'old_caucasian_male'),
  'meter':(T('female','old'),['female_casualsuit01','shoes02'],'bob01','old_caucasian_female'),
  'boy':(T('male','young','minweight','minmuscle'),['male_casualsuit05','shoes04'],'short01','middleage_caucasian_male'),
- 'walt':(T('male','old','minweight','minmuscle'),['male_casualsuit06','shoes05'],'short03','old_caucasian_male')}
+ 'walt':(T('male','old','minweight','minmuscle'),['male_casualsuit06','shoes05'],'short03','old_caucasian_male'),
+ 'nell':(T('female','young'),['male_casualsuit05','shoes04'],'ponytail01','young_caucasian_female'),
+ 'nellold':(T('female','old','minweight'),['male_casualsuit05','shoes04'],'ponytail01','old_caucasian_female')}
 def tex(src,n,sz):
     from PIL import Image,ImageFilter
     if 'casualsuit' in n and n.endswith('_d'):   # plain worn cloth: folds from the shading map, no prints
-        f=TX+n+'.jpg';col=dict(zip(['male_casualsuit02','male_casualsuit04','male_casualsuit05','male_casualsuit06','female_casualsuit01'],[(92,84,70),(120,74,58),(70,78,92),(134,128,112),(104,92,84)]))[n[6:-2]]
+        f=TX+n+'.jpg';col=dict(zip(['male_casualsuit02','male_casualsuit04','male_casualsuit05','male_casualsuit06','female_casualsuit01','female_casualsuit02'],[(92,84,70),(120,74,58),(70,78,92),(134,128,112),(104,92,84),(66,72,60)]))[n[6:-2]]
         a=np.asarray(Image.open(src.replace('diffuse','ao')).convert('L').resize((sz,sz))).astype(float)/255;r=np.random.default_rng(len(n)).normal(size=(sz,sz));g=np.asarray(Image.fromarray((np.clip(.5+r*.2,0,1)*255).astype('uint8')).filter(ImageFilter.GaussianBlur(1.2))).astype(float)/255
         Image.fromarray(np.clip((a**1.5)[...,None]*np.array(col)*(.75+.5*g[...,None]),0,255).astype('uint8')).save(f,quality=90);return
     f=TX+n+'.jpg'

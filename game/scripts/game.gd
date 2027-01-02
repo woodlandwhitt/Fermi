@@ -6,7 +6,8 @@ signal noise(pos: Vector3, reach: float, what: String)
 signal subtitle(who: String, text: String, secs: float)
 signal toast(text: String)
 signal objective(text: String)
-const VERSION := "Build 1.5"
+const VERSION := "Build 1.6"
+const FORCED := ["crank", "chime", "alarm", "ring", "tv", "tape", "bar"]   # things the story makes you do. They don't count against you
 const ITEMS := {
 	"flashlight": ["Flashlight", "Dad's. The switch sticks. Shake it when it dies.", "flashlight"],
 	"battery": ["Batteries", "Two D cells.", "battery"],
@@ -23,9 +24,10 @@ const ITEMS := {
 	"tape4": ["Tape: The Doe", "From the deer stand. He is whispering.", "tape"],
 	"tape5": ["Tape: The Horn", "From the attic. He recorded his own kitchen.", "tape"],
 	"tape6": ["Tape: Biscuit", "From the dog's shed. There is barking on it.", "tape"],
+	"tape7": ["Tape: Nell", "It has your name on it, and no date.", "tape"],
 }
-const TAPES := {"tape1": ["t11", "t12", "t13"], "tape2": ["t21", "t22", "t23"], "tape3": ["t31", "t32", "t33"], "tape4": ["t61", "t62", "t63", "t64", "t65"], "tape5": ["t71", "t72", "t73"], "tape6": ["t81", "t82", "t83"]}
-const NAMES := {"nell": "Nell", "whis": "Nell", "walt": "Dad", "dale": "Dale", "carol": "Pharmacy", "mach": "", "ruth": "Mom", "ruthday": "", "radio": "Radio"}
+const TAPES := {"tape1": ["t11", "t12", "t13"], "tape2": ["t21", "t22", "t23"], "tape3": ["t31", "t32", "t33"], "tape4": ["t61", "t62", "t63", "t64", "t65"], "tape5": ["t71", "t72", "t73"], "tape6": ["t81", "t82", "t83"], "tape7": ["t91", "t92", "t93", "t94", "t95", "t96", "t97"]}
+const NAMES := {"nell": "Nell", "whis": "Nell", "walt": "Dad", "dale": "Dale", "carol": "Pharmacy", "mach": "", "ruth": "Mom", "ruthday": "", "radio": "Radio", "kid": ""}
 var flags := {}
 var seen: Array = []     # every fright you have already had
 var inv: Array = []
@@ -39,9 +41,11 @@ var world: Node = null
 var hud: Node = null
 var busy := false      # reading, inspecting or in the bag
 var cine := false      # a cutscene has control
-var tilts := 0         # times the needle touched red
+var tilts := 0         # times the needle touched red, and it was your doing
 var test := false
 var ruth := false       # Chapter Five: you are somebody else, ten years ago
+var hard := false      # Noise Floor: no needle, no mercy, and it hears further
+var ends: Array = []   # every ending you have seen
 var hushed := false     # Chapter Six: nobody says anything, and neither does the screen
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -51,6 +55,7 @@ func _ready() -> void:
 	var c := ConfigFile.new()
 	if c.load("user://settings.cfg") == OK:
 		for k in sets: sets[k] = c.get_value("s", k, sets[k])
+		ends = c.get_value("e", "ends", [])
 	for a in _pairs({"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "use": [KEY_E], "light": [KEY_F], "crouch": [KEY_C, KEY_CTRL], "run": [KEY_SHIFT], "breath": [KEY_SPACE], "bag": [KEY_TAB, KEY_I], "reload": [KEY_R], "throw": [KEY_Q], "pause": [KEY_ESCAPE, KEY_P]}):
 		if not InputMap.has_action(a[0]): InputMap.add_action(a[0])
 		for k in a[1]:
@@ -64,7 +69,10 @@ func _ready() -> void:
 func save_settings() -> void:
 	var c := ConfigFile.new()
 	for k in sets: c.set_value("s", k, sets[k])
+	c.set_value("e", "ends", ends)
 	c.save("user://settings.cfg")
+func ended(e: String) -> void:
+	ends.erase(e); ends.append(e); if not test: save_settings()
 func has(i: String) -> bool: return i in inv
 func give(i: String) -> void:
 	if i == "battery": batteries += 1
@@ -79,7 +87,7 @@ func until(n: String) -> void:
 	while not flag(n): await flag_set
 func save_game() -> void:
 	var f := FileAccess.open("user://save.json", FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"chapter": chapter, "inv": inv, "batteries": batteries, "tilts": tilts, "seen": seen}))
+	if f: f.store_string(JSON.stringify({"chapter": chapter, "inv": inv, "batteries": batteries, "tilts": tilts, "seen": seen, "hard": hard}))
 func load_game() -> Dictionary:
 	if not FileAccess.file_exists("user://save.json"): return {}
 	var d = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
@@ -89,6 +97,6 @@ func make_noise(pos: Vector3, reach: float, what := "") -> void:
 	var r := reach * lerpf(1.0, 0.3, Snd.cover)
 	noise.emit(pos, r, what)
 	if hud: hud.needle_kick(r)
-	if player and not ruth and pos.distance_to(player.global_position) < 2.5 and r > 13.0: tilts += 1
+	if player and not ruth and pos.distance_to(player.global_position) < 2.5 and r > 13.0 and not what in FORCED and not cine: tilts += 1
 
 func _pairs(d: Dictionary) -> Array: return d.keys().map(func(k): return [k, d[k]])

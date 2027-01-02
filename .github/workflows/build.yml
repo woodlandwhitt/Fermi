@@ -69,6 +69,18 @@ jobs:
           grep -q "PLAYED SIX" six.txt && ! grep -qE "FAIL|STUCK|SCRIPT ERROR" six.txt
           timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/play.tscn -- doom 2>&1 | head -c 4000000 | grep -E "caught|FAIL|STUCK|DOOMED|SCRIPT ERROR" | tee doom.txt
           grep -q "DOOMED OK" doom.txt && ! grep -qE "FAIL|STUCK|SCRIPT ERROR" doom.txt
+          timeout 900 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/play.tscn -- seven 2>&1 | head -c 4000000 | grep -E "^ENDING|FAIL|STUCK|PLAYED|SCRIPT ERROR" | tee seven.txt
+          grep -q "PLAYED SEVEN" seven.txt && test "$(grep -c '^ENDING' seven.txt)" = 4 && ! grep -qE "FAIL|STUCK|SCRIPT ERROR" seven.txt
+          timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/play.tscn -- fall 2>&1 | head -c 4000000 | grep -E "caught|FAIL|STUCK|FELL|SCRIPT ERROR" | tee fall.txt
+          grep -q "FELL OK" fall.txt && ! grep -qE "FAIL|STUCK|SCRIPT ERROR" fall.txt
+          for how in rush fusefirst tapefirst wander dark; do   # every task done in the wrong order
+            timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/play.tscn -- $how 2>&1 | head -c 4000000 | grep -E "^goal|ODD|FAIL|STUCK|SCRIPT ERROR" | tee $how.txt
+            grep -q "ODD OK" $how.txt && ! grep -qE "FAIL|STUCK|SCRIPT ERROR" $how.txt
+          done
+          for keys in touch keys; do
+            timeout 200 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/fit.tscn -- $keys 2>&1 | grep -E "^FIT|SCRIPT ERROR" | tee fit.txt
+            grep -q "FIT OK" fit.txt && ! grep -q "SCRIPT ERROR" fit.txt
+          done
           timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/holes.tscn 2>&1 | head -c 4000000 | grep -E "^HOLE|SCRIPT ERROR" | tee holes.txt
           grep -q "HOLES 0" holes.txt && ! grep -q "SCRIPT ERROR" holes.txt
 

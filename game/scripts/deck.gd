@@ -12,6 +12,7 @@ var near: OmniLight3D     # on the case itself
 var needle: Node3D
 var face: StandardMaterial3D
 var level := 0.0          # what the needle says: below nothing, when it is close
+var drop := 0.0           # held lower, out of the way
 var body: Node3D         # the thing itself, without its light
 func _ready() -> void:
 	body = Node3D.new(); add_child(body)
@@ -40,4 +41,4 @@ func _process(dt: float) -> void:
 	var e: float = maxf((0.075 + 1.05 * glow) * pow(1.0 - clampf(Snd.hush * 1.06, 0.0, 1.0), 1.4), full) * (1.0 if on else 0.0) * Game.sets.bright
 	lamp.position = Vector3(0.02, 0.15, -0.08); if back > 0.0: lamp.global_position = lamp.global_position.lerp(Game.player.cam.global_transform * Vector3(0.16, -0.16, 0.10), back)
 	lamp.light_energy = 4.6 * e; lamp.omni_range = 6.0 + 13.0 * clampf(e, 0.0, 1.3); near.light_energy = 0.05 + 0.30 * e; lamp.visible = e > 0.002; face.emission_energy_multiplier = 0.10 * float(on) + 1.5 * e; body.visible = worn and not Game.busy
-	position.y = lerpf(position.y, -0.235 - 0.008 * absf(cos(Game.player.bob)) - 0.03 * float(Game.player.crouching), 1.0 - exp(-dt * 8.0)); rotation.z = 0.087 + 0.02 * sin(Game.player.bob)
+	position.y = lerpf(position.y, -0.235 - drop - 0.008 * absf(cos(Game.player.bob)) - 0.03 * float(Game.player.crouching), 1.0 - exp(-dt * 8.0)); rotation.z = 0.087 + 0.02 * sin(Game.player.bob)

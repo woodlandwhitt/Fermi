@@ -22,13 +22,7 @@ func hold(t: float) -> void:
 	while k < t and not M.skip: await get_tree().process_frame; k += dt()
 func person(kind: String, pose: String, p: Vector3, yaw: float, alive := false) -> Node3D:
 	var n: Node3D = load("res://scripts/crowd.gd").make(kind); W.add_child(n); n.position = p; n.rotation.y = yaw; var a: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]; a.play(pose, 0.0); junk.append(n); n.reset_physics_interpolation()
-	if alive:   # these are the ones it hasn't got to yet
-		for o in n.find_children("*", "MeshInstance3D", true, false):
-			for i in o.mesh.get_surface_count():
-				var q: Material = o.get_surface_override_material(i)
-				if q is ShaderMaterial and q.get_shader_parameter("hollow") != null: q = q.duplicate(); q.set_shader_parameter("hollow", 0.0); q.set_shader_parameter("clay_amt", 0.0); q.set_shader_parameter("wet", 0.12); q.set_shader_parameter("tint", Color(0.95, 0.80, 0.70)); o.set_surface_override_material(i, q)
-				elif q is ShaderMaterial and q.get_shader_parameter("tint") != null: q = q.duplicate(); q.set_shader_parameter("clay_amt", 0.06); q.set_shader_parameter("wet", 0.1); q.set_shader_parameter("tint", Color(0.84, 0.82, 0.78)); o.set_surface_override_material(i, q)
-				elif q is ShaderMaterial and kind == "walt": q = q.duplicate(); q.set_shader_parameter("grey", 0.85); o.set_surface_override_material(i, q)
+	if alive: load("res://scripts/crowd.gd").wake(n, kind)   # these are the ones it hasn't got to yet
 	return n
 func act(n: Node3D, pose: String, blend := 0.4) -> void: n.find_children("*", "AnimationPlayer", true, false)[0].play(pose, blend)
 func lamp(p: Vector3, c: Color, e: float, r: float, shadow := false) -> OmniLight3D:

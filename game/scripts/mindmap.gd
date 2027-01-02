@@ -73,11 +73,13 @@ func _past() -> void:
 	draw_string(f2, Vector2(v.x * 0.055, v.y * 0.20), "What it heard", HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color(0.88, 0.85, 0.76)); var y := v.y * 0.30
 	for r in rows.slice(-7): draw_string(f1, Vector2(v.x * 0.055, y), r, HORIZONTAL_ALIGNMENT_LEFT, v.x * 0.31, 22, Color(0.80, 0.78, 0.70, 0.9 if r == rows[-1] else 0.5)); y += 34.0
 	if note != "": draw_multiline_string(f1, Vector2(v.x * 0.055, v.y * 0.74), note, HORIZONTAL_ALIGNMENT_LEFT, v.x * 0.28, 24, 4, Color(0.92, 0.42, 0.28))
+const PLATE := Vector2(300, 246)
+var spot := Vector2(44, 112)   # the HUD says where there is room for it
 func _live() -> void:   # the small one in the corner, if you asked to see it
 	if not is_instance_valid(live) or live.st == live.OFF or live.mind == null or Game.cine: return
-	var m: Mind = live.mind; var l := level(Game.player.global_position.y) if live.zone != "yard" else -1; var w := 300.0; var box := Rect2(Vector2(size.x * 0.5 - w * 0.5, 14), Vector2(w, 246)); draw_rect(box.grow(8), Color(0, 0, 0, 0.78)); var to := _frame(box, l); var s: float = (to.call(Vector3(1, 0, 0)) - to.call(Vector3.ZERO)).x
+	var m: Mind = live.mind; var l := level(Game.player.global_position.y) if live.zone != "yard" else -1; var box := Rect2(spot, PLATE); draw_rect(box.grow(8), Color(0, 0, 0, 0.78)); var to := _frame(Rect2(spot, PLATE - Vector2(0, 26)), l); var s: float = (to.call(Vector3(1, 0, 0)) - to.call(Vector3.ZERO)).x
 	_glow(to, m.X, m.b, l, s)
 	for e in live.ears: var age: float = live.clock - e[0]; if age < 3.0 and (l < 0 or level(e[1].y) == l): draw_arc(to.call(e[1]), 3.0 + 9.0 * age, 0.0, TAU, 24, Color(0.95, 0.90, 0.74, 0.8 * (1.0 - age / 3.0)), 1.6, true)
 	if l < 0 or level(live.position.y) == l: var p: Vector2 = to.call(live.position); draw_circle(p, 4.5, Color(0.92, 0.14, 0.08)); var g: Vector2 = to.call(m.X[m.tgt]); if level(m.X[m.tgt].y) == l or l < 0: draw_line(p, g, Color(0.92, 0.14, 0.08, 0.4), 1.5, true)
 	draw_arc(to.call(Game.player.global_position), 4.0, 0.0, TAU, 16, Color(0.86, 0.92, 0.95), 1.6, true)
-	var st: String = {1: "looking", 2: "going there", 3: "listening", 4: "running", 6: "listening at a door"}.get(live.st, ""); draw_string(f1, box.position + Vector2(4, 240), "%s%s" % [st, "  ·  " + ["cellar", "ground floor", "upstairs", "attic"][level(live.position.y)] if l >= 0 and level(live.position.y) != l else ""], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.85, 0.82, 0.74, 0.8))
+	var st: String = {1: "looking", 2: "going there", 3: "listening", 4: "running", 6: "listening at a door"}.get(live.st, ""); draw_string(f1, box.position + Vector2(4, PLATE.y - 6), "%s%s" % [st, "  ·  " + ["cellar", "ground floor", "upstairs", "attic"][level(live.position.y)] if l >= 0 and level(live.position.y) != l else ""], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.85, 0.82, 0.74, 0.8))
