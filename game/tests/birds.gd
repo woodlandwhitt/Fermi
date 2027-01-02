@@ -6,7 +6,7 @@ func st() -> String:
 	var c := [0, 0, 0, 0]; for v in m.W.homestead.buzz.birds: c[v.st] += 1
 	return "perched %d flying %d circling %d feeding %d" % c
 func _ready() -> void:
-	Game.test = true; Game.set_meta("fast", true); m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
+	Game.test = true; Snd.mute = true; Game.set_meta("fast", true); m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
 	var W = m.W; var P = m.P; var B = W.homestead.buzz; var heard := [0]; Game.noise.connect(func(_p, r, w): if w == "wings": heard[0] += 1)
 	Game.cine = false; Game.chapter = 1; W.set_tod("day"); P.cam.current = true; P.put(W.on(-14, 20), 0.0); var bad := 0; var inb := 0
 	for i in 90:

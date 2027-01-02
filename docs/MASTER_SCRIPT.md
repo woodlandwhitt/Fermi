@@ -122,11 +122,15 @@ Walter's note is on the wall beside that door: *Let her in. She only wants the f
 
 ### The buzzards
 
-Six black vultures. There are no songbirds left on the farm, no crows and no hens. Buzzards have no voice box. They can't make a sound, and that is why they are still here.
+Eight turkey vultures, and they behave like turkey vultures.
 
-- **Rule:** harmless. They only move when you aren't looking, and each time they have moved they are nearer: the dead tree by the cottage lane, then the barn roof, then the house, then the porch rail beside the way you came out.
-- **Tell:** all six face the same way. That is where it is.
-- **Gift:** they like shiny things. Look on the ground under where they were sitting.
+- **By day** they circle on warm air, wings held in a shallow V, over whatever is dead. If something is hunting in the open they circle over that instead. Look up, and you know where not to go.
+- **They feed.** There is a dead deer by the lane where Nell leaves the car. They walk round it, pull at it, hop and hiss. Its ears are gone. Later on, so is the deer, and the tracks leading away are two feet and not four.
+- **At dusk** they come in to roost together, and nearer to the house each chapter. At first light they sit with their wings open to dry.
+- **They always look at the nearest thing that means you harm.**
+- **They flush.** Run at them, shine a light in their eyes or make a noise near them, and eight pairs of wings go up at once. Whatever is listening goes to see. So throw something at the roost when you need it to be somewhere else. And if they go up and it wasn't you, then it was something else.
+
+They have no voice box, which is why it has left them alone.
 
 ### Biscuit
 
@@ -182,12 +186,12 @@ A third network learns what makes you jump. After every fright it watches what y
 
 *Cinematic. Two minutes, filmed on the real farm inside the game.*
 
-1. **The cellar.** Tape reels turning under one bulb. An old man in headphones, from behind, telling the Fermi story to a microphone. Then from the front. "Where is everybody?" The bulb flickers, and somebody is standing behind him. It flickers again, and nobody is.
+1. **The cellar.** Tape reels turning under one bulb. An old man in headphones, from behind, telling the Fermi story to a microphone. Then from the front. "Where is everybody?" The bulb flickers, and there is somebody at the back of the room. Every time it comes back on she has crossed more of the floor, until she is standing over him with her arms out. Then the light steadies, and nobody is there.
 2. **The years.** Up past the dishes and over the lit house until there is nothing but stars. Then one corner of the yard, over and over: a man, a woman and a child. A man and a woman. A man. Nobody.
 3. **The quiet.** "And then it came to me to wonder what they were all being so quiet about." The windows go out one at a time. So do the stars.
 4. **November 8, 2016.** A bright afternoon. Ruth is a shape behind a sheet on the line, humming. She stops. The humming doesn't. "Walt?" The shadow of a small plane goes across the washing, and when it has passed there is only the washing.
 5. **The photograph.** A shutter. The picture, and the figure in the far field.
-6. **Ten years later.** Tail lights in fog, and Dale's message. The headlights go by from the far side of a row of people standing in the corn. Then from an upstairs window, over somebody's shoulder, two lights coming through the fog. Then the house, from the same spot as all those years ago. The engine stops and the headlights go out. The power has been off for nine days. A light comes on downstairs, and somebody is standing in front of it. It goes off. It comes on again, and they are at the glass. Title.
+6. **Ten years later.** Tail lights in fog, and Dale's message. The headlights go by from the far side of a row of people standing in the corn. Then from an upstairs window, over somebody's shoulder, two lights coming through the fog. Then low down by the lane, where the birds are at a dead deer. Her headlights put them up, all at once, and she drives by without seeing what it is. Her brake lights go over it, and it lifts its head. Then the house, from the same spot as all those years ago. The engine stops and the headlights go out. The power has been off for nine days. A light comes on downstairs, and somebody is standing in front of it. It goes off. It comes on again, and they are at the glass. Title.
 
 ### Chapter 1: The Ninth Day
 
@@ -337,7 +341,7 @@ The game world follows the real place it is based on, from satellite measurement
 - **The house.** White painted brick with a small red star on the lane gable, red metal roof with red edges, white chimneys at both ends and a small brick one on the low wing behind. The double porch is as long as the rest of the front and is closed at its far end by a solid wall with a black twig wreath on it. The porch door is the left-hand opening, a metal storm door with a bar across the middle, a kick board, an alarm company's sticker, a small window over it and a wreath each side. The opening beside it is a window with black shutters. The floor is narrow bare boards, bleached tan, running out from the wall. On them: a long red rug, two blue floral mats, a black rocker, a couch and the cat's bowls. The ground falls away under the porch and leaves a dark open space.
 - **The front steps.** Seven risers of dark red brick from a basket-weave landing down to flagstones, with geraniums, a holly and a rose bush. A second flight goes up to the porch beside a mossy handrail. A narrow stone path runs from the flagstones to the spring house.
 - **The barn.** A white bank barn, parallel to the house and off to one side. Wide painted boards, two tall doors outlined in dark red with rounded panels, one small dark red window at each side, a thin red line along the eave and the lower edge. The lane-end corner is cut up over an open bay, with white posts. Red doors and posts underneath, whitewashed stone at the ends, a red finial on the ridge.
-- **The spring house.** Brick, by the lane. A small two-over-two window sits in the middle of the lane gable in a pale peeling frame, over a strip of white stone. There is a corner re-pointed in cream mortar, and a crack running down from under the window. The other half is an open bay with a riding mower, a bicycle, a crate and a bin of white bags, under a grey board gable.
+- **The spring house.** Brick, by the lane. A small two-over-two window sits in the middle of the lane gable in a pale peeling frame, over a strip of white stone. There is a corner re-pointed in cream mortar, and a crack running down from under the window. The other half is an open bay with a riding mower, a bicycle, a crate and a bin of white bags, under a grey board gable. Beside it, on the side away from the house, runs a low brick wall with a white coping and a pier at the end. On the lane side stands one great clipped yew, as round as a haystack.
 - **The smokehouse.** Small, square and red brick under a red gable roof, out past the end of the porch.
 - **The kitchen wing.** Long and low, behind the right-hand half of the house, with its door on the side that faces the patio. A side entry with its own small gabled roof and steps joins it to the house. Its door has glass in the top and two little curtains, tied back.
 - **The patio.** A wide apron of pale concrete filling the corner between the house and the kitchen, with two round iron tables and a parasol. It has no walls.
@@ -351,7 +355,7 @@ The game world follows the real place it is based on, from satellite measurement
 - **The white shed.** Across the yard. Peeling clapboard gable with three tall nine-over-nine windows in grey-green casings, the middle sash missing, and round bales stacked beside it. The yard side has a second window, a door up two steps and a dog run in chain link.
 - **The lane.** A white pickup stands near the cottage. There is a utility pole with wires to both houses, a tall blue spruce at the edge of the gravel that leans and is bare low down, a tree house on posts beyond it, a chain-link fence with a gap in it, a picnic table, a pale blue bench, and a dead tree full of vultures.
 - **The front room.** Sage green walls, fluted white door casings with corner blocks, a wide pine floor, a black turned floor lamp, a green and gold oriental rug, a burgundy sofa with orange pillows, and a long dark console with a red top. A white baby gate closes off the back room, where a striped blanket hangs over the armchair.
-- **The land.** Real elevation. An enormous cottonwood with ivy up the trunk, twin dishes in front of a clipped hedge with a gap in it, a row of small cedars, and one red maple halfway down the lane. Limestone country like this is full of sinkholes, which is where Chapter 6 goes.
+- **The land.** Real elevation. An enormous cottonwood with ivy up the trunk, twin dishes in front of a flat-topped clipped yew hedge with a gap in it, a row of small cedars, and one red maple halfway down the lane. Limestone country like this is full of sinkholes, which is where Chapter 6 goes.
 
 The game never names the road, the town or the address.
 
@@ -363,3 +367,4 @@ The game never names the road, the town or the address.
 4. **Build 1.4:** Chapter 5, the inside of the cottage and the daytime farm as Ruth.
 5. **Build 1.5:** Chapter 6, the cave. The pear tree and the swings. Every tree given a proper top, the cottonwood given roots that follow the ground, and a hunt through the whole game for missing walls and floating things.
 6. **Build 1.6:** Chapter 7, the four endings and Noise Floor. Every task in the game can be done in any order. The trees round the tree house put where they really stand, and the barn stairs cleared of beams.
+7. **Build 1.7:** steadier frame rate, clipped hedges and the brick wall by the spring house, creatures that go round things instead of through them, vultures that fly, a reworked opening and new scares.

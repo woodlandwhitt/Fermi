@@ -196,7 +196,8 @@ func set_tod(n: String, secs := 0.0) -> void:
 		_apply(), 0.0, 1.0, secs)
 func _apply() -> void:
 	sky.set_shader_parameter("top", cur.top); sky.set_shader_parameter("hor", cur.hor); sky.set_shader_parameter("stars", cur.stars); sky.set_shader_parameter("clouds", cur.clouds); sky.set_shader_parameter("moon", cur.moon); sky.set_shader_parameter("sun_glow", cur.glow); sky.set_shader_parameter("moon_dir", Vector3(cur.dir).rotated(Vector3.UP, deg_to_rad(-48.0)))
-	sun.light_color = cur.lc; sun.look_at_from_position(Vector3(cur.dir).rotated(Vector3.UP, deg_to_rad(-48.0)) * 50.0, Vector3.ZERO); _amb()
+	sun.light_color = cur.lc; sun.light_specular = lerpf(0.10, 0.6, cur.day)   # the moon was lighting the tin roof like a lamp
+	sun.look_at_from_position(Vector3(cur.dir).rotated(Vector3.UP, deg_to_rad(-48.0)) * 50.0, Vector3.ZERO); _amb()
 	env.fog_light_color = cur.fc; env.fog_density = cur.fd * fog_mul; env.fog_sky_affect = 0.75; env.volumetric_fog_albedo = Color(0.85, 0.88, 0.92); env.volumetric_fog_density = cur.fd * 0.55 * fog_mul; env.volumetric_fog_length = 48.0; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_anisotropy = 0.35
 	if things.has("ridge"): things.ridge.set_shader_parameter("hor", cur.hor); things.ridge.set_shader_parameter("day", cur.day)
 	Snd.day = cur.day; Snd.insects = cur.ins; far_corn(false); far_trees()

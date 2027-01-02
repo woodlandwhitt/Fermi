@@ -37,6 +37,7 @@ func _ready() -> void:
 			tidy()
 	for q in D.tricks:
 		if not go.call(q[0]): continue
+		if q[0] == "birds_up": W.homestead.buzz.flushed = 0.0; W.homestead.buzz._sit("spring"); W.homestead.buzz.plan_t = 999.0
 		var ok := false
 		for p in AT:
 			if W.inside(p + Vector3(0, 0.6, 0)) != q[2]: continue

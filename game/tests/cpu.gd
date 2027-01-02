@@ -1,7 +1,7 @@
 extends Node
 ## Where the frame's time goes on the processor: walks the yard and the house and times every frame, worst first.   cpu.tscn -- [quality]
 func _ready() -> void:
-	Game.test = false; Game.set_meta("fast", true); Game.sets.quality = int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args().size() else 2; AudioServer.set_bus_mute(0, true); var m = load("res://main.tscn").instantiate(); m.again = "menu"; add_child(m)
+	Game.test = false; Snd.mute = true; Game.set_meta("fast", true); Game.sets.quality = int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args().size() else 2; AudioServer.set_bus_mute(0, true); var m = load("res://main.tscn").instantiate(); m.again = "menu"; add_child(m)
 	while m.S == null or m.load_l.visible: await get_tree().process_frame
 	await m.to_menu(); await get_tree().create_timer(1.0).timeout; m.start(3); while Game.chapter != 3 or Game.cine: await get_tree().process_frame
 	var nc := 0; var P = m.P; var W = m.W; Game.flags["god"] = true

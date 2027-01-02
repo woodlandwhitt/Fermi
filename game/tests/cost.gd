@@ -1,7 +1,7 @@
 extends Node
 ## Adds up what a view costs, by kind of thing, without drawing it: godot --headless res://tests/cost.tscn -- quality
 func _ready() -> void:
-	Game.test = true; var m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
+	Game.test = true; Snd.mute = true; var m = load("res://main.tscn").instantiate(); add_child(m); while m.S == null or m.load_l.visible: await get_tree().process_frame
 	var W = m.W; var P = m.P; var a := OS.get_cmdline_user_args(); Game.sets.quality = int(a[0]) if a.size() else 1; W.quality(); P.cam.current = true; P.freeze = true; var wd = W.woods
 	for v in [["fire, looking at the house", W.on(-1.9, -36.4, 0.05), Vector3(1.2, 0, -30.5), "dawn"], ["track", wd.along(32.5), wd.along(20.0), "dawn"], ["lane, looking at the barn", W.on(-25.0, 20.6), W.barn(Vector3(0, 0, 0)), "dusk"], ["front of the house", W.on(-3.0, 19.0), Vector3(0, 0, 0), "dusk"], ["field", W.at(13.5, 29.5), W.at(-12, 60), "deep"]]:
 		W.set_tod(v[3]); P.put(v[1] + Vector3(0, 0.05, 0), m.S.face(v[1], v[2])); for i in 90: await get_tree().process_frame

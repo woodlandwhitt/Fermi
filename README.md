@@ -4,7 +4,7 @@
 
 A first-person horror game set on a real farm in limestone country. You come home on the ninth day your father has been missing. Something on the property hunts by sound, and it brings the silence with it.
 
-**Build 1.6** is the whole story: the prologue, seven chapters and four endings. There is also a free roam mode with six times of day, a fog control and entities on or off, and a harder game that opens once you have seen an ending. [The master script](docs/MASTER_SCRIPT.md) has all of it, endings included, so play it first.
+**Build 1.7** is the whole story: the prologue, seven chapters and four endings. There is also a free roam mode with six times of day, a fog control and entities on or off, and a harder game that opens once you have seen an ending. [The master script](docs/MASTER_SCRIPT.md) has all of it, endings included, so play it first.
 
 Play it with headphones, in the dark.
 
@@ -64,7 +64,7 @@ Open the `game` folder in **Godot 4.9-dev1** or newer. The first import takes a 
 | `game/scripts/answer.gd` | The last chapter and the endings |
 | `game/scripts/pack.gd` | The network the people in the field and the deer share |
 | `tools/mind/` | Training for all of them, with the results it was checked against |
-| `game/tests/` | `play` runs the story start to finish (`-- x`), plays each ending (`-- seven answer`, `silence`, `stand` or `listen`), and does things in the wrong order on purpose (`-- rush`, `fusefirst`, `tapefirst`, `wander`, `dark`), `fit` checks that nothing on the screen covers anything else, `clear` checks the trees by the tree house don't run through anything, `walk` walks every route and every staircase, `tricks` springs every scare once and checks it cleans up after itself, `extras` plays the cottage door, fetch and the other small moments, `holes` looks in every direction from everywhere you can stand for a wall or floor that isn't being drawn, `float` finds things resting on nothing, `hunt` and `packtest` set the creatures on pretend players, `look` photographs any spot |
+| `game/tests/` | `play` runs the story start to finish (`-- x`), plays each ending (`-- seven answer`, `silence`, `stand` or `listen`), and does things in the wrong order on purpose (`-- rush`, `fusefirst`, `tapefirst`, `wander`, `dark`), `fit` checks that nothing on the screen covers anything else, `through` looks for creatures inside walls, doors and furniture, `birds` checks the vultures, `cpu` times every frame, `clear` checks the trees by the tree house don't run through anything, `walk` walks every route and every staircase, `tricks` springs every scare once and checks it cleans up after itself, `extras` plays the cottage door, fetch and the other small moments, `holes` looks in every direction from everywhere you can stand for a wall or floor that isn't being drawn, `float` finds things resting on nothing, `hunt` and `packtest` set the creatures on pretend players, `look` photographs any spot |
 | `docs/MASTER_SCRIPT.md` | Story, entities, chapters, features and build plan |
 | `tools/` | The Python that made the buildings, land, creatures, textures and sound. The scripts expect their source downloads in `/home/claude`, so treat them as a record of how things were made |
 

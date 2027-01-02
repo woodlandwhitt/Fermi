@@ -12,7 +12,7 @@ func look(who: String, p: Vector3, r := 0.17, lo := 0.5, hi := 1.6) -> void:
 	n += 1; var k := inside(p, r, lo, hi); if k != "": var id := who + " in " + k; if not seen.has(id): seen[id] = [0, p]
 	if k != "": seen[who + " in " + k][0] += 1
 func _ready() -> void:
-	Game.test = true; Game.set_meta("fast", true); var m = load("res://main.tscn").instantiate(); add_child(m)
+	Game.test = true; Snd.mute = true; Game.set_meta("fast", true); var m = load("res://main.tscn").instantiate(); add_child(m)
 	while m.S == null or m.load_l.visible: await get_tree().process_frame
 	W = m.W; P = m.P; S = m.S; Game.flags["god"] = true; P.cam.current = true; for k in W.doors: W.doors[k].lock = ""; W.doors[k].toggle(false, true, true) if not W.doors[k].is_open else null
 	for i in 150: await get_tree().physics_frame
@@ -27,7 +27,7 @@ func _ready() -> void:
 	S.crowd.setup(); S.crowd.visible = true; for i in 13: S.crowd.place(i, run[i % 10].x + 1.5, run[i % 10].z + 1.0, 0.0)
 	S.crowd.mode = "near"; S.crowd.min_d = 1.2; S.crowd.speed = 2.0; S.crowd.nerve = 0.1; P.light_on = false; W.set_tod("deep")
 	for i in 4: S.herd.add(run[i * 2], true, true)
-	S.coat.wait_at(W.on(8, 20), 0.0); S.coat.st = S.coat.RUN; S.coat.goal = Vector3.ZERO; S.hush.start(W.on(-17, 13), "yard")
+	S.coat.wait_at(W.on(8, 18.2), 0.0); S.coat.st = S.coat.RUN; S.coat.goal = Vector3.ZERO; S.hush.start(W.on(-17, 13), "yard")
 	for i in run.size():
 		for f in 260:
 			P.put((run[i] as Vector3).lerp(run[(i + 1) % run.size()], f / 260.0) + Vector3(0, 0.1, 0), 0.0); await get_tree().physics_frame

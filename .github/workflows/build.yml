@@ -77,6 +77,10 @@ jobs:
             timeout 300 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/play.tscn -- $how 2>&1 | head -c 4000000 | grep -E "^goal|ODD|FAIL|STUCK|SCRIPT ERROR" | tee $how.txt
             grep -q "ODD OK" $how.txt && ! grep -qE "FAIL|STUCK|SCRIPT ERROR" $how.txt
           done
+          for t in "through THROUGH.*OK" "birds BIRDS.OK"; do set -- $t
+            timeout 400 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/$1.tscn 2>&1 | head -c 4000000 | grep -E "^(THROUGH|BIRDS|FAIL)|SCRIPT ERROR" | tee $1.txt
+            grep -qE "$2" $1.txt && ! grep -qE "FAIL|SCRIPT ERROR" $1.txt
+          done
           for keys in touch keys; do
             timeout 200 godot --headless --fixed-fps 60 --path game --audio-driver Dummy res://tests/fit.tscn -- $keys 2>&1 | grep -E "^FIT|SCRIPT ERROR" | tee fit.txt
             grep -q "FIT OK" fit.txt && ! grep -q "SCRIPT ERROR" fit.txt
